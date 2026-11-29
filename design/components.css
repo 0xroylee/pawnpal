@@ -28,6 +28,7 @@
   transition: transform var(--pp-dur-fast) var(--pp-ease-out), box-shadow var(--pp-dur-fast) var(--pp-ease-out), background-color var(--pp-dur-fast);
   -webkit-tap-highlight-color: transparent;
 }
+a.pp-btn { text-decoration: none; }
 .pp-btn svg, .pp-btn img { width: 24px; height: 24px; flex: none; }
 .pp-btn:active { transform: translateY(var(--pp-edge)); }
 .pp-btn--primary { --fill: var(--pp-blue); --edge: var(--pp-blue-edge); color: #fff; }

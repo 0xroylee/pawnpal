@@ -21,6 +21,7 @@ import { useOpponent } from "./game/useOpponent.js";
 import { gameReducer, initialGame } from "./game/reducer.js";
 import { createGameSaver, type SaveStatus } from "./game/autosave.js";
 import { library } from "./game/libraryClient.js";
+import { backend } from "./backend/index.js";
 import { parseStartParams } from "./dev/startParams.js";
 import { replayAnalystFactory } from "./dev/replayAnalyst.js";
 import {
@@ -54,6 +55,7 @@ import {
 
 const guestLevelKey = "pawnpal.level";
 const guestVoiceKey = "pawnpal.voiceOn";
+const siteInstallHref = "/#install";
 
 function storedSetting(key: string) {
   try {
@@ -84,7 +86,7 @@ function AppContent() {
   const [dev, setDev] = useState(false);
   const [menu, setMenu] = useState<
     "picker" | "parent" | "continue" | "setup" | "history" | "about"
-  >("picker");
+  >(backend.capabilities.profiles ? "picker" : "setup");
   const [profiles, setProfiles] = useState<Profile[]>();
   const [profile, setProfile] = useState<Profile>();
   const [needsSetup, setNeedsSetup] = useState(false);
@@ -224,8 +226,8 @@ function AppContent() {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/health")
-      .then((response) => response.json() as Promise<{ dev?: boolean }>)
+    void backend
+      .health()
       .then(async (health) => {
         if (cancelled) return;
         setDev(health.dev === true);
@@ -243,6 +245,7 @@ function AppContent() {
           });
           return;
         }
+        if (!backend.capabilities.profiles) return;
         const [profiles, status] = await Promise.all([
           library.listProfiles(),
           parent.status(),
@@ -312,6 +315,10 @@ function AppContent() {
     setMenu("setup");
   };
   const picker = () => {
+    if (!backend.capabilities.profiles) {
+      selectGuest();
+      return;
+    }
     soundChange.current++;
     setProfile(undefined);
     setFailed(false);
@@ -433,7 +440,7 @@ function AppContent() {
     );
   }
   if (state.phase === "setup") {
-    const navigation = (
+    const navigation = backend.capabilities.profiles && (
       <div className="pp-library__actions">
         <button
           className="pp-btn pp-btn--ghost pp-btn--sm"
@@ -634,6 +641,7 @@ function AppContent() {
       onRetrySave={() => void saver.current?.flush()}
       engineBuild={engineBuild?.name}
       dev={dev}
+      installHref={backend.capabilities.profiles ? undefined : siteInstallHref}
     />
   );
 }

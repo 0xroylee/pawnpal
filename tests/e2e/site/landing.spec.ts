@@ -1,0 +1,112 @@
+import { expect, test, type Locator } from "@playwright/test";
+import { expectOnFirstScreen } from "../helpers.js";
+import { expectOnlySiteRequests, recordRequests } from "./helpers.js";
+
+async function box(locator: Locator) {
+  const measured = await locator.boundingBox();
+  expect(measured, "the element is rendered").not.toBeNull();
+  return measured!;
+}
+
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 768, height: 1024 },
+]) {
+  test(`shows Pawnpal, the demo link and the install command at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const requests = recordRequests(page);
+    await page.goto("/");
+    await expect(page).toHaveTitle("Pawnpal, a chess coach for kids");
+
+    const title = page.getByRole("heading", { level: 1, name: "Pawnpal" });
+    const tryDemo = page.getByRole("link", { name: "Try the demo" });
+    await expect(tryDemo).toHaveAttribute("href", "/play/");
+    await expectOnFirstScreen(page, [title, tryDemo]);
+    expect((await box(tryDemo)).height).toBeGreaterThanOrEqual(72);
+
+    const install = page.getByRole("region", {
+      name: "Get Pawnpal for your computer",
+    });
+    const command = install.locator("code");
+    const copy = install.getByRole("button", { name: "Copy command" });
+    await expect(command).toHaveText("npx pawnpal");
+    const card = await box(install);
+    for (const part of [command, copy]) {
+      const inside = await box(part);
+      expect(inside.x).toBeGreaterThanOrEqual(card.x);
+      expect(inside.x + inside.width).toBeLessThanOrEqual(card.x + card.width);
+    }
+    expect((await box(copy)).height).toBeGreaterThanOrEqual(60);
+
+    const main = await box(page.getByRole("main"));
+    expect(main.width).toBeLessThanOrEqual(960);
+    expect(
+      Math.abs(main.x - (viewport.width - main.x - main.width)),
+      "the column is centered",
+    ).toBeLessThanOrEqual(1);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      "nothing scrolls sideways",
+    ).toBe(viewport.width);
+
+    await expect(
+      page.getByRole("region", { name: "What your kid gets" }),
+    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "Privacy" })).toContainText(
+      "saves no games",
+    );
+    await expect(
+      page.getByRole("region", { name: "Credits and licenses" }),
+    ).toBeVisible();
+    expectOnlySiteRequests(requests, page);
+  });
+}
+
+test("copies the install command", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Copy command" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(
+    page.evaluate(() => navigator.clipboard.readText()),
+  ).resolves.toBe("npx pawnpal");
+});
+
+test("opens the demo from Try the demo", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Try the demo" }).click();
+  await expect(page).toHaveURL(/\/play\/$/);
+  await expect(
+    page.getByRole("heading", { name: "Let's play chess!" }),
+  ).toBeVisible();
+});
+
+test("serves every license the credits link to", async ({ page }) => {
+  await page.goto("/");
+  const links = page
+    .getByRole("region", { name: "Credits and licenses" })
+    .getByRole("link");
+  const hrefs = await links.evaluateAll((anchors) =>
+    anchors.map((anchor) => anchor.getAttribute("href") ?? ""),
+  );
+  expect(hrefs).toEqual([
+    "https://github.com/0xroylee/pawnpal",
+    "/licenses/LICENSE.txt",
+    "/licenses/THIRD_PARTY_NOTICES.txt",
+    "/licenses/horsey/LICENSE.md",
+    "/licenses/nunito/OFL-Nunito.txt",
+  ]);
+  const expected = [
+    "GNU GENERAL PUBLIC LICENSE",
+    "Pawnpal third-party notices",
+    "CC BY-NC-SA 4.0",
+    "SIL OPEN FONT LICENSE",
+  ];
+  for (const [index, href] of hrefs.slice(1).entries()) {
+    const response = await page.request.get(href);
+    expect(response.status(), href).toBe(200);
+    expect(await response.text(), href).toContain(expected[index]);
+  }
+});

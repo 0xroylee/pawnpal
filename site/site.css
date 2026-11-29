@@ -1,0 +1,158 @@
+@import url("../design/tokens.css");
+@import url("../design/components.css");
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--pp-paper);
+}
+
+.pp-landing {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--pp-space-12);
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--pp-space-8) var(--pp-space-8) var(--pp-space-16);
+}
+
+.pp-landing h1,
+.pp-landing h2,
+.pp-landing p {
+  margin: 0;
+}
+
+.pp-landing h2 {
+  font-size: var(--pp-text-xl);
+  letter-spacing: var(--pp-tracking-display);
+  line-height: var(--pp-leading-tight);
+}
+
+.pp-landing a:not(.pp-btn) {
+  color: var(--pp-blue);
+  font-weight: var(--pp-weight-bold);
+}
+
+.pp-landing__hero {
+  display: grid;
+  justify-items: center;
+  gap: var(--pp-space-4);
+  padding: var(--pp-space-8) var(--pp-space-6);
+  border-radius: var(--pp-radius-xl);
+  background: radial-gradient(
+    circle at 50% 20%,
+    var(--pp-sun-soft),
+    var(--pp-paper) 70%
+  );
+  text-align: center;
+}
+
+.pp-landing__pip {
+  width: 120px;
+  height: 140px;
+}
+
+.pp-landing h1 {
+  font-size: var(--pp-text-3xl);
+  font-weight: var(--pp-weight-black);
+  letter-spacing: var(--pp-tracking-display);
+  line-height: var(--pp-leading-tight);
+}
+
+.pp-landing__tagline {
+  font-size: var(--pp-text-xl);
+  font-weight: var(--pp-weight-bold);
+  line-height: var(--pp-leading-tight);
+}
+
+.pp-landing__lead {
+  max-width: 36em;
+  color: var(--pp-ink-2);
+}
+
+.pp-landing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--pp-space-4);
+  margin-top: var(--pp-space-2);
+  padding-bottom: var(--pp-edge);
+}
+
+.pp-landing__note {
+  color: var(--pp-ink-2);
+  font-size: var(--pp-text-sm);
+}
+
+.pp-landing__section {
+  display: grid;
+  gap: var(--pp-space-4);
+}
+
+.pp-landing__features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--pp-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pp-landing__features li {
+  font-weight: var(--pp-weight-bold);
+}
+
+.pp-landing__command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pp-space-4);
+  padding: var(--pp-space-4) var(--pp-space-4)
+    calc(var(--pp-space-4) + var(--pp-edge));
+  border-radius: var(--pp-radius-md);
+  background: var(--pp-surface-sunken);
+}
+
+.pp-landing__command code {
+  flex: 1 1 auto;
+  padding-left: var(--pp-space-2);
+  font:
+    var(--pp-weight-bold) var(--pp-text-lg) / var(--pp-leading-tight)
+      ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.pp-landing__list {
+  display: grid;
+  gap: var(--pp-space-2);
+  margin: 0;
+  padding-left: var(--pp-space-6);
+}
+
+.pp-landing__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pp-space-3) var(--pp-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 600px) {
+  .pp-landing {
+    padding: var(--pp-space-4) var(--pp-space-4) var(--pp-space-12);
+  }
+
+  .pp-landing .pp-btn--hero {
+    padding: 0 var(--pp-space-6);
+    font-size: var(--pp-text-btn);
+  }
+}
