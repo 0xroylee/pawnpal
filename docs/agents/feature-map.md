@@ -16,6 +16,7 @@ Each feature a kid or parent can see, with the spec that defines it and the code
 | [Pip, stars, badges and read-aloud](#pip-stars-badges-and-read-aloud) | Kid | [10](../specs/10-pip-rewards-voice.md)               |
 | [Play on a tablet](#play-on-a-tablet)                             | Both   | [11](../specs/11-tablet-mode.md)                       |
 | [Install from npm](#install-from-npm)                             | Parent | [12](../specs/12-release.md)                           |
+| [Try Pawnpal on the website](#try-pawnpal-on-the-website)         | Both   | [14](../specs/14-hosted-site.md)                       |
 | [Pip voice model training](#pip-voice-model-training)             | Maintainers | [13](../specs/13-train-coach-model.md)            |
 
 ## Start the app and play a game
@@ -77,7 +78,7 @@ Each kid has a profile with their level, settings, stats and games. Games save a
 
 - Storage: `src/server/db/library.ts`, `migrate.ts`, `migrations/`, `schemas.ts`, `routes.ts`, `fault.ts`
 - Shared records: `src/shared/game/library.ts`, `record.ts`, `types.ts`
-- Client: `src/web/game/libraryClient.ts`, `src/web/game/autosave.ts`
+- Client: `src/web/game/libraryClient.ts` over `src/web/backend/http.ts`, `src/web/game/autosave.ts`
 - Screens: `src/web/screens/ProfileScreens.tsx`
 - Tests: `src/server/library.test.ts`, `tests/e2e/saved-game.spec.ts`, `save-error.spec.ts`, `picker.spec.ts`
 
@@ -95,7 +96,7 @@ A parent connects Ollama or another OpenAI-compatible server and Pip's lines get
 
 - Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker, `recommended-models.json`), `/api/coach/rephrase` in `src/server/parent/routes.ts`
 - Shared rules: `src/shared/coach/promptBuilder.ts`, `src/shared/coach/validateRephrase.ts`, `src/shared/coach/pieceWords.ts`
-- Client: `src/web/game/useRephrasedMessage.ts`, `src/web/parent/client.ts`
+- Client: `src/web/game/useRephrasedMessage.ts`, `src/web/parent/client.ts` over `src/web/backend/http.ts`
 - Measurements: [docs/llm-models.md](../llm-models.md)
 - Tests: `src/server/llm/mockOpenAi.ts`, `tests/e2e/llm.spec.ts`
 
@@ -135,6 +136,16 @@ A parent on macOS, Windows or Linux runs `npx pawnpal`.
 - Licenses: `THIRD_PARTY_NOTICES`, `src/web/licenses.test.ts`
 - CI and publish: `.github/workflows/ci.yml`
 - Manual checks: [docs/release-checklist.md](../release-checklist.md)
+
+## Try Pawnpal on the website
+
+A parent reads the landing page and copies `npx pawnpal`. A kid plays the guest demo in the browser, and it saves no games.
+
+- Landing page: `site/` (`index.html`, `main.tsx`, `Landing.tsx`, `site.css`), `site.*` keys in `en.json`
+- Demo: the backend seam in `src/web/backend/` (`types.ts`, `http.ts`, `browser.ts`, `index.ts`), the `capabilities.profiles` branches in `src/web/App.tsx`, the install link in `src/web/screens/ResultScreen.tsx`
+- Build: `vite.site.config.ts` and the `build:site` script, output in `site-dist/`
+- Hosting: `vercel.json` for the Vercel build settings and headers
+- Tests: `scripts/serve-site.mjs`, the `site` project in `playwright.config.ts`, `tests/e2e/site/`
 
 ## Pip voice model training
 

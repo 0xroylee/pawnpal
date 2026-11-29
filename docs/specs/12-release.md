@@ -39,6 +39,7 @@ Ship pawnpal 0.1.0 to npm so a parent on macOS, Windows or Linux can run `npx pa
 **Package contents**
 - `files`: `bin`, `dist`, `LICENSE`, `THIRD_PARTY_NOTICES`, `README.md`.
 - `npm pack --dry-run` is checked in CI. Size limit: 20 MB unpacked.
+- The static site build in `site-dist/` is git-ignored and outside `files`, so it never ships in the package.
 
 **CI**
 
@@ -68,7 +69,7 @@ The smoke test:
 
 ## Out of scope
 
-Homebrew/winget packages, desktop installers, a hosted demo site.
+Homebrew/winget packages, desktop installers. The static site with a guest demo is [spec 14](14-hosted-site.md), and it doesn't change the npm package.
 
 ## Acceptance criteria
 

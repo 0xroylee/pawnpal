@@ -84,7 +84,7 @@ Keep Pawnpal running on your computer and connect the tablet to the same Wi-Fi. 
 
 Profiles and games live in the `.pawnpal` folder in your user directory. See **Parent settings → Data and export** for its exact path and PGN downloads. Stop Pawnpal before copying the entire folder for a backup. If you forget the parent PIN, run `bun run start reset-pin` on the computer and set a new one in Parent settings.
 
-Pawnpal has no account or telemetry. Stockfish runs in the browser. If you enable rephrasing, the configured server receives only the chess facts, the built-in wording, the mode, and the age when set. It never receives the profile name, games, or database.
+Pawnpal has no account or telemetry. Stockfish runs in the browser. The guest demo on the Pawnpal website saves no games, and its host, Vercel, receives the usual request details such as IP address and browser. If you enable rephrasing, the configured server receives only the chess facts, the built-in wording, the mode, and the age when set. It never receives the profile name, games, or database.
 
 ## FAQ
 

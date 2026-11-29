@@ -29,6 +29,7 @@ bun run dev
 | Dependencies, build, CLI, package  | add `bun run check:native`, `bun run check:licenses`, `bun run check:pack`, `npm run smoke:package` |
 | Level settings                     | add `node tools/calibrate/run.mjs` (1,600 games, so ask before starting it)            |
 | Design tokens                      | add `node design/scripts/build-tokens-json.mjs` and `node design/scripts/check-contrast.mjs` |
+| Landing page, demo or `vercel.json` | `bun run e2e` already builds and tests the site. Add `bun run build:site` to check the build on its own |
 
 Report each command you ran and its result. If you skipped one, say which and why.
 
@@ -60,7 +61,7 @@ For Pip's lines, follow [Pip's voice](../pip-voice.md) and keep the facts identi
 2. Add the route to `db/routes.ts` or `parent/routes.ts`. Read the body with `jsonBody(context, schema)` and throw `LibraryFault` for client errors. Parent routes check `ParentGate` first.
 3. Put SQL in a `Library` method, not in the route.
 4. Cover it with an e2e spec that reaches it through the screen that uses it, or through `page.request` when no screen uses it yet. Pass `fetch` or `now` through the dependencies argument instead of mocking globals.
-5. Call it from the web through `src/web/game/libraryClient.ts` or `src/web/parent/client.ts`.
+5. Add the call to `Backend` in `src/web/backend/types.ts`, write the fetch in `http.ts`, and give `browser.ts` an answer for the demo, usually a rejection. Components reach it through `src/web/game/libraryClient.ts` or `src/web/parent/client.ts`.
 
 ### Change the database
 

@@ -41,6 +41,7 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 | Motivation | Pip mascot, 0–3 stars per game, a small set of badges |
 | Voice | Coach messages read aloud with browser speech; kid can mute |
 | Devices | Localhost by default; opt-in home-network mode with a QR code for tablets |
+| Hosted site | A static site with a guest demo; no hosted backend, accounts or sync (spec 14) |
 | Specs | Markdown files in `docs/specs/`, one per vertical slice |
 | Name | pawnpal (`npx pawnpal`, `~/.pawnpal/`) |
 
@@ -78,6 +79,7 @@ pawnpal/
 │   │   ├── game/           # game state machine
 │   │   └── i18n/en.json    # every user-facing string
 │   └── shared/             # types + zod schemas used by web and server
+├── site/                   # landing page for the hosted site (spec 14)
 ├── tests/e2e/              # Playwright
 ├── tools/calibrate/        # level strength measurement (spec 02)
 ├── training/               # spec 13 data pipeline and fine-tuning (not in the npm package)
@@ -140,7 +142,7 @@ interface CoachFact {
 ## Out of scope for v1
 
 - Teaching the rules (how pieces move, castling, en passant).
-- Online play, accounts, cloud hosting, sync between computers.
+- Online play, accounts, a hosted backend, sync between computers. A static site with a guest demo is in scope (spec 14).
 - Puzzle mode, including puzzles made from the kid's own mistakes.
 - Pins, skewers, discovered attacks, back-rank threats, opening principles.
 - Chess clocks and time controls.
@@ -160,10 +162,10 @@ interface CoachFact {
      ├── 06 ────────┼── 07   │
      │              └── 10   │
      └── 11 ─────────────────┘
-all ── 12
+all ── 12 ── 14
 ```
 
-Suggested sequence: **01 → 03 → 04 → 08 (client, prompt builder, validator) → 13 → 05 → 06 → 02 → 07 → 09 → 10 → 11 → 12.** The coach loop (03–05) is the riskiest part, so it gets played early. Spec 13 follows 03, 04 and 08. It uses facts from that pipeline and the exact inference prompt and validator. The parts of 08 that need the settings table land after 06. Until 02 lands, the opponent uses the placeholder strength from 01.
+Suggested sequence: **01 → 03 → 04 → 08 (client, prompt builder, validator) → 13 → 05 → 06 → 02 → 07 → 09 → 10 → 11 → 12 → 14.** The coach loop (03–05) is the riskiest part, so it gets played early. Spec 13 follows 03, 04 and 08. It uses facts from that pipeline and the exact inference prompt and validator. The parts of 08 that need the settings table land after 06. Until 02 lands, the opponent uses the placeholder strength from 01.
 
 ## Quality bar
 
