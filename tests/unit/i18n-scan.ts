@@ -30,7 +30,13 @@ export async function scanWebStrings(root = defaultRoot): Promise<Finding[]> {
     await readFile(resolve(root, "src/web/i18n/en.json"), "utf8"),
   ) as Record<string, string>;
   const keys = new Set(Object.keys(messages));
-  const files = await tsxFiles(resolve(root, "src/web"));
+  const files = (
+    await Promise.all(
+      ["src/web", "site"].map((directory) =>
+        tsxFiles(resolve(root, directory)),
+      ),
+    )
+  ).flat();
   const findings: Finding[] = [];
 
   for (const file of files) {

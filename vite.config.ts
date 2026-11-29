@@ -16,25 +16,30 @@ export const licenseFiles = [
   },
 ] as const;
 
-const horseyLicensePlugin: Plugin = {
-  name: "pawnpal-license-copies",
-  apply: "build",
-  async closeBundle() {
-    await Promise.all(
-      licenseFiles.map(async ({ source, destination }) => {
-        const sourcePath = resolve(repositoryRoot, source);
-        const outputPath = resolve(repositoryRoot, "dist/web", destination);
-        await mkdir(dirname(outputPath), { recursive: true });
-        await copyFile(sourcePath, outputPath);
-      }),
-    );
-  },
-};
+export function licenseCopies(
+  outDir: string,
+  files: readonly { source: string; destination: string }[] = licenseFiles,
+): Plugin {
+  return {
+    name: "pawnpal-license-copies",
+    apply: "build",
+    async closeBundle() {
+      await Promise.all(
+        files.map(async ({ source, destination }) => {
+          const sourcePath = resolve(repositoryRoot, source);
+          const outputPath = resolve(repositoryRoot, outDir, destination);
+          await mkdir(dirname(outputPath), { recursive: true });
+          await copyFile(sourcePath, outputPath);
+        }),
+      );
+    },
+  };
+}
 
 export default defineConfig({
   root: "src/web",
   publicDir: "../../public",
-  plugins: [react(), horseyLicensePlugin],
+  plugins: [react(), licenseCopies("dist/web")],
   server: {
     fs: {
       allow: [repositoryRoot],

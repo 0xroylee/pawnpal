@@ -184,6 +184,7 @@ export async function openDevFen(
     replay?: boolean;
     offerTryAgain?: boolean;
     level?: Difficulty;
+    path?: string;
   } = {},
 ) {
   const params = new URLSearchParams({ fen });
@@ -191,7 +192,7 @@ export async function openDevFen(
   if (options.replay) params.set("analyst", "replay");
   if (options.offerTryAgain === false) params.set("tryAgain", "off");
   if (options.level !== undefined) params.set("level", String(options.level));
-  await page.goto(`/?${params.toString()}`);
+  await page.goto(`${options.path ?? "/"}?${params.toString()}`);
 }
 
 // Opens `missed-fork-1` with the replay analyst. a2a3 is a recorded blunder

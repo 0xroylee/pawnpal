@@ -15,6 +15,8 @@
     "src/web/**/*.ts",
     "src/web/**/*.tsx",
     "src/shared/**/*.ts",
-    "src/shared/**/*.tsx"
+    "src/shared/**/*.tsx",
+    "site/**/*.ts",
+    "site/**/*.tsx"
   ]
 }

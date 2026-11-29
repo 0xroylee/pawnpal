@@ -1,4 +1,4 @@
-import { Award, Check, Eye, House, Play, Star } from "lucide-react";
+import { Award, Check, Eye, House, Laptop, Play, Star } from "lucide-react";
 import { fixedCount, type Badge } from "../../shared/game/rewards.js";
 import { reviewMoments } from "../../shared/game/moments.js";
 import type { GameState } from "../game/reducer.js";
@@ -14,6 +14,7 @@ export function ResultScreen({
   onReview,
   onPlayAgain,
   onHome,
+  installHref,
 }: {
   state: GameState;
   stars?: number | null;
@@ -21,6 +22,7 @@ export function ResultScreen({
   onReview?: () => void;
   onPlayAgain: () => void;
   onHome?: () => void;
+  installHref?: string;
 }) {
   if (!state.result) return null;
   const great = reviewMoments(state).counts.great;
@@ -109,14 +111,21 @@ export function ResultScreen({
             >
               {t("game.playAgain")}
             </button>
-            <button
-              className="pp-btn pp-btn--ghost"
-              type="button"
-              onClick={onHome}
-            >
-              <House aria-hidden="true" />
-              {t("game.home")}
-            </button>
+            {installHref ? (
+              <a className="pp-btn pp-btn--ghost" href={installHref}>
+                <Laptop aria-hidden="true" />
+                {t("result.getPawnpal")}
+              </a>
+            ) : (
+              <button
+                className="pp-btn pp-btn--ghost"
+                type="button"
+                onClick={onHome}
+              >
+                <House aria-hidden="true" />
+                {t("game.home")}
+              </button>
+            )}
           </div>
         )}
       </div>

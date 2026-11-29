@@ -23,7 +23,11 @@ export default defineConfig({
   projects: [
     {
       name: "default",
-      testIgnore: ["**/coi-fallback.spec.ts", "**/tablet.spec.ts"],
+      testIgnore: [
+        "**/coi-fallback.spec.ts",
+        "**/tablet.spec.ts",
+        "**/site/**",
+      ],
       use: {
         channel: localChannel,
         baseURL: "http://127.0.0.1:4799",
@@ -35,6 +39,14 @@ export default defineConfig({
       use: {
         channel: localChannel,
         baseURL: "http://127.0.0.1:4798",
+      },
+    },
+    {
+      name: "site",
+      testMatch: "**/site/*.spec.ts",
+      use: {
+        channel: localChannel,
+        baseURL: "http://127.0.0.1:4797",
       },
     },
     ...(process.env.PAWNPAL_E2E_WEBKIT === "1"
@@ -73,6 +85,13 @@ export default defineConfig({
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
+    },
+    {
+      command:
+        "bun run build:site && node scripts/serve-site.mjs site-dist --port 4797",
+      url: "http://127.0.0.1:4797/",
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
     },
   ],
 });

@@ -10,6 +10,7 @@ export default tseslint.config(
     ignores: [
       "training/dist/**",
       "dist/**",
+      "site-dist/**",
       "node_modules/**",
       "playwright-report/**",
       "public/engine/**",
@@ -30,7 +31,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/web/**/*.{ts,tsx}"],
+    files: ["src/web/**/*.{ts,tsx}", "site/**/*.{ts,tsx}"],
     plugins: {
       "react-hooks": reactHooks,
       "react-refresh": reactRefresh,

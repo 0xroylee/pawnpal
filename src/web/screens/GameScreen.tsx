@@ -67,6 +67,7 @@ export function GameScreen({
   newBadges,
   voiceOn = false,
   onToggleVoice,
+  installHref,
 }: {
   state: GameState;
   dispatch: (action: GameAction) => void;
@@ -84,6 +85,7 @@ export function GameScreen({
   newBadges?: Badge[];
   voiceOn?: boolean;
   onToggleVoice?: () => void;
+  installHref?: string;
 }) {
   const [confirmResign, setConfirmResign] = useState(false);
   const { coach, dismiss } = useCoach(state);
@@ -187,6 +189,7 @@ export function GameScreen({
           onReview={onReview}
           onPlayAgain={() => leave("playAgain")}
           onHome={onReview ? () => leave("home") : undefined}
+          installHref={installHref}
         />
       ) : (
         <>
