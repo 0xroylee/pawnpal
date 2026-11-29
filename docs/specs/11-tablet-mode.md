@@ -1,4 +1,4 @@
-# 11: Tablet mode (home network)
+# 11: Tablet and phone layout (home network)
 
 **Depends on:** 01. The parent toggle lands with spec 09; until then, a `--lan` CLI flag turns it on.
 
@@ -30,13 +30,13 @@ A kid can play on a tablet in the house, against the same profiles, without the 
 - At 768 px wide and above:
   - landscape: board on the left, coach on the right
   - portrait: board on top, coach below
-- Phones (under 768 px) are usable but not optimized.
+- Phones (under 600 px wide, or landscape at most 500 px tall) get their own layout: main buttons 56 px, secondary and icon buttons 48 px, button text 20 px, coach text 24 px; the board fills the width in portrait; the opponent sits in the top bar; while Pip explains, nudges or reveals, his card takes the place of the kid’s row (Hint waits for Pip); with nothing to say Pip is a one-line strip; on a short phone the page scrolls so the whole card is in view and jumps instead of sliding under reduced motion; landscape puts the board on the left, limited by screen height and the space needed for the right column; the top bar, coach and kid’s row sit on the right, with vertical scrolling when needed. The review shows the board, legend, Pip’s line and Previous/Next at 56 px.
 
 **Home screen app.** A web app manifest and icons, so "Add to Home Screen" on an iPad opens pawnpal full screen. There's no service worker or offline mode, because the computer's server must be running anyway.
 
 ## Out of scope
 
-HTTPS on the LAN, internet access from outside the home, phone-optimized layout, offline play on the tablet.
+HTTPS on the LAN, internet access from outside the home, offline play on the tablet.
 
 ## Acceptance criteria
 
@@ -48,11 +48,13 @@ HTTPS on the LAN, internet access from outside the home, phone-optimized layout,
 6. Pieces can be moved by tap and by drag on touch without the page scrolling (Playwright WebKit with touch emulation).
 7. Landscape and portrait layouts render correctly at 768×1024 and 1024×768 (screenshot tests).
 8. Turning the toggle off switches back to `127.0.0.1` without restarting the app.
+9. Chrome measures phone game targets at 360×640, 390×844, 844×390 and 667×375, compact landscape game states, portrait review at 390×844 and landscape review at 844×390 and 667×375. WebKit checks a restored nudge and reveal at 360×640, game rotation to 667×375, and review at 360×640 with rotation to both landscape sizes. Full game-state geometry and all target sizes in WebKit, and a direct explain or praise kid-row case, remain unmeasured.
 
 ## Test plan
 
 - **Unit:** client IP filter, Host header check, LAN address listing.
 - **End-to-end:** Playwright WebKit with touch emulation at tablet sizes; screenshot comparisons for both orientations.
+- **End-to-end:** `tests/e2e/phone.spec.ts` (Chrome) and the phone cases in `tablet.spec.ts` (WebKit); measurements, no screenshots.
 - **Manual:** a real iPad on home Wi-Fi: QR scan, play a full game, Add to Home Screen.
 
 ## Open questions

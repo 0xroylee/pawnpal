@@ -40,7 +40,7 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 | Parent area | First-run setup wizard; settings behind a 4-digit PIN |
 | Motivation | Pip mascot, 0–3 stars per game, a small set of badges |
 | Voice | Coach messages read aloud with browser speech; kid can mute |
-| Devices | Localhost by default; opt-in home-network mode with a QR code for tablets |
+| Devices | Localhost by default; opt-in home-network mode with a QR code for tablets and phones |
 | Hosted site | A static site with a guest demo; no hosted backend, accounts or sync (spec 14) |
 | Specs | Markdown files in `docs/specs/`, one per vertical slice |
 | Name | pawnpal (`npx pawnpal`, `~/.pawnpal/`) |

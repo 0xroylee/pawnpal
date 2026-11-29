@@ -51,8 +51,9 @@ Key rules:
 
 - **Font is Nunito, not Atkinson Hyperlegible.** Atkinson was designed for low-vision adults and makes no child-specific claims. The children's typography research found letterform differences didn't change children's reading performance (Walker). So the choice came down to friendliness and legibility: rounded, open, and a large x-height.
 - **Better-move arrow is blue and solid; threat arrow is orange and dashed; both have a white halo.** An orange arrow on a green board can disappear for color-blind kids. The halo and the dash fix that without depending on color.
-- **Kid buttons are 72px, not 56px.** NN/g recommends about 2 cm targets for kids.
+- **Kid buttons are 72px on tablets and desktops.** Phones use 56px primary and 48px secondary targets.
 - **"Give up" moved to the top bar,** away from the bottom edge where kids tap by accident.
+- On phones the top bar carries the opponent, Pip’s card replaces the kid’s row while Pip explains, nudges or reveals, buttons shrink to 56/48 px and landscape puts the board on the left, sized to leave room for the controls.
 - **On portrait tablets, the opponent sits in the top bar, the coach panel moves under the board, and the kid's row holds the Hint button.** That keeps the board at 600px on a 768×1024 screen.
 
 ## Research notes

@@ -44,7 +44,7 @@ Any one of these sends the change back.
 
 ## Kid and parent experience
 
-- Kid buttons are at least 72px (60px secondary) and text at least 18px. The board stays at or above 512px on a 768 by 1024 tablet.
+- Kid buttons are at least 72px (60px secondary); on phones 56px (48px secondary). Text at least 18px. The board stays at or above 512px on a 768 by 1024 tablet and fills the width on portrait phones.
 - Meaning doesn't depend on color alone. Arrows differ by dash, grades show an icon and a word.
 - Moves work by tap-tap and by drag. The screen works with the sound off and with read-aloud on.
 - Icon buttons have an `aria-label` from `en.json`, and their icons are `aria-hidden`.
@@ -55,6 +55,7 @@ Any one of these sends the change back.
 - The change proves its behavior with an e2e spec that runs the production build against the real server. It adds no unit tests and no cases to the existing ones. See [Testing](AGENTS.md#testing) and the [test patterns](docs/agents/code-patterns.md#tests).
 - The author reports `bun run typecheck`, `bun run lint`, `bun run test` and `bun run build && bun run e2e` results.
 - Packaging, CLI or dependency changes also report `bun run check:native`, `bun run check:licenses` and `bun run check:pack`.
+- Phone layout changes report `phone.spec.ts` and the WebKit `tablet` project.
 - Tablet layout changes on macOS report the WebKit run: `PAWNPAL_E2E_WEBKIT=1 bun run e2e --project=tablet`.
 
 ## Writing the review

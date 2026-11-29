@@ -66,7 +66,7 @@ The house style, taken from the code as it stands. When this file and the code d
 
 - E2E specs live in `tests/e2e/` and run the production build against the real server. Specs in `tests/e2e/site/` run the static site build instead, served by `scripts/serve-site.mjs` with the headers from `vercel.json` ([spec 14](../specs/14-hosted-site.md)). `bun run typecheck` checks them and `playwright.config.ts` through `tsconfig.e2e.json`. They locate elements by role and accessible name, use helpers from `tests/e2e/helpers.ts` such as `startAs` and `openDevFen`, and start mid-game through the dev-only `?fen=` parameter (`PAWNPAL_DEV=1`).
 - Seed profiles and saved games through the HTTP API, as `saved-game.spec.ts` does. Build game states with `gameReducer` instead of writing state JSON by hand.
-- Check layout with element boxes measured in the browser at 1280x800 and 768x1024.
+- Check layout with element boxes measured in the browser at 1280x800 and 768x1024, and on phones at 390x844, 360x640 and 844x390.
 - Coach fixtures in `tests/fixtures/coach/*.json` record a FEN, the kid move and fixed-depth Stockfish lines. Each detector has at least one fixture where it stays quiet. Specs replay them through the replay analyst.
 - Name specs after the behavior: `test("praises the only move")`.
 - The existing Vitest suites stay: colocated `name.test.ts` and `name.test.tsx` files, `tests/unit/` (the i18n scan and coach wording) and `tests/integration/` (real Stockfish WASM in Node). Keep them passing. Don't add to them.

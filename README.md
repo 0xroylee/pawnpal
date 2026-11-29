@@ -78,7 +78,7 @@ The pilot's trained Q4 passed 99 of 100 held-out cases. The matched untrained mo
 
 ## Tablet play
 
-Keep Pawnpal running on your computer and connect the tablet to the same Wi-Fi. In **Parent settings → Play on other devices**, enable Wi-Fi access and scan the QR code or open the displayed address. On an iPad, use Safari’s **Share → Add to Home Screen** for a full-screen shortcut. To enable Wi-Fi access at startup, run `bun run start --lan`.
+Keep Pawnpal running on your computer and connect the tablet to the same Wi-Fi. Phones on the same Wi-Fi work the same way, in portrait or landscape. In **Parent settings → Play on other devices**, enable Wi-Fi access and scan the QR code or open the displayed address. On an iPad, use Safari’s **Share → Add to Home Screen** for a full-screen shortcut. To enable Wi-Fi access at startup, run `bun run start --lan`.
 
 ## Saved data and privacy
 
