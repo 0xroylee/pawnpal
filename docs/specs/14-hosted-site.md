@@ -1,0 +1,93 @@
+# 14: Hosted site
+
+**Depends on:** 01, 03, 04, 10, 12
+
+## Goal
+
+A parent who hears about Pawnpal can read what it is, let their kid play a real game in the browser, and copy the install command. The site is static. It has no hosted backend, no accounts and no sync, and the npm package stays the product.
+
+## Scope
+
+**Landing page at `/`**
+- What Pawnpal is, who it's for, and what a kid gets.
+- A Try the demo link to `/play/`.
+- An install section (`#install`) with `npx pawnpal`, a Copy command button and the Node.js 22.13 requirement.
+- A privacy section. The demo saves no games, it remembers only the guest's level and sound choices in the browser, and the host receives the usual request details such as IP address and browser.
+- Credits and licenses with links to the source on GitHub, the GPL-3.0 text, `THIRD_PARTY_NOTICES`, the horsey license and the Nunito license. The site serves every license file itself.
+- Strings live in `src/web/i18n/en.json` under `site.*` and go through `t()`. The i18n scan covers `site/`.
+
+**Guest demo at `/play/`**
+- The same app as the npm package, built from the same source with the browser backend.
+- It opens on the color and level picker. There is no profile picker, setup wizard, Parent settings gear, Back button or game history.
+- Full games against Stockfish in the browser with grading, Pip, hints, Try again, stars and the post-game review.
+- Pip uses the built-in wording. The demo has no coach model and never calls one.
+- The demo saves no games. Like the npm guest, it keeps the level, sound and read-aloud choices in `localStorage`.
+- Home goes back to the color and level picker.
+- The result screen offers Play again and a "Get Pawnpal for your computer" link to `/#install` in place of Home. It shows no save status.
+
+**Hosting**
+- Vercel, deployed by its Git integration from the root `vercel.json`. No GitHub workflow deploys the site.
+
+## Out of scope
+
+- Saving games, kid profiles, a parent PIN or settings in the browser.
+- A coach model called from the browser.
+- A service worker, offline play from the site, or installing the site as an app.
+- A hosted backend, accounts, sync between computers, online play.
+- Analytics, beacons, remote fonts, CDNs or any request to another origin.
+
+## Design
+
+**Backend seam.** `src/web/backend/types.ts` defines `Backend`: `health`, `library`, `parent`, `coach`, `network` and `capabilities`. `http.ts` holds the fetch code that used to live in `game/libraryClient.ts` and `parent/client.ts`. Those two modules now re-export from `backend/index.ts`, which picks a backend at build time from `import.meta.env.VITE_PAWNPAL_BACKEND`. The npm build leaves it unset and gets `http.ts`. The site build sets it to `browser`.
+
+`browser.ts` answers without a network. `listProfiles` returns no profiles, the parent status asks for no setup, the coach is disabled and the network banner is off. Every call the demo can't reach rejects. `capabilities.profiles` is false, and `App.tsx` uses it to start on the picker, skip the profile list, send Home to the picker and pass the install link to the result screen.
+
+**Dev hooks.** `health()` in the browser backend reports `dev: true` only when `location.hostname` is `localhost`, `[::1]` or a `127.x.x.x` address. That keeps `?fen=` and the replay analyst available to end-to-end tests of the static build on this machine, the way `PAWNPAL_DEV=1` does for the npm server, and unreachable on the public host. The build is byte-identical for tests and production.
+
+**Build.** `bun run build:site` runs `scripts/copy-engine.mjs` and then `vite build -c vite.site.config.ts`. The config builds from the repository root with two pages, `site/index.html` and `src/web/index.html`, and writes them to `site-dist/index.html` and `site-dist/play/index.html`. `public/` supplies the engine, icons and manifest, and the license plugin from `vite.config.ts` copies the license texts to `site-dist/licenses/`. `site-dist/` is git-ignored and outside the package `files` list.
+
+**Headers.** `vercel.json` sets these on every path:
+- `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, so the browser is cross-origin isolated and `chooseBuild` picks the threaded `lite` engine. Safari doesn't support `credentialless`, and the site has no cross-origin subresources, so `require-corp` costs nothing.
+- `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
+
+Vite content-hashes everything under `/assets/`, which gets `Cache-Control: public, max-age=31536000, immutable`. The engine files under `/engine/bin/` keep their package names, so a Stockfish update can reuse a name. They get `Cache-Control: public, max-age=3600`, which limits a stale engine to an hour after a deploy. Versioned engine folders would need the engine path to change in the npm build too, so they wait until a cache problem shows up. HTML gets Vercel's default revalidation.
+
+**Test server.** `scripts/serve-site.mjs` is a dependency-free static server for the `site` Playwright project. It reads the `headers` array from `vercel.json` and applies it the way Vercel does, so the specs test the production header config. It understands literal sources with `(.*)` groups and refuses any other pattern. `--no-headers` serves the same files without them. Like Vercel, it serves a folder's `index.html` for `/play` and `/play/`.
+
+## Acceptance criteria
+
+1. `/` shows the title, Try the demo and the install command `npx pawnpal`, with no sideways scrolling at 1280×800 and 768×1024. Try the demo and the install command fit inside their boxes.
+2. Copy command puts `npx pawnpal` on the clipboard.
+3. Every license link in the credits returns its file from the site.
+4. `/play/` opens on the color and level picker with no profile picker, gear, Back button or game history.
+5. With the headers, the demo runs the threaded `lite` engine and `crossOriginIsolated` is true. A kid move gets a grade and the computer replies.
+6. Without the headers, the demo falls back to `lite-single` and still plays.
+7. A recorded hanging-piece position makes Pip nudge and then explain with the built-in wording.
+8. Giving up shows the stars, Play again and the install link, and no save status. Play again returns to the picker. The link opens the landing page at the install section.
+9. The landing page and the demo make only same-origin requests and never request `/api/`.
+10. The served headers match `vercel.json` on HTML, hashed assets and engine files.
+11. The npm package and its e2e suite don't change, and `npm pack --dry-run` lists nothing from `site-dist/`.
+
+## Test plan
+
+The `site` project in `playwright.config.ts` runs `tests/e2e/site/` against `http://127.0.0.1:4797`. Its web server runs `bun run build:site` and then `scripts/serve-site.mjs`, so `bun run e2e` covers the site with no CI change.
+
+- `landing.spec.ts`: criteria 1 to 3 and 9.
+- `demo-play.spec.ts`: criteria 4, 5 and 9.
+- `no-headers.spec.ts`: criterion 6. It starts its own server with `--no-headers` on a free port.
+- `demo-coach.spec.ts`: criteria 7 and 9, replaying `hanging-piece-7` through `?fen=` and the replay analyst.
+- `demo-result.spec.ts`: criteria 8 and 9 at both viewports, and Home from a game.
+- `headers.spec.ts`: criterion 10.
+- The existing `default`, `no-coi` and `tablet` projects cover criterion 11, plus `npm pack --dry-run | grep -c site-dist`.
+
+Manual checks after the first deploy and after changes to `vercel.json`:
+- `curl -I https://<domain>/play/` shows both isolation headers.
+- `crossOriginIsolated` is true in Chrome, Firefox and Safari.
+- An iPad on the site plays a full game on the threaded build.
+
+## Open questions
+
+- The domain. Vercel's Hobby plan is for non-commercial use, which also matches the horsey pieces' license.
+- `npx pawnpal` works once the package is on npm. Until then the install section points at a command that fails.
+- Whether to add the manual checks above to `docs/release-checklist.md`. Editing it needs the owner's approval.
+- The manifest's `start_url` is `/`, so a home-screen shortcut made from `/play/` opens the landing page. Installing the site as an app is out of scope until a later phase.

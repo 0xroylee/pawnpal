@@ -11,6 +11,7 @@ Read this before you change anything in the repository. It says who Pawnpal is f
 | [docs/agents/workflow.md](docs/agents/workflow.md)           | You need the steps for a common change                              |
 | [docs/specs/00-overview.md](docs/specs/00-overview.md)       | You need product decisions, the glossary, or what is out of scope   |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                           | You need the full list of CI checks                                 |
+| [docs/specs/14-hosted-site.md](docs/specs/14-hosted-site.md) | You touch the landing page, the guest demo or `vercel.json`         |
 
 ## Scope and audience
 
@@ -75,7 +76,7 @@ Use American English Bella (`af_bella`) from `hexgrad/Kokoro-82M` v1.0 at revisi
 
 We don't write simple unit tests. We test the real production app end to end.
 
-- Prove every change with a Playwright spec in `tests/e2e/`. Specs run the production build (`bun run build`) served by the real CLI server, `bin/pawnpal.js`, in a real browser: Chrome, plus WebKit for the `tablet` project.
+- Prove every change with a Playwright spec in `tests/e2e/`. Specs run the production build (`bun run build`) served by the real CLI server, `bin/pawnpal.js`, in a real browser: Chrome, plus WebKit for the `tablet` project. The `site` project runs the static site build against `scripts/serve-site.mjs` instead, as spec 14 describes.
 - Don't add `*.test.ts` or `*.test.tsx` files, and don't add cases to the existing ones. That covers components, hooks, CSS rules and helpers.
 - The existing Vitest suites stay and run in CI, including the i18n scan and the coach fixture suites. When a change breaks one, update it to the new behavior without loosening it.
 - Reach a state the way a kid or parent would, or through the setup hooks the server turns on with `PAWNPAL_DEV=1`: the HTTP API, `?fen=` through `openDevFen`, and the replay analyst with recorded engine lines. Don't stub Pawnpal's own API with `page.route`, and don't add test-only code paths to `src/`.
