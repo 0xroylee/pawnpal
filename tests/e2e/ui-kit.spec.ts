@@ -98,15 +98,43 @@ for (const viewport of [
             expect(b.x).toBeGreaterThan(previous.x);
         }
       }
-      const expected =
-        viewport.width === 1280
-          ? [198.6, 189.4, 400]
-          : viewport.width === 768
-            ? [182.1, 172.8, 173]
-            : [308.4, 308.4, 308.4];
-      buttons.forEach((b, i) =>
-        expect(Math.abs(b.width - expected[i]!)).toBeLessThanOrEqual(1.5),
+      // Widths follow the label text, which differs between platforms, so
+      // check main's flex rules instead of pixel values: each line fills the
+      // group, its buttons share the free space equally (flex 1 0 auto), and
+      // the label keeps main's inset (32 px, 16 px for the plain button).
+      const texts = await group.getByRole("button").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect().width;
+        }),
       );
+      const [keepText, showText, retryText] = texts;
+      const lines = new Map<
+        number,
+        { b: typeof k; text: number; inset: number }[]
+      >();
+      for (const [b, text, inset] of [
+        [k!, keepText!, 16],
+        [s!, showText!, 32],
+        [r!, retryText!, 32],
+      ] as const) {
+        const y = Math.round(b.y);
+        lines.set(y, [...(lines.get(y) ?? []), { b, text, inset }]);
+      }
+      for (const line of lines.values()) {
+        const used =
+          line.reduce((sum, item) => sum + item.b!.width, 0) +
+          12 * (line.length - 1);
+        expect(Math.abs(used - a!.width)).toBeLessThanOrEqual(1.5);
+        const shares = line.map(
+          (item) => item.b!.width - item.text - 2 * item.inset,
+        );
+        for (const share of shares) {
+          expect(share).toBeGreaterThanOrEqual(-1);
+          expect(Math.abs(share - shares[0]!)).toBeLessThanOrEqual(1.5);
+        }
+      }
       if (viewport.width === 1280)
         expect(r!.y).toBeGreaterThanOrEqual(s!.y + s!.height);
       if (viewport.width === 1024) {
