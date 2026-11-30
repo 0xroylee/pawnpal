@@ -33,6 +33,31 @@ for (const position of positions) {
       (
         window as Window & { __pawnpalReplay?: ReplayRecording }
       ).__pawnpalReplay = replay;
+      // The explain arrows last only until the computer replies, so note
+      // every arrow the board draws while Pip explains.
+      const seen: string[] = [];
+      (window as Window & { __explainArrows?: string[] }).__explainArrows =
+        seen;
+      new MutationObserver(() => {
+        const mode = document
+          .querySelector('[data-testid="coach-text"]')
+          ?.getAttribute("data-mode");
+        if (mode !== "explain") return;
+        for (const arrow of document.querySelectorAll(
+          ".pp-board [data-arrow-kind]",
+        )) {
+          const key = [
+            arrow.getAttribute("data-arrow-kind"),
+            arrow.getAttribute("data-arrow-from"),
+            arrow.getAttribute("data-arrow-to"),
+          ].join(":");
+          if (!seen.includes(key)) seen.push(key);
+        }
+      }).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
     }, recording);
     await openDevFen(page, fixture.fen, fixture.kidColor, { replay: true });
 
@@ -85,6 +110,15 @@ for (const position of positions) {
         { timeout: 5_000 },
       )
       .toBe(2);
+    expect(
+      await page.evaluate(
+        () =>
+          (window as Window & { __explainArrows?: string[] }).__explainArrows,
+      ),
+      `${position.fixture} arrows while Pip explains`,
+    ).toEqual(
+      position.arrows.map((arrow) => `${arrow.kind}:${arrow.from}:${arrow.to}`),
+    );
     await expectNoAnnotations(page);
   });
 }
