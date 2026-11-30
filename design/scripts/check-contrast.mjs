@@ -33,6 +33,7 @@ const PAIRS = [
   ['pp-ink', 'pp-surface-sunken', 4.5, 'result checklist'],
   ['#ffffff', 'pp-blue', 4.5, 'primary button label'],
   ['pp-ink', 'pp-sun', 4.5, 'reward button label'],
+  ['pp-ink', 'pp-coral', 4.5, 'critical button label'],
   ['pp-ink', 'pp-sun-soft', 4.5, 'suggestion banner'],
   ['pp-oops', 'pp-sun-soft', 4.5, '"NEW BADGE" label'],
   ['#ffffff', 'pp-great', 3, 'Great! icon'],

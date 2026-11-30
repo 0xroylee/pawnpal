@@ -1,3 +1,4 @@
+import { Button, ButtonGroup, IconButton } from "../ui/index.js";
 import { Volume2, VolumeX } from "lucide-react";
 import type { CoachMessage } from "../coach/coachState.js";
 import { t } from "../i18n/t.js";
@@ -30,20 +31,17 @@ export function CoachBubble({
       <Pip mood={message.pip} />
       <div className={`pp-bubble${compact ? " pp-bubble--compact" : ""}`}>
         {speech && (
-          <button
-            type="button"
-            className="pp-iconbtn pp-bubble__voice"
-            onClick={speech.onToggle}
-            aria-label={t(
-              speech.enabled ? "rewards.voiceMute" : "rewards.voiceOn",
-            )}
+          <IconButton
+            className="pp-bubble__voice"
+            onPress={speech.onToggle}
+            label={t(speech.enabled ? "rewards.voiceMute" : "rewards.voiceOn")}
           >
             {speech.enabled ? (
               <Volume2 aria-hidden="true" />
             ) : (
               <VolumeX aria-hidden="true" />
             )}
-          </button>
+          </IconButton>
         )}
         {message.grade && (
           <div className="pp-bubble__label">
@@ -69,42 +67,26 @@ export function CoachBubble({
           )}
         </p>
         {message.mode === "nudge" && retryActions ? (
-          <div className="pp-bubble__actions">
-            <button
-              className="pp-btn pp-btn--primary"
-              type="button"
-              onClick={retryActions.tryAgain}
-            >
+          <ButtonGroup className="pp-bubble__actions">
+            <Button kind="primary" onPress={retryActions.tryAgain}>
               {t("coach.tryAgain")}
-            </button>
-            <button
-              className="pp-btn pp-btn--secondary"
-              type="button"
-              onClick={retryActions.showMe}
-            >
+            </Button>
+            <Button kind="secondary" onPress={retryActions.showMe}>
               {t("coach.showMe")}
-            </button>
-            <button
-              className="pp-btn pp-btn--ghost"
-              type="button"
-              onClick={retryActions.keepMove}
-            >
+            </Button>
+            <Button kind="plain" onPress={retryActions.keepMove}>
               {t("coach.keepMove")}
-            </button>
-          </div>
+            </Button>
+          </ButtonGroup>
         ) : (
           !isHint &&
           onDismiss &&
           message.mode !== "praise" && (
-            <div className="pp-bubble__actions">
-              <button
-                className="pp-btn pp-btn--primary"
-                type="button"
-                onClick={onDismiss}
-              >
+            <ButtonGroup className="pp-bubble__actions">
+              <Button kind="primary" onPress={onDismiss}>
                 {t("coach.ok")}
-              </button>
-            </div>
+              </Button>
+            </ButtonGroup>
           )
         )}
       </div>
