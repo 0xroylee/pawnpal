@@ -37,6 +37,7 @@
   "game.kid": "You",
   "game.opponent": "Computer",
   "game.thinking": "Computer is thinking",
+  "game.quietStrip": "Your move. Tap Hint if you want help.",
   "game.yourTurn": "Your move",
   "game.coachTurn": "Listen to Pip",
   "game.opponentMoved": "{opponent} moved its {piece} to {square}.",

@@ -64,7 +64,7 @@ The design kit has the full set and the research behind each one. These are the 
 - Blue means "do this": the main button and the better-move arrow. Coral and orange mean "careful": the danger ring and the threat arrow.
 - "Pick one" choices (color, level, profile, avatar) are `pp-tile`s, not dropdowns.
 - Shape carries meaning before color does. The better-move arrow is solid, the threat arrow is dashed, and both get a white halo. Every grade shows an icon and a word.
-- Kid buttons are 72px tall (60px secondary). Text is at least 18px, coach text 24px. The board targets 600px and never goes below 512px.
+- Kid buttons are 72px tall (60px secondary); on phones 56px (48px secondary and icon buttons). Text is at least 18px, coach text 24px. The board targets 600px and never goes below 512px on tablets and desktops; on portrait phones it fills the width.
 - `tokens.css` defines an older band for ages 9 and up (`.pp-app[data-band='older']`): one step smaller, coordinates on, read-aloud off by default. The app doesn't set it yet, and the kit lists keeping it as an open decision. Ask before wiring it up.
 - Every move works by tap-tap and by drag. Every screen works with the sound off.
 - Feedback offers a way forward: try again, see the answer, or read why. Praise names what the kid did, never how smart they are. [Pip's voice](docs/pip-voice.md) has the wording rules.

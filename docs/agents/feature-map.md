@@ -14,7 +14,7 @@ Each feature a kid or parent can see, with the spec that defines it and the code
 | [Coach rephrasing with a local model](#coach-rephrasing-with-a-local-model) | Parent | [08](../specs/08-llm-rephrasing.md)          |
 | [Setup wizard and Parent settings](#setup-wizard-and-parent-settings) | Parent | [09](../specs/09-setup-wizard-and-parent-area.md)  |
 | [Pip, stars, badges and read-aloud](#pip-stars-badges-and-read-aloud) | Kid | [10](../specs/10-pip-rewards-voice.md)               |
-| [Play on a tablet](#play-on-a-tablet)                             | Both   | [11](../specs/11-tablet-mode.md)                       |
+| [Play on a tablet or phone](#play-on-a-tablet-or-phone)                             | Both   | [11](../specs/11-tablet-mode.md)                       |
 | [Install from npm](#install-from-npm)                             | Parent | [12](../specs/12-release.md)                           |
 | [Try Pawnpal on the website](#try-pawnpal-on-the-website)         | Both   | [14](../specs/14-hosted-site.md)                       |
 | [Pip voice model training](#pip-voice-model-training)             | Maintainers | [13](../specs/13-train-coach-model.md)            |
@@ -118,14 +118,15 @@ Pip has five moods. Each game ends with 0 to 3 stars and sometimes a badge. Coac
 - Voice: `src/web/sound/readAloud.ts`
 - Tests: `src/shared/game/rewards.test.ts`, `src/web/sound/readAloud.test.tsx`, `tests/e2e/result.spec.ts`
 
-## Play on a tablet
+## Play on a tablet or phone
 
 The parent turns on Wi-Fi access and the tablet scans a QR code. The tablet runs its own engine against the same profiles.
 
 - Server: `src/server/network.ts` (`requestAllowed`, `lanUrls`), network routes in `src/server/parent/routes.ts`
 - Screen: `src/web/parent/NetworkSettings.tsx`
 - Home screen install: `public/pawnpal.webmanifest`, `public/icons/`
-- Tests: `src/server/network.test.ts`, `tests/e2e/tablet.spec.ts` and its snapshots, `layout.spec.ts`
+- Layout: the phone media queries in `src/web/styles/app.css`, the kid-row and quiet-strip classes in `src/web/screens/GameScreen.tsx`.
+- Tests: `tests/e2e/phone.spec.ts`, `src/server/network.test.ts`, `tests/e2e/tablet.spec.ts` and its snapshots, `layout.spec.ts`
 
 ## Install from npm
 

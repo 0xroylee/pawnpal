@@ -863,3 +863,277 @@ body {
   width: 48px;
   height: 48px;
 }
+
+.pp-quiet__text {
+  display: none;
+}
+
+@media (max-width: 599px), (orientation: landscape) and (max-height: 500px) {
+  .pp-app,
+  .pp-app[data-band="older"] {
+    --pp-text-md: 20px;
+    --pp-text-lg: 24px;
+    --pp-tap-kid: 56px;
+    --pp-tap-kid-2: 48px;
+    --pp-text-btn: 20px;
+  }
+  .pp-game {
+    padding: 8px 8px var(--pp-safe-bottom);
+  }
+  .pp-game__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .pp-game__topbar {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    min-height: 60px;
+    gap: 8px;
+  }
+  .pp-game__topbar .pp-avatar {
+    --size: 40px;
+  }
+  .pp-game__topbar .pp-player__name {
+    font-size: var(--pp-text-sm);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pp-game__opponent--top {
+    display: flex;
+    justify-self: center;
+    min-width: 0;
+  }
+  .pp-game__opponent--board,
+  .pp-game__label {
+    display: none;
+  }
+  .pp-game__actions {
+    gap: 8px;
+  }
+  .pp-game__topbar button {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .pp-game__home,
+  .pp-game__actions .pp-btn--ghost {
+    width: 48px;
+    padding-inline: 0;
+  }
+  .pp-game__board-column,
+  .pp-game__side-column {
+    width: 100%;
+    max-width: none;
+  }
+  .pp-game__side-column {
+    padding-top: 0;
+  }
+  .pp-game:has(
+      .pp-feedback[data-mode="nudge"],
+      .pp-feedback[data-mode="explain"],
+      .pp-feedback[data-mode="reveal"]
+    )
+    .pp-game__kid {
+    display: none;
+  }
+  .pp-game__coach.pp-quiet {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 72px;
+    padding: 8px 12px;
+    border-radius: var(--pp-radius-lg);
+    background: var(--pp-surface);
+    box-shadow: inset 0 0 0 var(--pp-stroke) var(--pp-line);
+    color: var(--pp-ink-2);
+    font-weight: 700;
+    font-size: var(--pp-text-md);
+  }
+  .pp-quiet .pp-coach__pip {
+    width: 48px;
+    height: 56px;
+    margin: 0;
+  }
+  .pp-quiet__text {
+    display: inline;
+  }
+  .pp-game .pp-feedback {
+    padding: 14px 14px 16px;
+    gap: 10px 12px;
+  }
+  .pp-game .pp-feedback__pip {
+    width: 64px;
+    height: 75px;
+  }
+  .pp-game .pp-feedback__body {
+    flex-grow: 999;
+  }
+  .pp-game .pp-feedback__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    gap: 10px;
+  }
+  .pp-game .pp-feedback__actions .pp-btn--primary {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .pp-game .pp-feedback__actions .pp-btn {
+    white-space: nowrap;
+    padding-inline: 12px;
+  }
+  .pp-game .pp-feedback__actions .pp-btn--ghost,
+  .pp-game .pp-feedback__actions .pp-btn--secondary {
+    min-height: var(--pp-tap-kid-2);
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .pp-game__layout,
+  .pp-game__board-column {
+    display: contents;
+  }
+  .pp-game:not(.pp-game--over) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    --pp-phone-kid-row: 48px;
+    grid-template-rows: 52px calc(100dvh - 74px - var(--pp-phone-kid-row)) var(
+        --pp-phone-kid-row
+      );
+    gap: 4px 12px;
+    height: 100dvh;
+    min-height: 100dvh;
+    padding: 8px 10px 6px 8px;
+    /* Override the inline paddingBottom on the game root. */
+    padding-bottom: 6px !important;
+  }
+  .pp-game:has(
+    .pp-feedback[data-mode="nudge"],
+    .pp-feedback[data-mode="explain"],
+    .pp-feedback[data-mode="reveal"]
+  ) {
+    --pp-phone-kid-row: 0px;
+  }
+  .pp-board {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    width: min(calc(100dvh - 14px), calc(100vw - 338px));
+    max-width: none;
+  }
+  .pp-game__topbar {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    min-height: 52px;
+  }
+  .pp-game__side-column {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    grid-auto-rows: max-content;
+    align-content: start;
+    overflow: auto;
+  }
+  .pp-game__coach {
+    min-height: 0;
+  }
+  .pp-game__kid {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .pp-review .pp-game__board-column {
+    display: grid;
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    align-self: start;
+  }
+  .pp-review .pp-board {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .pp-game__confirm,
+  .pp-library__save,
+  .pp-debug-panel,
+  .pp-debug-panel__facts {
+    grid-column: 1 / -1;
+  }
+  .pp-game__confirm {
+    grid-row: 4;
+  }
+  .pp-library__save {
+    grid-row: 5;
+  }
+  .pp-debug-panel {
+    grid-row: 6;
+  }
+  .pp-debug-panel__facts {
+    grid-row: 7;
+  }
+}
+@media (max-width: 599px), (orientation: landscape) and (max-height: 500px) {
+  .pp-review .pp-game__side-column {
+    display: grid;
+  }
+  .pp-review .pp-coach {
+    order: 1;
+  }
+  .pp-review .pp-library__actions {
+    order: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .pp-review .pp-library__actions span {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    text-align: center;
+  }
+  .pp-review .pp-library__actions button:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .pp-review .pp-library__actions button:last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .pp-review .pp-game__side-column > button {
+    order: 3;
+  }
+  .pp-review__timeline {
+    order: 4;
+  }
+  .pp-review__summary {
+    order: 5;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .pp-game__topbar {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+  }
+  .pp-game__opponent--top {
+    overflow: hidden;
+  }
+  .pp-review .pp-game__topbar {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .pp-review .pp-game__topbar h1 {
+    font-size: 24px;
+    white-space: nowrap;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 740px) {
+  .pp-game .pp-feedback__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pp-game .pp-feedback__actions .pp-btn--primary {
+    grid-column: auto;
+  }
+}
