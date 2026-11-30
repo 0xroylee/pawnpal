@@ -452,3 +452,32 @@ test("four profiles and Guest fit the first phone screen", async ({ page }) => {
     await rm(home, { recursive: true, force: true });
   }
 });
+
+// The kid setup's phone width rule must not reach the parent-area card
+// (About, History, Create profile and Parent settings share ProfileCard).
+for (const viewport of [
+  { width: 844, height: 500 },
+  { width: 844, height: 501 },
+  { width: 390, height: 844 },
+]) {
+  test(`profile card keeps its own width at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await createProfile(page, uniqueName("Card"));
+    await page.goto("/");
+    await page.getByRole("button", { name: "About pawnpal" }).click();
+    await expect(
+      page.getByRole("heading", { name: "About pawnpal" }),
+    ).toBeVisible();
+    const card = (await page.locator(".pp-setup__card").boundingBox())!;
+    const main = (await page.locator("main.pp-setup").boundingBox())!;
+    const padding = await page.locator("main.pp-setup").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    });
+    expect(
+      Math.abs(card.width - Math.min(760, main.width - padding)),
+    ).toBeLessThanOrEqual(1);
+  });
+}
