@@ -457,15 +457,17 @@ categories.push({
     },
   ],
 });
+// source "app": a screen renders the base class (checked by tests/e2e/kit.spec.ts).
+// source "kit": a hand-written specimen in kit.html that no screen renders today.
 export const patterns = [
-  ["Feedback panel", "Shows coaching feedback.", ".pp-feedback", "#pattern-feedback"],
-  ["Coach bubble", "Displays Pip’s message.", ".pp-bubble", "#pattern-bubble"],
-  ["Grade chip", "Labels a move grade.", ".pp-grade", "#pattern-grade"],
-  ["Player bar", "Shows a player’s details.", ".pp-player", "#pattern-player"],
-  ["Stat tile", "Displays a game statistic.", ".pp-stat", "#pattern-stats"],
-  ["Stars and badges", "Shows rewards.", ".pp-badge", "#pattern-badges"],
-  ["Progress", "Shows progress.", ".pp-progress", "#pattern-stats"],
-  ["Suggestion banner", "Offers a suggestion.", ".pp-suggest", "#pattern-suggestion"],
-  ["Timeline", "Shows game moments.", ".pp-timeline", "#pattern-suggestion"],
-  ["Parent controls", "Offers settings.", ".pp-parent", "#pattern-parent"],
+  ["Feedback panel", "Shows coaching feedback.", ".pp-feedback", "#pattern-feedback", "app"],
+  ["Coach bubble", "Displays Pip’s message.", ".pp-bubble", "#pattern-bubble", "app"],
+  ["Grade chip", "Labels a move grade.", ".pp-grade", "#pattern-grade", "app"],
+  ["Player bar", "Shows a player’s details.", ".pp-player", "#pattern-player", "app"],
+  ["Stat tile", "Displays a game statistic.", ".pp-stat", "#pattern-stats", "app"],
+  ["Suggestion banner", "Offers a suggestion.", ".pp-suggest", "#pattern-suggestion", "app"],
+  ["Stars and badges", "Shows rewards.", ".pp-badge", "#pattern-badges", "kit"],
+  ["Progress", "Shows progress.", ".pp-progress", "#pattern-stats", "kit"],
+  ["Timeline", "Shows game moments.", ".pp-timeline", "#pattern-suggestion", "kit"],
+  ["Parent controls", "Offers settings.", ".pp-parent", "#pattern-parent", "kit"],
 ] as const;

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -210,23 +211,55 @@ test("pattern cards link each expected class to its specimen", async ({
 }) => {
   await page.goto(url);
   const expected = [
-    [".pp-feedback", "#pattern-feedback"],
-    [".pp-bubble", "#pattern-bubble"],
-    [".pp-grade", "#pattern-grade"],
-    [".pp-player", "#pattern-player"],
-    [".pp-stat", "#pattern-stats"],
-    [".pp-badge", "#pattern-badges"],
-    [".pp-progress", "#pattern-stats"],
-    [".pp-suggest", "#pattern-suggestion"],
-    [".pp-timeline", "#pattern-suggestion"],
-    [".pp-parent", "#pattern-parent"],
-  ];
+    [".pp-feedback", "#pattern-feedback", "app"],
+    [".pp-bubble", "#pattern-bubble", "app"],
+    [".pp-grade", "#pattern-grade", "app"],
+    [".pp-player", "#pattern-player", "app"],
+    [".pp-stat", "#pattern-stats", "app"],
+    [".pp-suggest", "#pattern-suggestion", "app"],
+    [".pp-badge", "#pattern-badges", "kit"],
+    [".pp-progress", "#pattern-stats", "kit"],
+    [".pp-timeline", "#pattern-suggestion", "kit"],
+    [".pp-parent", "#pattern-parent", "kit"],
+  ] as const;
   const cards = page.locator("#cat-patterns .kit-cards a");
   expect(await cards.count()).toBe(expected.length);
-  for (const [i, [css, href]] of expected.entries()) {
-    await expect(cards.nth(i)).toHaveAttribute("href", href);
-    await expect(cards.nth(i)).toHaveAttribute("data-pattern-class", css);
+  for (const [i, [css, href, source]] of expected.entries()) {
+    const card = cards.nth(i);
+    await expect(card).toHaveAttribute("href", href);
+    await expect(card).toHaveAttribute("data-pattern-class", css);
+    await expect(
+      page.locator(`#cat-patterns [data-pattern-source="${source}"]`),
+    ).toContainText(css);
     expect(await page.locator(href).locator(css).count()).toBeGreaterThan(0);
+  }
+});
+
+// A pattern listed as a screen pattern must be rendered by the app, and a
+// kit-only specimen must not be: the catalog cannot drift from the screens.
+test("pattern sources match the app's markup", async ({ page }) => {
+  await page.goto(url);
+  const markup = readdirSync(resolve(root, "src/web"), { recursive: true })
+    .map(String)
+    .concat(
+      readdirSync(resolve(root, "site"), { recursive: true }).map(
+        (file) => `../../site/${String(file)}`,
+      ),
+    )
+    .filter((file) => file.endsWith(".tsx") && !file.includes(".test."))
+    .map((file) => readFileSync(resolve(root, "src/web", file), "utf8"))
+    .join("\n");
+  for (const source of ["app", "kit"] as const) {
+    const classes = await page
+      .locator(`#cat-patterns [data-pattern-source="${source}"] a`)
+      .evaluateAll((links) =>
+        links.map((link) => link.getAttribute("data-pattern-class")!.slice(1)),
+      );
+    expect(classes.length).toBeGreaterThan(0);
+    for (const name of classes) {
+      const used = new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(markup);
+      expect(used, `${name} rendered by the app`).toBe(source === "app");
+    }
   }
 });
 

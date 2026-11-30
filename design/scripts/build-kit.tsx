@@ -86,17 +86,37 @@ const markup = renderToStaticMarkup(
     ))}
     <section className="kit-category" id="cat-patterns">
       <h3>Patterns (CSS only)</h3>
-      <p>These stay CSS classes owned by their screens.</p>
-      <div className="kit-cards">
-        {patterns.map(([name, description, css, href]) => (
-          <a href={href} data-pattern-class={css} key={name}>
-            <strong>{name}</strong>
-            <span>
-              {description} <code>{css}</code>
-            </span>
-          </a>
-        ))}
-      </div>
+      <p>
+        CSS classes, not React components. Screen patterns are rendered by the
+        app; kit-only specimens are reference drawings in this file.
+      </p>
+      {(
+        [
+          ["app", "Screen patterns", "A screen renders each of these classes."],
+          [
+            "kit",
+            "Kit-only specimens",
+            "No screen renders these base classes today; the specimens below are kept for reference.",
+          ],
+        ] as const
+      ).map(([source, title, note]) => (
+        <div key={source} data-pattern-source={source}>
+          <h4>{title}</h4>
+          <p>{note}</p>
+          <div className="kit-cards">
+            {patterns
+              .filter((pattern) => pattern[4] === source)
+              .map(([name, description, css, href]) => (
+                <a href={href} data-pattern-class={css} key={name}>
+                  <strong>{name}</strong>
+                  <span>
+                    {description} <code>{css}</code>
+                  </span>
+                </a>
+              ))}
+          </div>
+        </div>
+      ))}
     </section>
   </div>,
 );
