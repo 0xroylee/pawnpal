@@ -19,6 +19,11 @@ export default defineConfig({
   reporter: "list",
   use: {
     ...devices["Desktop Chrome"],
+    // Pip reads coach lines aloud through the Web Speech API, which macOS
+    // speaks through the computer's speakers. Test runs turn the API off so
+    // they stay silent; the app skips read-aloud when it is missing. Specs
+    // that check Pip's voice install their own speechSynthesis stub.
+    launchOptions: { args: ["--disable-speech-api"] },
   },
   projects: [
     {
@@ -58,6 +63,8 @@ export default defineConfig({
               ...devices["iPad Mini"],
               browserName: "webkit" as const,
               channel: undefined,
+              // The Chrome switch above doesn't apply to WebKit.
+              launchOptions: {},
               reducedMotion: "reduce" as const,
               baseURL: "http://127.0.0.1:4798",
             },
