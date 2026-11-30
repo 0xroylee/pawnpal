@@ -1,5 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { LockKeyhole, Settings, UserRound } from "lucide-react";
+import { Button } from "../ui/Button.js";
+import { IconButton } from "../ui/IconButton.js";
+import { Tile } from "../ui/Tile.js";
+import { Card } from "../ui/Card.js";
 import { Pip } from "./Pip.js";
 import {
   avatars,
@@ -102,9 +106,9 @@ export function ProfileAvatar({ avatar }: { avatar: Avatar }) {
 export function ProfileCard({ children }: { children: ReactNode }) {
   return (
     <main className="pp-app pp-setup">
-      <section className="pp-card pp-setup__card pp-library">
+      <Card as="section" className="pp-setup__card pp-library">
         {children}
-      </section>
+      </Card>
     </main>
   );
 }
@@ -128,56 +132,42 @@ export function ProfilePicker({
 }) {
   return (
     <main className="pp-app pp-hero pp-picker">
-      <button
-        className="pp-iconbtn pp-hero__corner"
-        type="button"
-        aria-label={t("parent.title")}
-        onClick={onParent}
+      <IconButton
+        className="pp-hero__corner"
+        label={t("parent.title")}
+        onPress={onParent}
       >
         <Settings aria-hidden="true" focusable="false" />
-      </button>
+      </IconButton>
       <Pip mood="happy" className="pp-hero__pip" />
       <h1>{t("library.who")}</h1>
       {networkOn && <p className="pp-network__banner">{t("network.banner")}</p>}
       <div className="pp-picker__tiles">
         {profiles.map((profile) => (
-          <button
-            className="pp-profile"
-            type="button"
+          <Tile
+            variant="profile"
             key={profile.id}
-            onClick={() => onSelect(profile)}
+            onPress={() => onSelect(profile)}
           >
             <ProfileAvatar avatar={profile.avatar} />
             <span>{profile.name}</span>
-          </button>
+          </Tile>
         ))}
-        <button
-          className="pp-profile pp-profile--guest"
-          type="button"
-          onClick={onGuest}
-        >
+        <Tile variant="profile" className="pp-profile--guest" onPress={onGuest}>
           <span className="pp-avatar" aria-hidden="true">
             <UserRound />
           </span>
           <span>{t("library.guest")}</span>
-        </button>
+        </Tile>
       </div>
       <div className="pp-library__actions">
-        <button
-          className="pp-btn pp-btn--ghost"
-          type="button"
-          onClick={onCreate}
-        >
+        <Button kind="plain" onPress={onCreate}>
           <LockKeyhole aria-hidden="true" />
           {t("library.addProfile")}
-        </button>
-        <button
-          className="pp-btn pp-btn--ghost"
-          type="button"
-          onClick={onAbout}
-        >
+        </Button>
+        <Button kind="plain" onPress={onAbout}>
           {t("about.title")}
-        </button>
+        </Button>
       </div>
     </main>
   );
@@ -410,13 +400,9 @@ export function ProfileHistory({
       {failed ? (
         <div className="pp-library__actions">
           <p role="alert">{t("library.error")}</p>
-          <button
-            className="pp-btn pp-btn--secondary"
-            type="button"
-            onClick={() => retry(attempt + 1)}
-          >
+          <Button kind="secondary" onPress={() => retry(attempt + 1)}>
             {t("library.retry")}
-          </button>
+          </Button>
         </div>
       ) : (
         !page && <p role="status">{t("library.loading")}</p>
@@ -453,11 +439,11 @@ export function ProfileHistory({
                   {new Date(game.startedAt).toLocaleDateString()}
                 </time>
                 {game.status === "finished" && onReview && (
-                  <button
-                    className="pp-btn pp-btn--secondary pp-btn--sm"
-                    type="button"
+                  <Button
+                    kind="secondary"
+                    size="compact"
                     disabled={loading}
-                    onClick={() => {
+                    onPress={() => {
                       setLoading(true);
                       setFailed(false);
                       void onReview(game.id)
@@ -466,7 +452,7 @@ export function ProfileHistory({
                     }}
                   >
                     {t("review.history")}
-                  </button>
+                  </Button>
                 )}
               </li>
             );
@@ -475,18 +461,17 @@ export function ProfileHistory({
       )}
       <div className="pp-library__actions">
         {page?.nextCursor && (
-          <button
-            className="pp-btn pp-btn--secondary"
-            type="button"
+          <Button
+            kind="secondary"
             disabled={loading}
-            onClick={() => void loadMore()}
+            onPress={() => void loadMore()}
           >
             {t("library.moreGames")}
-          </button>
+          </Button>
         )}
-        <button className="pp-btn pp-btn--ghost" type="button" onClick={onBack}>
+        <Button kind="plain" onPress={onBack}>
           {t("library.back")}
-        </button>
+        </Button>
       </div>
     </ProfileCard>
   );

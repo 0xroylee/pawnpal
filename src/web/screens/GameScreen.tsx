@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Chess, type PieceSymbol, type Square } from "chess.js";
 import { Bot, Flag, House, UserRound, Volume2, VolumeX } from "lucide-react";
+import { Button } from "../ui/Button.js";
+import { IconButton } from "../ui/IconButton.js";
 import { Board } from "../board/Board.js";
 import {
   gameRecord,
@@ -251,40 +253,38 @@ export function GameScreen({
       ) : (
         <>
           <header className="pp-game__topbar">
-            <button
-              aria-label={t("game.home")}
-              className="pp-btn pp-btn--secondary pp-btn--sm pp-game__home"
-              type="button"
-              onClick={() => leave("home")}
+            <Button
+              accessibilityLabel={t("game.home")}
+              kind="secondary"
+              size="compact"
+              className="pp-game__home"
+              onPress={() => leave("home")}
             >
               <House aria-hidden="true" focusable="false" />
               <span className="pp-game__label">{t("game.home")}</span>
-            </button>
+            </Button>
             <h1 className="pp-game__title">{t("game.title")}</h1>
             {opponent("top")}
             <div className="pp-game__actions">
-              <button
-                className="pp-iconbtn"
-                type="button"
-                aria-label={muted ? t("game.soundUnmute") : t("game.soundMute")}
-                onClick={onToggleSound}
+              <IconButton
+                label={muted ? t("game.soundUnmute") : t("game.soundMute")}
+                onPress={onToggleSound}
               >
                 {muted ? (
                   <VolumeX aria-hidden="true" focusable="false" />
                 ) : (
                   <Volume2 aria-hidden="true" focusable="false" />
                 )}
-              </button>
+              </IconButton>
               {state.phase !== "over" && (
-                <button
-                  className="pp-btn pp-btn--ghost"
-                  aria-label={t("game.giveUp")}
-                  type="button"
-                  onClick={() => setConfirmResign(true)}
+                <Button
+                  kind="plain"
+                  accessibilityLabel={t("game.giveUp")}
+                  onPress={() => setConfirmResign(true)}
                 >
                   <Flag aria-hidden="true" focusable="false" />
                   <span className="pp-game__label">{t("game.giveUp")}</span>
-                </button>
+                </Button>
               )}
             </div>
           </header>
@@ -296,20 +296,20 @@ export function GameScreen({
               aria-label={t("game.confirmGiveUp")}
             >
               <span>{t("game.confirmGiveUp")}</span>
-              <button
-                className="pp-btn pp-btn--secondary pp-btn--sm"
-                type="button"
-                onClick={() => dispatch({ type: "RESIGN" })}
+              <Button
+                kind="secondary"
+                size="compact"
+                onPress={() => dispatch({ type: "RESIGN" })}
               >
                 {t("game.yesGiveUp")}
-              </button>
-              <button
-                className="pp-btn pp-btn--ghost pp-btn--sm"
-                type="button"
-                onClick={() => setConfirmResign(false)}
+              </Button>
+              <Button
+                kind="plain"
+                size="compact"
+                onPress={() => setConfirmResign(false)}
               >
                 {t("game.keepPlaying")}
-              </button>
+              </Button>
             </div>
           )}
 
@@ -340,15 +340,16 @@ export function GameScreen({
                   </span>
                 )}
                 {!state.result && (
-                  <button
-                    className="pp-btn pp-btn--secondary pp-btn--sm pp-player__hint"
-                    type="button"
+                  <Button
+                    kind="secondary"
+                    size="compact"
+                    className="pp-player__hint"
                     disabled={!kidTurn || state.hintTier >= 3}
-                    aria-describedby={hintReason ? "hint-why" : undefined}
-                    onClick={requestHint}
+                    describedBy={hintReason ? "hint-why" : undefined}
+                    onPress={requestHint}
                   >
                     {t(state.hintTier === 0 ? "hint.button" : "hint.more")}
-                  </button>
+                  </Button>
                 )}
               </div>
             </section>
@@ -405,13 +406,9 @@ export function GameScreen({
         <div className="pp-library__save">
           <span role="status">{t(`library.save.${saveStatus}`)}</span>
           {saveStatus === "failed" && (
-            <button
-              className="pp-btn pp-btn--secondary pp-btn--sm"
-              type="button"
-              onClick={onRetrySave}
-            >
+            <Button kind="secondary" size="compact" onPress={onRetrySave}>
               {t("library.retry")}
-            </button>
+            </Button>
           )}
         </div>
       )}

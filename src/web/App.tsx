@@ -1,3 +1,5 @@
+import { Button } from "./ui/Button.js";
+import { ButtonGroup } from "./ui/ButtonGroup.js";
 import {
   useCallback,
   useEffect,
@@ -442,23 +444,23 @@ function AppContent() {
   if (state.phase === "setup") {
     const navigation = backend.capabilities.profiles && (
       <div className="pp-library__actions">
-        <button
-          className="pp-btn pp-btn--ghost pp-btn--sm"
-          type="button"
-          onClick={picker}
+        <Button
+          kind="plain"
+          size="compact"
+          onPress={picker}
           disabled={startingGame}
         >
           {t("library.back")}
-        </button>
+        </Button>
         {profile && (
-          <button
-            className="pp-btn pp-btn--ghost pp-btn--sm"
-            type="button"
-            onClick={() => setMenu("history")}
+          <Button
+            kind="plain"
+            size="compact"
+            onPress={() => setMenu("history")}
             disabled={startingGame}
           >
             {t("library.history")}
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -468,17 +470,17 @@ function AppContent() {
         <p>{levelSuggestionText(suggestion)}</p>
         <div className="pp-library__actions">
           {(["accepted", "declined"] as const).map((response) => (
-            <button
+            <Button
+              kind="secondary"
+              size="compact"
               key={response}
-              className="pp-btn pp-btn--secondary pp-btn--sm"
-              type="button"
               disabled={startingGame}
-              onClick={() => answerSuggestion(response)}
+              onPress={() => answerSuggestion(response)}
             >
               {t(
                 response === "accepted" ? "library.accept" : "library.decline",
               )}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -492,13 +494,9 @@ function AppContent() {
           <p>{t("about.stockfish")}</p>
           <p>{t("about.horsey")}</p>
           <a href="/licenses/horsey/LICENSE.md">{t("about.artLicense")}</a>
-          <button
-            className="pp-btn pp-btn--ghost"
-            type="button"
-            onClick={picker}
-          >
+          <Button kind="plain" onPress={picker}>
             {t("library.back")}
-          </button>
+          </Button>
         </ProfileCard>
       );
     if (menu === "parent" || (menu === "picker" && needsSetup)) {
@@ -537,24 +535,21 @@ function AppContent() {
           <Pip mood="happy" className="pp-hero__pip" />
           <h1>{t("library.continueTitle")}</h1>
           {levelPrompt}
-          <div className="pp-library__actions">
-            <button
-              className="pp-btn pp-btn--primary"
-              type="button"
-              onClick={resume}
-              disabled={startingGame}
-            >
+          <ButtonGroup
+            className="pp-library__actions pp-continue__actions"
+            align="center"
+          >
+            <Button kind="primary" onPress={resume} disabled={startingGame}>
               {t("library.continue")}
-            </button>
-            <button
-              className="pp-btn pp-btn--secondary"
-              type="button"
-              onClick={() => setMenu("setup")}
+            </Button>
+            <Button
+              kind="secondary"
+              onPress={() => setMenu("setup")}
               disabled={startingGame}
             >
               {t("library.newGame")}
-            </button>
-          </div>
+            </Button>
+          </ButtonGroup>
           {error}
           {navigation}
         </main>
@@ -602,20 +597,12 @@ function AppContent() {
         {failed ? (
           <>
             {error}
-            <button
-              className="pp-btn pp-btn--secondary"
-              type="button"
-              onClick={picker}
-            >
+            <Button kind="secondary" onPress={picker}>
               {t("library.retry")}
-            </button>
-            <button
-              className="pp-btn pp-btn--ghost"
-              type="button"
-              onClick={selectGuest}
-            >
+            </Button>
+            <Button kind="plain" onPress={selectGuest}>
               {t("library.guest")}
-            </button>
+            </Button>
           </>
         ) : (
           <p role="status">{t("library.loading")}</p>

@@ -67,6 +67,7 @@ The design kit has the full set and the research behind each one. These are the 
 - Kid buttons are 72px tall (60px secondary); on phones 56px (48px secondary and icon buttons). Text is at least 18px, coach text 24px. The board targets 600px and never goes below 512px on tablets and desktops; on portrait phones it fills the width.
 - `tokens.css` defines an older band for ages 9 and up (`.pp-app[data-band='older']`): one step smaller, coordinates on, read-aloud off by default. The app doesn't set it yet, and the kit lists keeping it as an open decision. Ask before wiring it up.
 - Every move works by tap-tap and by drag. Every screen works with the sound off.
+- On tablets and desktops, the quiet coach is a 240px card showing Pip and the current status.
 - Feedback offers a way forward: try again, see the answer, or read why. Praise names what the kid did, never how smart they are. [Pip's voice](docs/pip-voice.md) has the wording rules.
 - Rewards come at the end of a game: 0 to 3 stars and a few badges. No spin wheels, streak pressure, or other variable rewards.
 - The parent area looks different on purpose: system font, grey, dense. Kids shouldn't mistake it for their screens.
