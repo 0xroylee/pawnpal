@@ -65,7 +65,10 @@ export function annotationsForHeld(
         piece && isSamePiece(pieceAt(displayedFen, piece.square), piece),
     )
     .map((piece) => piece!.square);
-  const arrows = heldThreatArrow(fact, displayedFen, kidColor);
+  const arrows =
+    fact.kind === "allowed-mate"
+      ? mateThreatArrow(fact, displayedFen, kidColor)
+      : heldThreatArrow(fact, displayedFen, kidColor);
 
   return { danger: [...new Set(danger)], hint: [], arrows };
 }
@@ -93,13 +96,12 @@ export function annotationsValidOn(
     const to = arrow.to as Square;
     const attacker = chess.get(from);
     const target = chess.get(to);
-    return (
-      attacker !== undefined &&
-      attacker.color !== kidColor &&
-      target !== undefined &&
-      target.color === kidColor &&
-      chess.attackers(to, attacker.color).includes(from)
-    );
+    if (!attacker || attacker.color === kidColor) return false;
+    if (target?.color === kidColor) {
+      return chess.attackers(to, attacker.color).includes(from);
+    }
+    // A mating threat can land on an empty square. It must be a legal move.
+    return target === undefined && isLegalMove(chess, from, to);
   });
 }
 
@@ -145,6 +147,29 @@ function heldThreatArrow(
     return chess.attackers(piece.square, attacker.color).includes(from);
   });
   return target ? [{ from, to: target.square, kind: "threat" }] : [];
+}
+
+// The mating move itself, from the attacker to the square where the mate
+// lands. That square is often empty, so it is checked as a legal move.
+function mateThreatArrow(
+  fact: CoachFact,
+  fen: string,
+  kidColor: Color,
+): BoardArrow[] {
+  const move = factMove(fact.threatMoveUci);
+  if (!move) return [];
+  const attacker = pieceAt(fen, move.from as Square);
+  if (!attacker || attacker.color === kidColor) return [];
+  if (fact.attacker && !isSamePiece(attacker, fact.attacker)) return [];
+  return isLegalMove(new Chess(fen), move.from as Square, move.to as Square)
+    ? [{ ...move, kind: "threat" }]
+    : [];
+}
+
+function isLegalMove(chess: Chess, from: Square, to: Square): boolean {
+  return chess
+    .moves({ square: from, verbose: true })
+    .some((move) => move.to === to);
 }
 
 function isSamePiece(

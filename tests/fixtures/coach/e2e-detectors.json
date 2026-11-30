@@ -4,7 +4,7 @@
     "fixture": "allowed-mate-1",
     "mode": "explain",
     "dangerSquares": ["h1"],
-    "arrows": [],
+    "arrows": [{ "kind": "threat", "from": "e3", "to": "g1" }],
     "pieceWords": { "explain": ["queen"], "reveal": ["rook"] }
   },
   {
