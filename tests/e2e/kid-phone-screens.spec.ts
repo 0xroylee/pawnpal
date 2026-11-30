@@ -199,23 +199,47 @@ for (const viewport of [
     expect(await play.evaluate((n) => getComputedStyle(n).fontSize)).toBe(
       "32px",
     );
+    // Tile widths follow the opponent names, which render differently per
+    // platform, so check main's rules instead of pixel values: a centred,
+    // wrapping row of content-sized tiles, each max(min-width, name + 24 px).
+    const row = (await page.locator(".pp-setup__levels").boundingBox())!;
     const levels = await page
       .locator(".pp-setup__levels button")
       .evaluateAll((nodes) =>
         nodes.map((n) => {
           const r = n.getBoundingClientRect();
-          return { width: r.width, y: r.y };
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          return {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            text: range.getBoundingClientRect().width,
+            min: parseFloat(getComputedStyle(n).minWidth),
+          };
         }),
       );
-    const widths =
-      viewport.width === 1280
-        ? [129.7, 146.2, 129.5, 128, 128, 128, 128, 128]
-        : [129.7, 146.2, 129.5, 117, 117, 117.9, 124.9, 117];
     expect(levels).toHaveLength(8);
-    for (let i = 0; i < levels.length; i++) {
-      expect(Math.abs(levels[i]!.width - widths[i]!)).toBeLessThanOrEqual(1.5);
-      const y = viewport.width === 768 && i >= 5 ? 568.2 : 398.2;
-      expect(Math.abs(levels[i]!.y - y)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(levels[0]!.y - 398.2)).toBeLessThanOrEqual(1.5);
+    const lines: (typeof levels)[] = [];
+    for (const tile of levels) {
+      expect(
+        Math.abs(tile.width - Math.max(tile.min, tile.text + 24)),
+      ).toBeLessThanOrEqual(1);
+      const line = lines.at(-1);
+      if (line && Math.abs(line[0]!.y - tile.y) <= 1) line.push(tile);
+      else lines.push([tile]);
+    }
+    if (viewport.width === 1280) expect(lines).toHaveLength(1);
+    for (const line of lines) {
+      for (let i = 1; i < line.length; i++)
+        expect(
+          Math.abs(line[i]!.x - (line[i - 1]!.x + line[i - 1]!.width) - 12),
+        ).toBeLessThanOrEqual(1);
+      const left = line[0]!.x - row.x;
+      const last = line.at(-1)!;
+      const right = row.x + row.width - (last.x + last.width);
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(1.5);
     }
     const colors = await page
       .locator(".pp-setup__colors button")
