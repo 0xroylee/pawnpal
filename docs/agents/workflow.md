@@ -83,6 +83,14 @@ Ask first.
 
 Ask first. Change `src/web/engine/levels.ts`, run a pilot with `node tools/calibrate/run.mjs --openings 5 --repeats 1`, and then the full run before release. The report goes to `tools/calibrate/results/`.
 
+### Change a kit component or the catalog
+
+1. If the change is to the component, edit it in `src/web/ui` and its CSS in `design/components.css`.
+2. Update its entry in `design/scripts/kit-catalog.tsx`: props, examples, best practices and limitations must match the code.
+3. Run `bun design/scripts/build-kit.tsx`.
+4. Add or update the e2e spec that measures the component in the app.
+5. Run the checks in the full-check table above, including `bun run e2e`. `tests/e2e/kit.spec.ts` fails when the catalog is stale.
+
 ### Change design tokens or assets
 
 Edit `design/tokens.css` and regenerate `tokens.json`. Pip and the Pawnpal piece set come from `design/scripts/build-pip.mjs` and `build-pieces.mjs`, so edit those scripts instead of the SVG files. Run the contrast check after any color change.
