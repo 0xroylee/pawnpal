@@ -12,6 +12,7 @@
   },
   "include": [
     "tests/e2e/**/*.ts",
+    "design/scripts/build-kit.tsx",
     "playwright.config.ts",
     "src/web/dev/replayAnalyst.ts"
   ]
