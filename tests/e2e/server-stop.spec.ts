@@ -26,6 +26,19 @@ test("stops with an unfinished connection and an open browser", async ({
       port: Number(address.port),
     });
     await Promise.all([once(idle, "connect"), once(partial, "connect")]);
+    // Linux and macOS end these sockets with a FIN. Windows resets them
+    // when the process ends, so a reset also counts as closed.
+    const closed = Promise.all(
+      [idle, partial].map(
+        (socket) =>
+          new Promise<void>((resolve, reject) => {
+            socket.on("error", (error: NodeJS.ErrnoException) => {
+              if (error.code !== "ECONNRESET") reject(error);
+            });
+            socket.on("close", () => resolve());
+          }),
+      ),
+    );
     await page.goto(server.url);
     partial.write("GET / HTTP/1.1\r\nHost: localhost\r\nX-A: b");
     // Node 24.7.0: these sockets survived over 4 s without the fix and
@@ -33,10 +46,13 @@ test("stops with an unfinished connection and an open browser", async ({
     await page.waitForTimeout(300);
     const started = Date.now();
     await Promise.race([
-      stopServer(server.child, "SIGTERM"),
+      Promise.all([stopServer(server.child, "SIGTERM"), closed]),
       new Promise<never>((_, reject) =>
         setTimeout(
-          () => reject(new Error("Server did not stop within two seconds")),
+          () =>
+            reject(
+              new Error("Server and sockets did not close within two seconds"),
+            ),
           2_000,
         ),
       ),

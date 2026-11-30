@@ -41,8 +41,11 @@ test("a stale tab cannot overwrite a newer game", async ({ page, context }) => {
   await expect(
     stale.getByRole("status").filter({ hasText: "Couldn't save the game" }),
   ).toBeVisible();
+  // Pip may also nudge a1b1 with its own Try again, so look in the save area.
   await expect(
-    stale.getByRole("button", { name: "Try again", exact: true }),
+    stale
+      .locator(".pp-library__save")
+      .getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
   const after = await (await page.request.get(`/api/games/${game.id}`)).json();
   expect(after).toEqual(saved);
