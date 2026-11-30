@@ -1,9 +1,10 @@
+import { Card } from "../ui/index.js";
 import type { GameMove } from "../game/reducer.js";
 import { t } from "../i18n/t.js";
 
 export function MoveList({ moves }: { moves: GameMove[] }) {
   return (
-    <section className="pp-card pp-moves">
+    <Card as="section" className="pp-moves">
       <h2>{t("game.moves")}</h2>
       {moves.length === 0 ? (
         <p className="pp-moves__empty">{t("game.noMoves")}</p>
@@ -19,6 +20,6 @@ export function MoveList({ moves }: { moves: GameMove[] }) {
           ))}
         </ol>
       )}
-    </section>
+    </Card>
   );
 }

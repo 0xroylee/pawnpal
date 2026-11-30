@@ -617,14 +617,6 @@ body {
 .pp-result .pp-rewards__new {
   width: 100%;
 }
-.pp-result__secondary {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--pp-space-4);
-}
-.pp-result__secondary button {
-  min-height: 60px;
-}
 .pp-result .pp-rewards__new {
   margin: 0;
   display: grid;
@@ -974,24 +966,6 @@ body {
   .pp-game .pp-feedback__body {
     flex-grow: 999;
   }
-  .pp-game .pp-feedback__actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    width: 100%;
-    gap: 10px;
-  }
-  .pp-game .pp-feedback__actions .pp-btn--primary {
-    grid-column: 1 / -1;
-    order: -1;
-  }
-  .pp-game .pp-feedback__actions .pp-btn {
-    white-space: nowrap;
-    padding-inline: 12px;
-  }
-  .pp-game .pp-feedback__actions .pp-btn--ghost,
-  .pp-game .pp-feedback__actions .pp-btn--secondary {
-    min-height: var(--pp-tap-kid-2);
-  }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .pp-game__layout,
@@ -1126,14 +1100,5 @@ body {
   .pp-review .pp-game__topbar h1 {
     font-size: 24px;
     white-space: nowrap;
-  }
-}
-
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 740px) {
-  .pp-game .pp-feedback__actions {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .pp-game .pp-feedback__actions .pp-btn--primary {
-    grid-column: auto;
   }
 }

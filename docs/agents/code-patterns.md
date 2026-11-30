@@ -39,6 +39,8 @@ The house style, taken from the code as it stands. When this file and the code d
 
 ## React
 
+- Use the shared `src/web/ui` primitives for buttons, action groups, cards, tiles and stack layouts on kid screens. Pass translated labels from the caller.
+
 - Function components with named exports, props typed inline in the signature.
 - Components render state and dispatch actions. Hooks in `src/web/game/` (`useOpponent`, `useGrading`, `useCoach`, `useRephrasedMessage`) talk to the engine and the server.
 - Every visible string and every `aria-label` comes from `t(key, params)`.

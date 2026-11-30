@@ -1,3 +1,4 @@
+import { Button, ButtonGroup, IconButton } from "../ui/index.js";
 import { Volume2, VolumeX } from "lucide-react";
 import type { CoachMessage } from "../coach/coachState.js";
 import { t } from "../i18n/t.js";
@@ -32,11 +33,10 @@ export function CoachFeedback({
         <div className="pp-feedback__label">
           {message.grade && <GradeChip grade={message.grade} />}
           {speech && (
-            <button
-              type="button"
-              className="pp-iconbtn pp-feedback__voice"
-              onClick={speech.onToggle}
-              aria-label={t(
+            <IconButton
+              className="pp-feedback__voice"
+              onPress={speech.onToggle}
+              label={t(
                 speech.enabled ? "rewards.voiceMute" : "rewards.voiceOn",
               )}
             >
@@ -45,7 +45,7 @@ export function CoachFeedback({
               ) : (
                 <VolumeX aria-hidden="true" />
               )}
-            </button>
+            </IconButton>
           )}
         </div>
         <p
@@ -68,42 +68,26 @@ export function CoachFeedback({
         </p>
       </div>
       {message.mode === "nudge" && retryActions ? (
-        <div className="pp-feedback__actions">
-          <button
-            className="pp-btn pp-btn--ghost"
-            type="button"
-            onClick={retryActions.keepMove}
-          >
+        <ButtonGroup align="end" className="pp-feedback__actions">
+          <Button kind="plain" onPress={retryActions.keepMove}>
             {t("coach.keepMove")}
-          </button>
-          <button
-            className="pp-btn pp-btn--secondary"
-            type="button"
-            onClick={retryActions.showMe}
-          >
+          </Button>
+          <Button kind="secondary" onPress={retryActions.showMe}>
             {t("coach.showMe")}
-          </button>
-          <button
-            className="pp-btn pp-btn--primary"
-            type="button"
-            onClick={retryActions.tryAgain}
-          >
+          </Button>
+          <Button kind="primary" onPress={retryActions.tryAgain}>
             {t("coach.tryAgain")}
-          </button>
-        </div>
+          </Button>
+        </ButtonGroup>
       ) : (
         !isHint &&
         message.mode !== "praise" &&
         onDismiss && (
-          <div className="pp-feedback__actions">
-            <button
-              className="pp-btn pp-btn--primary"
-              type="button"
-              onClick={onDismiss}
-            >
+          <ButtonGroup align="end" className="pp-feedback__actions">
+            <Button kind="primary" onPress={onDismiss}>
               {t("coach.ok")}
-            </button>
-          </div>
+            </Button>
+          </ButtonGroup>
         )
       )}
     </div>

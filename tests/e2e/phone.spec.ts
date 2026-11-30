@@ -243,8 +243,9 @@ test("phone sizing, opponent, actions and hints", async ({ page }) => {
   expect(s!.height).toBeCloseTo(48, 0);
   expect(k!.height).toBeCloseTo(48, 0);
   expect(r!.width).toBeCloseTo(a!.width, 0);
-  expect(s!.width).toBeCloseTo(k!.width, 0);
-  expect(s!.y).toBeCloseTo(k!.y, 0);
+  expect(s!.width).toBeCloseTo(a!.width, 0);
+  expect(k!.width).toBeCloseTo(a!.width, 0);
+  expect(k!.y).toBeGreaterThan(s!.y);
   expect(s!.y).toBeGreaterThan(r!.y);
   expect(pip!.width).toBeCloseTo(64, 0);
   expect(pip!.height).toBeCloseTo(75, 0);

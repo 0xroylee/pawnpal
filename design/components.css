@@ -42,7 +42,7 @@ a.pp-btn { text-decoration: none; }
 .pp-btn--ghost:active { transform: none; background: var(--pp-surface-sunken); }
 .pp-btn--hero { min-height: 88px; padding: 0 var(--pp-space-12); font-size: 32px; font-weight: var(--pp-weight-black); border-radius: var(--pp-radius-lg); }
 .pp-btn--hero svg { width: 32px; height: 32px; }
-.pp-btn--block { width: 100%; }
+
 /* Disabled looks switched off, not faded: grey fill, grey edge, no press. */
 .pp-btn:disabled, .pp-btn:disabled:active {
   background: var(--pp-surface-sunken); color: var(--pp-ink-3); cursor: not-allowed; transform: none;
@@ -119,6 +119,7 @@ a.pp-btn { text-decoration: none; }
 .pp-bubble__label { display: flex; margin-bottom: var(--pp-space-2); }
 .pp-bubble__text { position: relative; margin: 0; }
 .pp-bubble:has(.pp-bubble__voice) :is(.pp-bubble__text, .pp-bubble__label) { padding-right: 52px; }
+/* U2 removes this legacy layout when setup uses ButtonGroup. */
 .pp-bubble__actions { position: relative; display: flex; flex-wrap: wrap; gap: var(--pp-space-3); margin-top: var(--pp-space-4); align-items: center; }
 /* Narrow bubble (side panel): stack actions full-width so every button stays a big target. */
 .pp-bubble { container-type: inline-size; }
@@ -153,7 +154,7 @@ a.pp-btn { text-decoration: none; }
 .pp-feedback__body { display: grid; gap: var(--pp-space-2); flex: 1 1 280px; min-width: 0; }
 .pp-feedback__text { margin: 0; font-size: var(--pp-text-lg); font-weight: 700; line-height: 1.35; }
 /* Actions share a row with the message when there is room and drop below it, full width, when there isn't. */
-.pp-feedback__actions { display: flex; flex-wrap: wrap; gap: var(--pp-space-3); flex: 1 1 auto; justify-content: flex-end; padding-bottom: var(--pp-edge); }
+.pp-feedback__actions { flex: 1 1 auto; padding-bottom: var(--pp-edge); }
 .pp-feedback__actions .pp-btn { flex: 1 0 auto; }
 @keyframes pp-feedback-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 
@@ -337,4 +338,55 @@ a.pp-btn { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   .pp-bubble, .pp-feedback, .pp-stars.is-animated .on, .pp-sq.is-danger::after, .pp-typing i { animation: none; }
   .pp-btn, .pp-iconbtn, .pp-tile, .pp-segment button, .pp-level, .pp-profile, .pp-progress__fill { transition: none; }
+}
+
+/* Layout primitives */
+.pp-stack, .pp-actions { display: flex; }
+.pp-stack--block { flex-direction: column; }
+.pp-stack--inline, .pp-actions { flex-wrap: wrap; }
+.pp-stack--nowrap { flex-wrap: nowrap; }
+.pp-stack--gap-none { gap: 0; }
+.pp-stack--pad-none, .pp-card--pad-none { padding: 0; }
+.pp-stack--gap-extraTight { gap: var(--pp-space-2); }
+.pp-stack--pad-extraTight, .pp-card--pad-extraTight { padding: var(--pp-space-2); }
+.pp-stack--gap-tight { gap: var(--pp-space-3); }
+.pp-stack--pad-tight, .pp-card--pad-tight { padding: var(--pp-space-3); }
+.pp-stack--gap-base { gap: var(--pp-space-4); }
+.pp-stack--pad-base, .pp-card--pad-base { padding: var(--pp-space-4); }
+.pp-stack--gap-loose { gap: var(--pp-space-6); }
+.pp-stack--pad-loose, .pp-card--pad-loose { padding: var(--pp-space-6); }
+.pp-stack--gap-extraLoose { gap: var(--pp-space-8); }
+.pp-stack--pad-extraLoose, .pp-card--pad-extraLoose { padding: var(--pp-space-8); }
+.pp-stack--inline-start { align-items: flex-start; }
+.pp-stack--inline-center { align-items: center; }
+.pp-stack--inline-end { align-items: flex-end; }
+.pp-stack--inline-stretch { align-items: stretch; }
+.pp-stack--block-start { align-items: flex-start; }
+.pp-stack--block-center { align-items: center; }
+.pp-stack--block-end { align-items: flex-end; }
+.pp-stack--block-baseline { align-items: baseline; }
+.pp-stack--justify-start, .pp-actions--start { justify-content: flex-start; }
+.pp-stack--justify-center, .pp-actions--center { justify-content: center; }
+.pp-stack--justify-end, .pp-actions--end { justify-content: flex-end; }
+.pp-actions { gap: var(--pp-space-3); align-items: stretch; }
+.pp-btn--critical { --fill: var(--pp-coral); --edge: var(--pp-coral-edge); color: var(--pp-ink); background: var(--fill); box-shadow: 0 var(--pp-edge) 0 var(--edge); }
+.pp-btn--critical:active { box-shadow: 0 0 0 var(--edge); }
+@media (max-width: 599px), (orientation: landscape) and (max-height: 500px) {
+  .pp-actions { flex-direction: column; align-items: stretch; width: 100%; }
+  .pp-actions > .pp-btn { width: 100%; }
+  .pp-actions > :is(.pp-btn--primary, .pp-btn--reward, .pp-btn--critical, .pp-btn--hero) { order: 1; min-height: var(--pp-tap-kid); }
+  .pp-actions > .pp-btn--secondary { order: 2; }
+  .pp-actions > .pp-btn--ghost { order: 3; }
+  .pp-actions > :is(.pp-btn--secondary, .pp-btn--ghost) { min-height: var(--pp-tap-kid-2); }
+  .pp-btn--hero { min-height: var(--pp-tap-kid); font-size: var(--pp-text-lg); padding: 0 var(--pp-space-6); border-radius: var(--pp-radius-md); }
+}
+
+.pp-result__card > .pp-stack, .pp-result__card > .pp-stack > .pp-stack { width: 100%; }
+
+@media (min-width: 600px) and (min-height: 501px) {
+  .pp-result__secondary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--pp-space-4);
+  }
 }
