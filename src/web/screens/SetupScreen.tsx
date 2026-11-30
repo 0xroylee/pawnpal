@@ -10,6 +10,9 @@ import type { LevelSuggestion } from "../../shared/game/library.js";
 import { horseyPieces } from "../board/pieces.js";
 import { t, type MessageKey } from "../i18n/t.js";
 import { levelSuggestionText } from "./levelSuggestion.js";
+import { Button } from "../ui/Button.js";
+import { ButtonGroup } from "../ui/ButtonGroup.js";
+import { Tile } from "../ui/Tile.js";
 import { Pip } from "./Pip.js";
 
 export type StartGameOptions = {
@@ -69,19 +72,19 @@ export function SetupScreen({
           {suggestion && (
             <div className="pp-bubble__actions">
               {(["accepted", "declined"] as const).map((response) => (
-                <button
+                <Button
                   key={response}
-                  type="button"
-                  className={`pp-btn ${response === "accepted" ? "pp-btn--secondary pp-btn--sm" : "pp-btn--ghost"}`}
+                  kind={response === "accepted" ? "secondary" : "plain"}
+                  size={response === "accepted" ? "compact" : "regular"}
                   disabled={disabled}
-                  onClick={() => onSuggestion?.(response)}
+                  onPress={() => onSuggestion?.(response)}
                 >
                   {t(
                     response === "accepted"
                       ? "library.accept"
                       : "library.decline",
                   )}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -97,17 +100,15 @@ export function SetupScreen({
           aria-labelledby="setup-color"
         >
           {choices.map((choice) => (
-            <button
-              type="button"
-              className="pp-tile"
+            <Tile
               key={choice.color}
-              aria-pressed={kidColor === choice.color}
+              selected={kidColor === choice.color}
               disabled={disabled}
-              onClick={() => setKidColor(choice.color)}
+              onPress={() => setKidColor(choice.color)}
             >
               {horseyPieces[choice.piece]?.()}
               {t(choice.label)}
-            </button>
+            </Tile>
           ))}
         </div>
       </section>
@@ -121,15 +122,14 @@ export function SetupScreen({
           aria-labelledby="setup-level"
         >
           {difficulties.map((n) => (
-            <button
-              type="button"
-              className="pp-level"
-              data-level={n}
-              aria-label={`${t(`setup.level.${n}.name`)}, ${t("setup.meter", { level: n })}${beatenLevels.includes(n) ? `, ${t("setup.beaten")}` : ""}`}
+            <Tile
+              variant="level"
+              level={n}
+              accessibilityLabel={`${t(`setup.level.${n}.name`)}, ${t("setup.meter", { level: n })}${beatenLevels.includes(n) ? `, ${t("setup.beaten")}` : ""}`}
               key={n}
-              aria-pressed={level === n}
+              selected={level === n}
               disabled={disabled}
-              onClick={() => setLevel(n)}
+              onPress={() => setLevel(n)}
             >
               {beatenLevels.includes(n) && (
                 <span className="pp-level__beaten">
@@ -152,18 +152,19 @@ export function SetupScreen({
                   <i key={i} className={i <= n ? "on" : undefined} />
                 ))}
               </span>
-            </button>
+            </Tile>
           ))}
         </div>
       </section>
-      <button
-        className="pp-btn pp-btn--primary pp-btn--hero"
-        type="button"
-        disabled={disabled}
-        onClick={() => onStart({ kidColor, level })}
-      >
-        {t("setup.play")}
-      </button>
+      <ButtonGroup className="pp-setup__play" align="center">
+        <Button
+          size="hero"
+          disabled={disabled}
+          onPress={() => onStart({ kidColor, level })}
+        >
+          {t("setup.play")}
+        </Button>
+      </ButtonGroup>
       {children}
     </main>
   );

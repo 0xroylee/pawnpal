@@ -1,3 +1,5 @@
+import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Card.js";
 import { useMemo, useState } from "react";
 import { Chess } from "chess.js";
 import {
@@ -150,13 +152,9 @@ export function ReviewScreen({
     <main className="pp-app pp-game pp-review">
       <header className="pp-game__topbar">
         <h1>{t("review.title")}</h1>
-        <button
-          className="pp-btn pp-btn--secondary"
-          type="button"
-          onClick={onDone}
-        >
+        <Button kind="secondary" onPress={onDone}>
           {t("review.done")}
-        </button>
+        </Button>
       </header>
       <div className="pp-game__layout">
         <section className="pp-game__board-column">
@@ -188,7 +186,7 @@ export function ReviewScreen({
           ) : null}
         </section>
         <section className="pp-game__side-column">
-          <section className="pp-card pp-review__summary">
+          <Card as="section" className="pp-review__summary">
             <h2>
               {state.result
                 ? t(resultMessageKey(state.result))
@@ -203,7 +201,7 @@ export function ReviewScreen({
               <li>{t("review.blunders", { count: review.counts.blunders })}</li>
               <li>{t("review.hints", { count: review.counts.hints })}</li>
             </ul>
-          </section>
+          </Card>
           {message ? (
             <CoachBubble
               message={message}
@@ -234,11 +232,10 @@ export function ReviewScreen({
                             : "good";
                 return (
                   <li key={index}>
-                    <button
-                      type="button"
-                      className="pp-btn pp-btn--ghost"
-                      aria-pressed={ply === index + 1}
-                      onClick={() => setPly(index + 1)}
+                    <Button
+                      kind="plain"
+                      pressed={ply === index + 1}
+                      onPress={() => setPly(index + 1)}
                     >
                       <span>
                         {t("review.move", {
@@ -247,7 +244,7 @@ export function ReviewScreen({
                         })}
                       </span>
                       {grade && <GradeChip grade={grade} />}
-                    </button>
+                    </Button>
                   </li>
                 );
               })}
@@ -258,42 +255,39 @@ export function ReviewScreen({
                 className="pp-library__actions"
                 aria-label={t("review.title")}
               >
-                <button
-                  className="pp-btn pp-btn--secondary"
-                  type="button"
-                  onClick={() => setIndex(index - 1)}
+                <Button
+                  kind="secondary"
+                  onPress={() => setIndex(index - 1)}
                   disabled={index === 0}
                 >
                   {t("review.previous")}
-                </button>
+                </Button>
                 <span aria-live="polite">
                   {t("review.progress", {
                     current: index + 1,
                     total: review.moments.length,
                   })}
                 </span>
-                <button
-                  className="pp-btn pp-btn--secondary"
-                  type="button"
-                  onClick={() => setIndex(index + 1)}
+                <Button
+                  kind="secondary"
+                  onPress={() => setIndex(index + 1)}
                   disabled={index + 1 === review.moments.length}
                 >
                   {t("review.next")}
-                </button>
+                </Button>
               </nav>
             )
           )}
           {state.history.length > 0 && (
-            <button
-              className="pp-btn pp-btn--ghost"
-              type="button"
-              onClick={() => {
+            <Button
+              kind="plain"
+              onPress={() => {
                 if (!wholeGame) setPly(selected?.analysis.ply ?? 1);
                 setWholeGame(!wholeGame);
               }}
             >
               {t(wholeGame ? "review.keyMoments" : "review.wholeGame")}
-            </button>
+            </Button>
           )}
         </section>
       </div>

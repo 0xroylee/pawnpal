@@ -213,9 +213,10 @@ test("keeps the coach region 240px tall and the Hint button at the end of the ki
   const coach = page.locator(".pp-game__coach");
   await expect(coach.locator(".pp-coach__pip")).toBeVisible();
   expect(await style(coach, "min-height")).toBe("240px");
-  expect((await box(coach)).height, "Pip alone is shorter than 240px").toBe(
-    240,
-  );
+  expect(
+    (await box(coach)).height,
+    "the quiet card fills the reservation",
+  ).toBe(240);
 
   const hint = page.getByRole("button", { name: "Hint", exact: true });
   const row = await box(hint.locator(".."));
@@ -402,3 +403,96 @@ test("spaces the profile card and sizes its title from the kit's tokens", async 
   await page.setViewportSize(narrow);
   expect(await fontSize(), "never below the smaller size").toBe(smallest);
 });
+
+for (const viewport of [desktop, portrait, landscape]) {
+  test(`shows the quiet card above Moves at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await startAs(page);
+    const coach = page.locator(".pp-game__coach.pp-quiet");
+    await expect(coach.locator(".pp-coach__pip")).toBeVisible();
+    const text = coach.locator(".pp-quiet__text");
+    await expect(text).toBeVisible();
+    expect(parseFloat(await style(text, "font-size"))).toBeGreaterThanOrEqual(
+      18,
+    );
+    await coach.evaluate((n) =>
+      Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished)),
+    );
+    const surface = await coach.evaluate((n) => {
+      const css = getComputedStyle(n);
+      return {
+        background: css.backgroundColor,
+        radius: css.borderRadius,
+        shadow: css.boxShadow,
+      };
+    });
+    expect(surface.background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(parseFloat(surface.radius)).toBeGreaterThan(0);
+    expect(surface.shadow).not.toBe("none");
+    const region = await box(coach);
+    const moves = await box(page.locator(".pp-moves"));
+    expect(region.height).toBe(240);
+    expect(
+      Math.abs(moves.y - (region.y + region.height) - 16),
+    ).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const [width, height, expected] of [
+  [1280, 800, 448],
+  [1024, 768, 356.4],
+  [768, 1024, 600],
+  [768, 600, 267.3],
+  [768, 501, 267.3],
+  [768, 500, 0],
+  [700, 600, 600],
+  [640, 600, 588.8],
+  [600, 700, 552],
+]) {
+  test(`quiet card stays inside the side column while the computer thinks at ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: width!, height: height! });
+    // Hold the page clock so the computer's 400-900 ms reply cannot end the
+    // thinking state before the boxes are read.
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    await page.goto("/");
+    await page.getByRole("button", { name: "Play as guest" }).click();
+    await page.getByRole("button", { name: "Black", exact: true }).click();
+    await page.getByRole("button", { name: "Play!", exact: true }).click();
+    const card = page.locator(".pp-game__coach.pp-quiet");
+    await expect(card).toContainText("Computer is thinking");
+    await card.evaluate((n) =>
+      Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished)),
+    );
+    const side = await box(page.locator(".pp-game__side-column"));
+    const coach = await box(card);
+    const moves = await box(page.locator(".pp-moves"));
+    expect(Math.abs(coach.x - side.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(coach.width - side.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(moves.width - side.width)).toBeLessThanOrEqual(1);
+    if (expected)
+      expect(Math.abs(coach.width - expected)).toBeLessThanOrEqual(1.5);
+    expect(await card.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(
+      true,
+    );
+    const pip = await box(card.locator(".pp-coach__pip"));
+    const pipSize =
+      height! <= 500 && width! > height!
+        ? [48, 56]
+        : width! <= 767 || width! <= height!
+          ? [72, 84]
+          : [104, 122];
+    expect(pip.width).toBe(pipSize[0]);
+    expect(pip.height).toBe(pipSize[1]);
+    const padding = await card.evaluate((n) =>
+      parseFloat(getComputedStyle(n).paddingRight),
+    );
+    expect(pip.x + pip.width).toBeLessThanOrEqual(
+      coach.x + coach.width - padding + 1,
+    );
+  });
+}

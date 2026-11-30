@@ -638,7 +638,7 @@ test("rotating keeps the coached move and places the board on the left", async (
 test("desktop retains its sizes and quiet region", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const { miss } = await openMissedFork(page);
-  await expect(page.locator(".pp-quiet__text")).toBeHidden();
+  await expect(page.locator(".pp-quiet__text")).toBeVisible();
   expect(
     (await page.locator(".pp-game__coach").boundingBox())!.height,
   ).toBeCloseTo(240, 0);
@@ -993,3 +993,52 @@ test("non-phone coach transitions preserve page scroll", async ({ page }) => {
   await page.clock.runFor(1000);
   expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(before, 0);
 });
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 360, height: 640 },
+  { width: 844, height: 390 },
+  { width: 667, height: 375 },
+  { width: 600, height: 900 },
+  { width: 599, height: 900 },
+]) {
+  test(`game toolbar keeps one row and stays clear of the coach at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await startAs(page);
+    const home = page.getByRole("button", { name: "Home" });
+    const mute = page.getByRole("button", { name: "Mute sounds" });
+    const giveUp = page.getByRole("button", { name: "Give up" });
+    const coach = page.locator(".pp-game__coach.pp-quiet");
+    for (const el of [home, mute, giveUp, coach])
+      await el.evaluate((n) =>
+        Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished)),
+      );
+    const boxes = await Promise.all(
+      [home, mute, giveUp, coach].map((el) => el.boundingBox()),
+    );
+    const [h, m, g, c] = boxes.map((b) => b!);
+    expect(Math.abs(h!.y - m!.y)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(h!.y - g!.y)).toBeLessThanOrEqual(1.5);
+    for (const b of [h!, m!, g!])
+      expect(b.y + b.height).toBeLessThanOrEqual(c!.y);
+    if (viewport.width === 600)
+      expect(Math.abs(h!.y - 12)).toBeLessThanOrEqual(1.5);
+    else {
+      expect(h!.y).toBeGreaterThanOrEqual(8);
+      expect(h!.y).toBeLessThanOrEqual(14);
+    }
+    if (viewport.width > viewport.height)
+      expect(
+        await giveUp.evaluate((n) => {
+          const r = n.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            r.x + r.width / 2,
+            r.y + r.height / 2,
+          );
+          return hit === n || n.contains(hit);
+        }),
+      ).toBe(true);
+  });
+}
