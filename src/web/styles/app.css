@@ -1128,7 +1128,7 @@ body {
     width: 96px;
     height: 112px;
   }
-  .pp-setup > section {
+  .pp-hero.pp-setup > section {
     width: min(100%, 980px);
   }
   .pp-setup__colors {

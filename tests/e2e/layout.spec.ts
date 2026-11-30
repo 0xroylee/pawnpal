@@ -455,6 +455,10 @@ for (const [width, height, expected] of [
     page,
   }) => {
     await page.setViewportSize({ width: width!, height: height! });
+    // Hold the page clock so the computer's 400-900 ms reply cannot end the
+    // thinking state before the boxes are read.
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
     await page.goto("/");
     await page.getByRole("button", { name: "Play as guest" }).click();
     await page.getByRole("button", { name: "Black", exact: true }).click();
