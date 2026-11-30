@@ -26,6 +26,18 @@ export function loadDetectorFixture(id: string): DetectorFixture {
   return fixture;
 }
 
+export function loadGradingFixture(id: string): DetectorFixture {
+  const grading = JSON.parse(
+    readFileSync(
+      new URL("../fixtures/coach/grading.json", import.meta.url),
+      "utf8",
+    ),
+  ) as DetectorFixture[];
+  const fixture = grading.find((candidate) => candidate.id === id);
+  if (!fixture) throw new Error(`Unknown grading fixture: ${id}`);
+  return fixture;
+}
+
 export function recordingFor(fixture: DetectorFixture): ReplayRecording {
   const recorded = fixture.recorded?.white;
   if (!recorded)

@@ -281,6 +281,84 @@ test("resumes a waiting nudge and saves its taken-back move", async ({
     .toEqual(record);
 });
 
+test("shows the stored better move after restoring a nudge", async ({
+  page,
+}) => {
+  const fixture = loadDetectorFixture("missed-fork-1");
+  const started = gameReducer(initialGame(), {
+    type: "NEW_GAME",
+    kidColor: fixture.kidColor,
+    fen: fixture.fen,
+  });
+  const moved = gameReducer(started, {
+    type: "KID_MOVE",
+    from: fixture.move.slice(0, 2),
+    to: fixture.move.slice(2, 4),
+  });
+  const analysis = gradeMove({
+    ply: 1,
+    fenBefore: fixture.fen,
+    kidColor: fixture.kidColor,
+    move: { uci: fixture.move, san: moved.history[0]!.san },
+    linesBefore: fixture.recorded!.white.linesBefore,
+    linesAfter: fixture.recorded!.white.linesAfter,
+  });
+  const waiting = gameReducer(moved, {
+    type: "GRADE_READY",
+    ply: 1,
+    turnToken: moved.turnToken,
+    analysis: {
+      ...analysis,
+      facts: runDetectors(
+        buildContext({ analysis, kidColor: fixture.kidColor }),
+      ),
+    },
+  });
+  expect(waiting.phase).toBe("nudge");
+  const profile = await createProfile(page, uniqueName("Reveal player"));
+  const game = await seedGame(page, profile.id, {
+    fen: fixture.fen,
+    kidColor: fixture.kidColor,
+  });
+  expect(
+    (
+      await page.request.put(`/api/games/${game.id}`, {
+        data: { revision: game.revision, state: waiting },
+      })
+    ).ok(),
+  ).toBe(true);
+  await pickProfile(page, profile.name);
+  await page.getByRole("button", { name: "Continue game" }).click();
+  await expect(page.getByTestId("coach-text")).toHaveAttribute(
+    "data-mode",
+    "nudge",
+  );
+  await page.getByRole("button", { name: "Show me", exact: true }).click();
+  await expect(page.getByTestId("coach-text")).toHaveAttribute(
+    "data-mode",
+    "reveal",
+  );
+  await expect(
+    page.locator('.pp-board [data-square="a2"] [data-piece="wP"]'),
+  ).toBeVisible();
+  await expect(page.getByTestId("move")).toHaveCount(0);
+  const arrow = page.locator(
+    '[data-arrow-kind="better"][data-arrow-from="f5"][data-arrow-to="g7"]',
+  );
+  await expect(
+    arrow.locator(
+      'line[stroke="var(--pp-arrow-better)"]:not([stroke-dasharray])',
+    ),
+  ).toBeVisible();
+  await expect(
+    arrow.locator('line[stroke="var(--pp-arrow-halo)"]'),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Hint", exact: true }),
+  ).toBeEnabled();
+});
+
 test("marks a move that was never graded with the No grade chip in the review", async ({
   page,
 }) => {
