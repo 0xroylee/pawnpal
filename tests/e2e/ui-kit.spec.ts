@@ -7,6 +7,13 @@ import {
   winByCheckmate,
 } from "./helpers.js";
 
+// The one phone gate: the same query as GameScreen and the phone block in
+// design/components.css. Every viewport is either a phone or gets the default.
+const phoneQuery =
+  "(max-width: 599px), (orientation: landscape) and (max-height: 500px)";
+const isPhone = ({ width, height }: { width: number; height: number }) =>
+  width <= 599 || (width > height && height <= 500);
+
 for (const viewport of [
   { width: 1280, height: 800 },
   { width: 768, height: 1024 },
@@ -39,7 +46,7 @@ for (const viewport of [
       show.boundingBox(),
       retry.boundingBox(),
     ]);
-    const phone = viewport.width < 600 || viewport.height <= 500;
+    const phone = isPhone(viewport);
     if (phone) {
       expect(r!.height).toBeCloseTo(56, 0);
       for (const b of [k!, s!]) {
@@ -127,10 +134,10 @@ for (const viewport of [
     const hero = page.getByRole("button", { name: "Play!" });
     await expect(hero).toHaveCSS(
       "font-size",
-      viewport.width < 600 ? "24px" : "32px",
+      isPhone(viewport) ? "24px" : "32px",
     );
     expect((await hero.boundingBox())!.height).toBeCloseTo(
-      viewport.width < 600 ? 56 : 88,
+      isPhone(viewport) ? 56 : 88,
       0,
     );
   });
@@ -139,12 +146,17 @@ for (const viewport of [
 for (const viewport of [
   { width: 1280, height: 800 },
   { width: 768, height: 1024 },
+  { width: 600, height: 900 },
+  { width: 599, height: 900 },
+  { width: 800, height: 501 },
+  { width: 800, height: 500 },
   { width: 390, height: 844 },
 ]) {
-  test(`result action sizes and alignment ${viewport.width}`, async ({
+  test(`result action sizes and alignment ${viewport.width}x${viewport.height}`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
+    const phone = isPhone(viewport);
     const profile = await createProfile(page, uniqueName("Kit"));
     await winByCheckmate(page, profile);
     const main = page.getByRole("button", {
@@ -163,20 +175,29 @@ for (const viewport of [
       group.getByRole("button", { name: "Home" }).boundingBox(),
     ]);
     const stats = (await page.locator(".pp-result .pp-stats").boundingBox())!;
-    expect(m!.height).toBeCloseTo(viewport.width < 600 ? 56 : 72, 0);
-    expect(Math.abs(m!.width - stats.width)).toBeLessThanOrEqual(1.5);
-    if (viewport.width >= 600)
-      expect(Math.abs(m!.width - 512)).toBeLessThanOrEqual(1.5);
-    if (viewport.width < 600) {
-      expect(Math.abs(g!.width - stats.width)).toBeLessThanOrEqual(1.5);
+    expect(
+      await page.evaluate((query) => matchMedia(query).matches, phoneQuery),
+      "the browser and the spec agree on the phone gate",
+    ).toBe(phone);
+    const near = (actual: number, expected: number) =>
+      expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1.5);
+    expect(m!.height).toBeCloseTo(phone ? 56 : 72, 0);
+    near(m!.width, stats.width);
+    if (viewport.width === 1280 || viewport.width === 768) near(m!.width, 512);
+    // The pair sits on the stats rail at every size.
+    near(g!.width, stats.width);
+    near(play!.x, stats.x);
+    if (phone) {
       for (const b of [play!, home!]) {
         expect(b.height).toBeCloseTo(48, 0);
         expect(b.width).toBeCloseTo(g!.width, 0);
       }
-      expect(home!.y).toBeGreaterThanOrEqual(play!.y + play!.height);
+      near(home!.y - (play!.y + play!.height), 12);
     } else {
-      expect(Math.abs(play!.width - home!.width)).toBeLessThanOrEqual(1.5);
-      expect(Math.abs(play!.y - home!.y)).toBeLessThanOrEqual(1.5);
+      near(home!.x + home!.width, stats.x + stats.width);
+      near(play!.width, home!.width);
+      near(home!.x - (play!.x + play!.width), 16);
+      near(play!.y, home!.y);
       expect(play!.height).toBeCloseTo(60, 0);
       expect(home!.height).toBeCloseTo(60, 0);
     }
