@@ -10,6 +10,111 @@ import { loadDetectorFixture } from "./replay.js";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openMissedFork, playMove, startAs } from "./helpers.js";
 
+// Some CI browsers (the macOS and Windows runners) appear not to animate
+// programmatic smooth scrolls; this is a hypothesis from the failure signature.
+// The flag asks the browser to animate. The slide assertion is unchanged and runs
+// everywhere; if a runner still cannot animate, it will fail as an open item for the owner.
+test.use({
+  launchOptions: {
+    args: ["--disable-speech-api", "--enable-smooth-scrolling"],
+  },
+});
+
+async function settledScroll(page: Page) {
+  let previous = -1;
+  await expect
+    .poll(
+      async () => {
+        const current = await page.evaluate(() => window.scrollY);
+        const stable = current === previous;
+        previous = current;
+        return stable;
+      },
+      { intervals: [100] },
+    )
+    .toBe(true);
+  return previous;
+}
+
+for (const [input, motion] of [
+  ["wheel", "reduce"],
+  ["wheel", "no-preference"],
+  ["keyboard", "reduce"],
+  ["touch", "reduce"],
+] as const) {
+  test(`kid's ${input} scroll after the nudge is kept ${motion}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.clock.install();
+    await page.clock.pauseAt(new Date());
+    const { miss } = await openMissedFork(page);
+    await playMove(page, miss);
+    const card = page.locator('.pp-feedback[data-mode="nudge"]');
+    await expect(card).toBeInViewport({ ratio: 1 });
+    expect(await settledScroll(page)).toBeGreaterThan(0);
+    expect(
+      await card.evaluate(
+        (el) => el.getBoundingClientRect().bottom <= innerHeight,
+      ),
+    ).toBe(true);
+    if (input === "wheel") {
+      await page.mouse.move(180, 320);
+      await page.mouse.wheel(0, -1000);
+    } else if (input === "keyboard") await page.keyboard.press("Home");
+    else {
+      // Synthetic touch verifies listener wiring; real devices remain unverified.
+      await card.evaluate((el) => {
+        el.dispatchEvent(new TouchEvent("touchmove", { bubbles: true }));
+        window.scrollTo(0, 0);
+      });
+    }
+    await expect.poll(() => settledScroll(page)).toBe(0);
+    await page.clock.runFor(3000);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(
+      await card.evaluate(
+        (el) => el.getBoundingClientRect().bottom > innerHeight,
+      ),
+    ).toBe(true);
+    if (input === "wheel" && motion === "reduce") {
+      await card.getByRole("button", { name: "Try again" }).click();
+      await expect(page.locator(".pp-quiet__text")).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollHeight - innerHeight,
+        ),
+      ).toBeGreaterThanOrEqual(40);
+      await page.mouse.wheel(0, 1000);
+      const position = await settledScroll(page);
+      expect(position).toBeGreaterThan(0);
+      await page.clock.runFor(1000);
+      expect(await page.evaluate(() => window.scrollY)).toBe(position);
+    }
+  });
+}
+
+test("a pending return to the top leaves a page that stopped being a phone alone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
+  const { miss } = await openMissedFork(page);
+  await playMove(page, miss);
+  const card = page.locator('.pp-feedback[data-mode="nudge"]');
+  await expect(card).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await card.getByRole("button", { name: "Try again" }).click();
+  await page.setViewportSize({ width: 768, height: 600 });
+  const position = await page.evaluate(() => scrollY);
+  expect(position).toBeGreaterThan(0);
+  await page.clock.runFor(1000);
+  expect(await page.evaluate(() => scrollY)).toBe(position);
+});
+
 async function waitForStableBox(locator: Locator) {
   await locator.evaluate(
     (element) =>
@@ -206,7 +311,11 @@ for (const reduced of [true, false]) {
     );
     const bounds = await panel.evaluate((element) => {
       const rect = element.getBoundingClientRect();
-      return { top: rect.top, bottom: rect.bottom, height: window.innerHeight };
+      return {
+        top: rect.top,
+        bottom: rect.bottom,
+        height: window.innerHeight,
+      };
     });
     expect(bounds.top).toBeGreaterThanOrEqual(-0.5);
     expect(bounds.bottom).toBeLessThanOrEqual(bounds.height + 0.5);
@@ -222,6 +331,38 @@ for (const reduced of [true, false]) {
     await page.setViewportSize({ width: 360, height: 640 });
     await page.emulateMedia({
       reducedMotion: reduced ? "reduce" : "no-preference",
+    });
+    await page.addInitScript(() => {
+      const records: { api: string; behavior: string }[] = [];
+      (window as unknown as { scrollRequests: typeof records }).scrollRequests =
+        records;
+      const intoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (
+        arg?: boolean | ScrollIntoViewOptions,
+      ) {
+        records.push({
+          api: "scrollIntoView",
+          behavior:
+            typeof arg === "object" ? (arg.behavior ?? "default") : "default",
+        });
+        intoView.call(this, arg);
+      };
+      for (const api of ["scrollTo", "scroll"] as const) {
+        const original = window[api];
+        window[api] = function (
+          ...args: [first?: ScrollToOptions] | [first: number, second: number]
+        ) {
+          const first = args[0];
+          records.push({
+            api,
+            behavior:
+              typeof first === "object"
+                ? (first.behavior ?? "default")
+                : "default",
+          });
+          Reflect.apply(original, this, args);
+        };
+      }
     });
     const { miss } = await openMissedFork(page);
     expect((await page.locator(".pp-board").boundingBox())!.width).toBeCloseTo(
@@ -246,7 +387,30 @@ for (const reduced of [true, false]) {
       (window as unknown as { phoneBoxes: string[] }).phoneBoxes = [];
       requestAnimationFrame(sample);
     });
+    const mark = await page.evaluate(
+      () =>
+        (window as unknown as { scrollRequests: unknown[] }).scrollRequests
+          .length,
+    );
     await playMove(page, miss);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (index) =>
+            (
+              window as unknown as {
+                scrollRequests: { api: string; behavior: string }[];
+              }
+            ).scrollRequests
+              .slice(index)
+              .find((request) => request.api === "scrollIntoView"),
+          mark,
+        ),
+      )
+      .toEqual({
+        api: "scrollIntoView",
+        behavior: reduced ? "auto" : "smooth",
+      });
     const panel = page.locator('.pp-feedback[data-mode="nudge"]');
     await expect(panel).toBeInViewport({ ratio: 1 });
     for (const name of ["Try again", "Show me", "Keep my move"])
@@ -281,7 +445,11 @@ for (const reduced of [true, false]) {
       .toBe(true);
     const bounds = await panel.evaluate((element) => {
       const rect = element.getBoundingClientRect();
-      return { top: rect.top, bottom: rect.bottom, height: window.innerHeight };
+      return {
+        top: rect.top,
+        bottom: rect.bottom,
+        height: window.innerHeight,
+      };
     });
     expect(bounds.top).toBeGreaterThanOrEqual(-0.5);
     expect(bounds.bottom).toBeLessThanOrEqual(bounds.height + 0.5);
@@ -352,6 +520,74 @@ test("short phone follows a late increase in coach card height", async ({
     await expect(panel.getByRole("button", { name })).toBeInViewport({
       ratio: 1,
     });
+});
+
+test("short phone follows a late increase in coach card height after the correction", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
+  const { miss } = await openMissedFork(page);
+  await playMove(page, miss);
+  const panel = page.locator('.pp-feedback[data-mode="nudge"]');
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  const before = await settledScroll(page);
+  await page.clock.runFor(800);
+  await panel.evaluate((element) => {
+    const extra = document.createElement("div");
+    extra.style.height = "40px";
+    element.querySelector(".pp-feedback__body")!.append(extra);
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(before);
+  await expect
+    .poll(() =>
+      panel.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.top >= -0.5 && rect.bottom <= window.innerHeight + 0.5;
+      }),
+    )
+    .toBe(true);
+  for (const name of ["Try again", "Show me", "Keep my move"])
+    await expect(panel.getByRole("button", { name })).toBeInViewport({
+      ratio: 1,
+    });
+});
+
+test("observer cutoff expires outside phone geometry", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
+  const { miss } = await openMissedFork(page);
+  await playMove(page, miss);
+  const panel = page.locator('.pp-feedback[data-mode="nudge"]');
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await settledScroll(page);
+  await page.setViewportSize({ width: 768, height: 600 });
+  await page.clock.runFor(2500);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await panel.evaluate((element) => {
+    const extra = document.createElement("div");
+    extra.style.height = "40px";
+    element.querySelector(".pp-feedback__body")!.append(extra);
+  });
+  const started = Date.now();
+  let moved = false;
+  await expect
+    .poll(
+      async () => {
+        moved ||= (await page.evaluate(() => window.scrollY)) !== 0;
+        return moved || Date.now() - started >= 500;
+      },
+      { intervals: [50], timeout: 2000 },
+    )
+    .toBe(true);
+  expect(moved).toBe(false);
 });
 
 test("rotating keeps the coached move and places the board on the left", async ({
@@ -721,6 +957,8 @@ for (const viewport of [
 test("non-phone coach transitions preserve page scroll", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 600 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
   const { miss } = await openMissedFork(page);
   const quietMaxScroll = await page.evaluate(() => {
     document.documentElement.style.overflowAnchor = "none";
@@ -739,27 +977,18 @@ test("non-phone coach transitions preserve page scroll", async ({ page }) => {
     .getByRole("button", { name: "Show me" })
     .evaluate((button: HTMLButtonElement) => button.click());
   await expect(page.locator('.pp-feedback[data-mode="reveal"]')).toBeAttached();
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  );
+  await page.clock.runFor(40);
   expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(before, 0);
   await page
     .getByRole("button", { name: "OK", exact: true })
     .evaluate((button: HTMLButtonElement) => button.click());
   await expect(page.locator('.pp-feedback[data-mode="reveal"]')).toHaveCount(0);
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  );
+  await page.clock.runFor(40);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollHeight - window.innerHeight,
     ),
   ).toBeGreaterThanOrEqual(before + 20);
+  await page.clock.runFor(1000);
   expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(before, 0);
 });

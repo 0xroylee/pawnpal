@@ -351,3 +351,22 @@ test("phone review and landscape in WebKit", async ({ page }) => {
     ratio: 1,
   });
 });
+
+test("WebKit keeps the kid's touch scroll after the nudge", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
+  await seedPhoneGame(page, false);
+  const card = page.locator('.pp-feedback[data-mode="nudge"]');
+  await expect(card).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  // Synthetic touch verifies wiring; real devices remain unverified.
+  await card.evaluate((el) => {
+    el.dispatchEvent(new TouchEvent("touchmove", { bubbles: true }));
+    window.scrollTo(0, 0);
+  });
+  await page.clock.runFor(3000);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});

@@ -21,6 +21,15 @@ import { ResultScreen } from "./ResultScreen.js";
 import { Pip } from "./Pip.js";
 import { resultMessageKey } from "./resultMessage.js";
 
+const phoneQuery =
+  "(max-width: 599px), (orientation: landscape) and (max-height: 500px)";
+const isPhone = () =>
+  typeof window.matchMedia === "function" &&
+  window.matchMedia(phoneQuery).matches;
+const prefersReducedMotion = () =>
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 const pieceMessageKeys: Record<PieceSymbol, MessageKey> = {
   p: "piece.pawn",
   n: "piece.knight",
@@ -99,51 +108,49 @@ export function GameScreen({
   const coachMode = coachMessage?.mode;
   const coachText = coachMessage?.text;
   useEffect(() => {
-    if (
-      typeof window.matchMedia !== "function" ||
-      !window.matchMedia(
-        "(max-width: 599px), (orientation: landscape) and (max-height: 500px)",
-      ).matches
-    )
-      return;
-    const behavior =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth";
-    if (!coachMode) {
-      const timeout = window.setTimeout(
-        () => window.scrollTo({ top: 0, behavior }),
-        300,
-      );
-      return () => window.clearTimeout(timeout);
-    }
-    const node = coachRef.current;
-    if (!node) return;
-    const scroll = () => node.scrollIntoView({ block: "nearest", behavior });
-    scroll();
-    const correction = window.setTimeout(() => {
-      const rect = node.getBoundingClientRect();
-      if (
-        rect.height <= window.innerHeight &&
-        (rect.top < 0 || rect.bottom > window.innerHeight)
-      )
-        node.scrollIntoView({ block: "nearest", behavior: "auto" });
-    }, 700);
-    if (typeof ResizeObserver === "undefined")
-      return () => window.clearTimeout(correction);
-    let initial = true;
-    const observer = new ResizeObserver(() => {
-      if (initial) initial = false;
-      else scroll();
-    });
-    observer.observe(node);
-    const timeout = window.setTimeout(() => observer.disconnect(), 2000);
-    return () => {
-      window.clearTimeout(correction);
-      window.clearTimeout(timeout);
-      observer.disconnect();
+    if (!isPhone()) return;
+    const behavior = prefersReducedMotion() ? "auto" : "smooth";
+    const timers: number[] = [];
+    let observer: ResizeObserver | undefined;
+    const inputs = ["wheel", "touchmove", "keydown"] as const;
+    const cancel = () => {
+      for (const id of timers) window.clearTimeout(id);
+      observer?.disconnect();
+      for (const type of inputs) window.removeEventListener(type, cancel);
     };
+    for (const type of inputs)
+      window.addEventListener(type, cancel, { passive: true });
+    const later = (ms: number, step: () => void) =>
+      timers.push(
+        window.setTimeout(() => {
+          if (isPhone()) step();
+        }, ms),
+      );
+    const node = coachRef.current;
+    if (!coachMode) later(300, () => window.scrollTo({ top: 0, behavior }));
+    else if (node) {
+      const scroll = (how: ScrollBehavior = behavior) =>
+        node.scrollIntoView({ block: "nearest", behavior: how });
+      scroll();
+      later(700, () => {
+        const rect = node.getBoundingClientRect();
+        if (
+          rect.height <= window.innerHeight &&
+          (rect.top < 0 || rect.bottom > window.innerHeight)
+        )
+          scroll("auto");
+      });
+      if (typeof ResizeObserver !== "undefined") {
+        let initial = true;
+        observer = new ResizeObserver(() => {
+          if (initial) initial = false;
+          else if (isPhone()) scroll();
+        });
+        observer.observe(node);
+        timers.push(window.setTimeout(cancel, 2000));
+      }
+    }
+    return cancel;
   }, [coachMode, coachText]);
   const coachAnnotations = coach.annotations;
   const spoken = newBadges?.length
