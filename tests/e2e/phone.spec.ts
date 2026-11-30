@@ -87,6 +87,11 @@ for (const [input, motion] of [
         ),
       ).toBeGreaterThanOrEqual(40);
       await page.mouse.wheel(0, 1000);
+      // Chrome starts a wheel scroll a frame or more later; on a slow runner
+      // two early samples can both read 0. Wait for the move, then settle.
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThan(0);
       const position = await settledScroll(page);
       expect(position).toBeGreaterThan(0);
       await page.clock.runFor(1000);
