@@ -369,6 +369,8 @@ a.pp-btn { text-decoration: none; }
 .pp-stack--justify-center, .pp-actions--center { justify-content: center; }
 .pp-stack--justify-end, .pp-actions--end { justify-content: flex-end; }
 .pp-actions { gap: var(--pp-space-3); align-items: stretch; }
+/* Result secondary pair: two equal tracks, as on main. The phone block below stacks it. */
+.pp-result__secondary { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pp-space-4); }
 .pp-btn--critical { --fill: var(--pp-coral); --edge: var(--pp-coral-edge); color: var(--pp-ink); background: var(--fill); box-shadow: 0 var(--pp-edge) 0 var(--edge); }
 .pp-btn--critical:active { box-shadow: 0 0 0 var(--edge); }
 @media (max-width: 599px), (orientation: landscape) and (max-height: 500px) {
@@ -378,15 +380,8 @@ a.pp-btn { text-decoration: none; }
   .pp-actions > .pp-btn--secondary { order: 2; }
   .pp-actions > .pp-btn--ghost { order: 3; }
   .pp-actions > :is(.pp-btn--secondary, .pp-btn--ghost) { min-height: var(--pp-tap-kid-2); }
+  .pp-result__secondary { display: flex; gap: var(--pp-space-3); }
   .pp-btn--hero { min-height: var(--pp-tap-kid); font-size: var(--pp-text-lg); padding: 0 var(--pp-space-6); border-radius: var(--pp-radius-md); }
 }
 
 .pp-result__card > .pp-stack, .pp-result__card > .pp-stack > .pp-stack { width: 100%; }
-
-@media (min-width: 600px) and (min-height: 501px) {
-  .pp-result__secondary {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--pp-space-4);
-  }
-}
