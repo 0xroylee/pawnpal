@@ -5,7 +5,12 @@ import {
   runDetectors,
 } from "../../src/web/coach/detectors/index.js";
 import { gameReducer, initialGame } from "../../src/web/game/reducer.js";
-import { createProfile, pickProfile, uniqueName } from "./helpers.js";
+import {
+  createProfile,
+  pickProfile,
+  uniqueName,
+  winByCheckmate,
+} from "./helpers.js";
 import { loadDetectorFixture } from "./replay.js";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openMissedFork, playMove, startAs } from "./helpers.js";
@@ -34,6 +39,52 @@ async function settledScroll(page: Page) {
     )
     .toBe(true);
   return previous;
+}
+
+for (const viewport of [
+  { width: 667, height: 375 },
+  { width: 360, height: 640 },
+]) {
+  test(`kid's scroll on the result screen survives praise expiry at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const start = new Date("2030-01-01T00:00:00Z");
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+    const profile = await createProfile(page, uniqueName("Phone player"));
+    await winByCheckmate(page, profile);
+    const live = page.locator(".pp-game__live");
+    const result = /^\s*You win by checkmate!\s*$/;
+    // The clock is paused from the start and advances in 100 ms steps, so
+    // praise (2.5 s) has almost its whole lifetime left without a wall-clock gap.
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(100);
+          return result.test((await live.textContent()) ?? "");
+        },
+        { intervals: [100], timeout: 10000 },
+      )
+      .toBe(false);
+    const home = page.getByRole("button", { name: "Home" });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(home).not.toBeInViewport({ ratio: 1 });
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    await page.mouse.wheel(0, 1000);
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(0);
+    const position = await settledScroll(page);
+    await expect(home).toBeInViewport({ ratio: 1 });
+    await expect(live).not.toHaveText(result);
+    await page.clock.runFor(3000);
+    await expect(live).toHaveText(result);
+    await page.clock.runFor(1000);
+    expect(await settledScroll(page)).toBe(position);
+    await expect(home).toBeInViewport({ ratio: 1 });
+  });
 }
 
 for (const [input, motion] of [

@@ -107,8 +107,10 @@ export function GameScreen({
     brain,
   );
   const coachRef = useRef<HTMLDivElement>(null);
-  const coachMode = coachMessage?.mode;
-  const coachText = coachMessage?.text;
+  const over = Boolean(state.result);
+  // The result has no coach card, so later lines and clears don't scroll it.
+  const coachMode = over ? undefined : coachMessage?.mode;
+  const coachText = over ? undefined : coachMessage?.text;
   useEffect(() => {
     if (!isPhone()) return;
     const behavior = prefersReducedMotion() ? "auto" : "smooth";
