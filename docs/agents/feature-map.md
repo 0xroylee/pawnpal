@@ -92,7 +92,7 @@ After a game Pip walks through up to five key moments. Past games open the same 
 
 ## Coach rephrasing with a local model
 
-A parent connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After `pawnpal coach` saves different settings, the next `POST /api/coach/rephrase` clears the server breaker; a status refresh alone does not. A tab that saw the pause uses built-in wording until a status refresh, on page load or return to the picker, returns enabled and not paused (spec 15).
+A parent connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After `pawnpal coach` saves a row different from the one `CoachBrain.phrase()` last used, the next `POST /api/coach/rephrase` clears the failure count; a status refresh alone does not. Clearing the count does not by itself resume rewording: a tab rewords again only when a status refresh, on page load or return to the picker, reports enabled and not paused, which also needs an enabled coach. A paused or disabled tab sends no rephrase request, so once no tab holds an enabled, not-paused status, only a restart of Pawnpal or a direct API caller clears the count (spec 15).
 
 - Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker, `recommended-models.json`), `/api/coach/rephrase` in `src/server/parent/routes.ts`
 - Shared rules: `src/shared/coach/promptBuilder.ts`, `src/shared/coach/validateRephrase.ts`, `src/shared/coach/pieceWords.ts`
