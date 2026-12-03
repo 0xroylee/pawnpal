@@ -8,6 +8,7 @@ import {
 import { gameReducer, type GameState } from "../../src/web/game/reducer.js";
 import {
   phoneViewports,
+  scrollIntoViewLikeAKid,
   expectNoSidewaysScroll,
   createProfile,
   expectOnFirstScreen,
@@ -327,8 +328,7 @@ for (const viewport of phoneViewports) {
         result.home,
         result.saved,
       ]) {
-        await item.scrollIntoViewIfNeeded();
-        await expect(item).toBeInViewport({ ratio: 1 });
+        await scrollIntoViewLikeAKid(page, item);
       }
     await expectNoSidewaysScroll(page);
     const card = (await page.locator(".pp-result__card").boundingBox())!;

@@ -287,3 +287,14 @@ export async function expectNoSidewaysScroll(page: Page) {
     ),
   ).toBe(true);
 }
+
+export async function scrollIntoViewLikeAKid(page: Page, locator: Locator) {
+  // Praise expiry can re-arm the scroll to top once.
+  await expect(async () => {
+    await page.mouse.wheel(0, 1);
+    await locator.evaluate((element) =>
+      element.scrollIntoView({ block: "center" }),
+    );
+    await expect(locator).toBeInViewport({ ratio: 1, timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}

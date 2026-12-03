@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   expectNoSidewaysScroll,
   phoneViewports,
+  scrollIntoViewLikeAKid,
   openDevFen,
   mateInOneFen,
   playMove,
@@ -108,8 +109,7 @@ async function phoneResult(page: Page, firstScreen: boolean) {
   if (firstScreen) await expectOnFirstScreen(page, [main, again, install]);
   else
     for (const item of [main, again, install]) {
-      await item.evaluate((e) => e.scrollIntoView({ block: "center" }));
-      await expect(item).toBeInViewport({ ratio: 1 });
+      await scrollIntoViewLikeAKid(page, item);
     }
   await expectNoSidewaysScroll(page);
   await expect(page.getByRole("button", { name: "Home" })).toHaveCount(0);
