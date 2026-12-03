@@ -270,3 +270,31 @@ export async function stopServer(
   child.kill(signal);
   await exited;
 }
+
+export const phoneViewports = [
+  { width: 390, height: 844 },
+  { width: 360, height: 640 },
+  { width: 844, height: 390 },
+  { width: 667, height: 375 },
+];
+
+export async function expectNoSidewaysScroll(page: Page) {
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+}
+
+export async function scrollIntoViewLikeAKid(page: Page, locator: Locator) {
+  // Praise expiry can re-arm the scroll to top once.
+  await expect(async () => {
+    await page.mouse.wheel(0, 1);
+    await locator.evaluate((element) =>
+      element.scrollIntoView({ block: "center" }),
+    );
+    await expect(locator).toBeInViewport({ ratio: 1, timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Play } from "lucide-react";
 import { t, type MessageKey } from "../src/web/i18n/t.js";
+import { Button, ButtonGroup } from "../src/web/ui/index.js";
 import { Pip } from "../src/web/screens/Pip.js";
 
 const installCommand = "npx pawnpal";
@@ -44,15 +45,15 @@ export function Landing() {
         <h1 id="site-title">{t("site.heading")}</h1>
         <p className="pp-landing__tagline">{t("site.tagline")}</p>
         <p className="pp-landing__lead">{t("site.lead")}</p>
-        <div className="pp-landing__actions">
-          <a className="pp-btn pp-btn--primary pp-btn--hero" href="/play/">
+        <ButtonGroup align="center" className="pp-landing__actions">
+          <Button size="hero" to="/play/">
             <Play aria-hidden="true" />
             {t("site.try")}
-          </a>
-          <a className="pp-btn pp-btn--secondary" href="#install">
+          </Button>
+          <Button kind="secondary" to="#install">
             {t("site.getIt")}
-          </a>
-        </div>
+          </Button>
+        </ButtonGroup>
         <p className="pp-landing__note">{t("site.tryNote")}</p>
       </section>
       <section className="pp-landing__section" aria-labelledby="site-features">
@@ -75,18 +76,14 @@ export function Landing() {
         <p>{t("site.install.lead")}</p>
         <div className="pp-landing__command">
           <code>{installCommand}</code>
-          <button
-            className="pp-btn pp-btn--secondary pp-btn--sm"
-            type="button"
-            onClick={() => void copy()}
-          >
+          <Button kind="secondary" size="compact" onPress={() => void copy()}>
             {copied ? (
               <Check aria-hidden="true" />
             ) : (
               <Copy aria-hidden="true" />
             )}
             {t(copied ? "site.install.copied" : "site.install.copy")}
-          </button>
+          </Button>
         </div>
         <p>{t("site.install.requirements")}</p>
         <p>{t("site.install.more")}</p>
