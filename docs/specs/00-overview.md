@@ -148,7 +148,7 @@ interface CoachFact {
 - Pins, skewers, discovered attacks, back-rank threats, opening principles.
 - Chess clocks and time controls.
 - Languages other than English.
-- Downloading LLM models from inside the app (`pawnpal coach` shows the command instead).
+- Downloading LLM models from inside the app.
 - A parent area, a PIN or any other in-app gate (spec 15). The friend-play spec keeps its own number-pad check in front of invites.
 - Free-form questions to the coach.
 - Native mobile or desktop apps.
