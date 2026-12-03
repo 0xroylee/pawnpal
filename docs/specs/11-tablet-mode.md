@@ -44,7 +44,7 @@ HTTPS on the LAN, internet access from outside the home, offline play on the tab
 1. Without the flag, the server only answers on `127.0.0.1`, even when an earlier run used `--lan`.
 2. With the flag, another device on the LAN can load the app from the printed URL, the terminal QR code or the picker banner's QR code.
 3. A request from a public IP (simulated) gets 403. A request with a foreign `Host` header gets 403.
-4. `GET /api/network` from a LAN device returns `showBanner: false` and no `devices`; the tablet shows no banner.
+4. `GET /api/network` from a LAN device returns `showBanner: false` and `devices: []`; the tablet shows no banner.
 5. On the tablet, the engine runs the lite build. Grading meets spec 03's target, and each level meets spec 02's 1 s target, on an iPad from 2020 or later (manual check).
 6. Pieces can be moved by tap and by drag on touch without the page scrolling (Playwright WebKit with touch emulation).
 7. Landscape and portrait layouts render correctly at 768×1024 and 1024×768 (screenshot tests).
@@ -53,8 +53,8 @@ HTTPS on the LAN, internet access from outside the home, offline play on the tab
 
 ## Test plan
 
-- **Unit:** client IP filter, Host header check, LAN address listing, `--lan` applying to one run only.
-- **End-to-end:** Playwright WebKit with touch emulation at tablet sizes; screenshot comparisons for both orientations.
+- **Unit:** client IP filter, Host header check, LAN address listing.
+- **End-to-end:** Playwright WebKit with touch emulation at tablet sizes; screenshot comparisons for both orientations; `--lan` applying to one run only (spec 15's `tests/e2e/cli.spec.ts`).
 - **End-to-end:** `tests/e2e/phone.spec.ts` (Chrome) and the phone cases in `tablet.spec.ts` (WebKit); measurements, no screenshots.
 - **Manual:** a real iPad on home Wi-Fi: QR scan, play a full game, Add to Home Screen.
 
