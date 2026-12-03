@@ -146,13 +146,15 @@ body {
   list-style: none;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 599px), (orientation: landscape) and (max-height: 500px) {
   .pp-landing {
+    --pp-tap-kid: 56px;
+    --pp-tap-kid-2: 48px;
+    --pp-text-btn: 20px;
     padding: var(--pp-space-4) var(--pp-space-4) var(--pp-space-12);
   }
 
-  .pp-landing .pp-btn--hero {
-    padding: 0 var(--pp-space-6);
-    font-size: var(--pp-text-btn);
+  .pp-landing__hero {
+    padding: var(--pp-space-6) var(--pp-space-4);
   }
 }

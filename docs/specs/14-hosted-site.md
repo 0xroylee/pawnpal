@@ -56,14 +56,14 @@ Vite content-hashes everything under `/assets/`, which gets `Cache-Control: publ
 
 ## Acceptance criteria
 
-1. `/` shows the title, Try the demo and the install command `npx pawnpal`, with no sideways scrolling at 1280×800 and 768×1024. Try the demo and the install command fit inside their boxes.
+1. `/` shows the title, Try the demo and the install command `npx pawnpal`, with no sideways scrolling at 1280×800, 768×1024, 390×844, 360×640, 844×390 and 667×375. Try the demo and the install command fit inside their boxes; phone hero actions stack at full width, with the main action 56 px and secondary action and Copy command 48 px tall.
 2. Copy command puts `npx pawnpal` on the clipboard.
 3. Every license link in the credits returns its file from the site.
-4. `/play/` opens on the color and level picker with no profile picker, gear, Back button or game history.
+4. `/play/` opens on the color and level picker with no profile picker, gear, Back button or game history. At the phone sizes the picker fits the width with Play! full width and 56 px tall.
 5. With the headers, the demo runs the threaded `lite` engine and `crossOriginIsolated` is true. A kid move gets a grade and the computer replies.
 6. Without the headers, the demo falls back to `lite-single` and still plays.
 7. A recorded hanging-piece position makes Pip nudge and then explain with the built-in wording.
-8. Giving up shows the stars, Play again and the install link, and no save status. Play again returns to the picker. The link opens the landing page at the install section.
+8. Giving up shows the stars, Play again and the install link, and no save status. Play again returns to the picker. The link opens the landing page at the install section. At the phone sizes the result actions stack at full width (review 56 px, Play again and the install link 48 px), nothing scrolls sideways, the card fits one screen at 390×844 and may scroll up and down at 360×640 and in landscape.
 9. The landing page and the demo make only same-origin requests and never request `/api/`.
 10. The served headers match `vercel.json` on HTML, hashed assets and engine files.
 11. The npm package and its e2e suite don't change, and `npm pack --dry-run` lists nothing from `site-dist/`.
@@ -72,11 +72,11 @@ Vite content-hashes everything under `/assets/`, which gets `Cache-Control: publ
 
 The `site` project in `playwright.config.ts` runs `tests/e2e/site/` against `http://127.0.0.1:4797`. Its web server runs `bun run build:site` and then `scripts/serve-site.mjs`, so `bun run e2e` covers the site with no CI change.
 
-- `landing.spec.ts`: criteria 1 to 3 and 9.
-- `demo-play.spec.ts`: criteria 4, 5 and 9.
+- `landing.spec.ts`: criteria 1 to 3 and 9, including phone landing geometry.
+- `demo-play.spec.ts`: criteria 4, 5 and 9, including the phone picker.
 - `no-headers.spec.ts`: criterion 6. It starts its own server with `--no-headers` on a free port.
 - `demo-coach.spec.ts`: criteria 7 and 9, replaying `hanging-piece-7` through `?fen=` and the replay analyst.
-- `demo-result.spec.ts`: criteria 8 and 9 at both viewports, and Home from a game.
+- `demo-result.spec.ts`: criteria 8 and 9 at desktop, tablet and phone sizes, a phone checkmate win, and Home from a game.
 - `headers.spec.ts`: criterion 10.
 - The existing `default`, `no-coi` and `tablet` projects cover criterion 11, plus `npm pack --dry-run | grep -c site-dist`.
 
