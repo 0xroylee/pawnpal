@@ -1,5 +1,9 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { expectOnFirstScreen } from "../helpers.js";
+import {
+  expectNoSidewaysScroll,
+  phoneViewports,
+  expectOnFirstScreen,
+} from "../helpers.js";
 import { expectOnlySiteRequests, recordRequests } from "./helpers.js";
 
 async function box(locator: Locator) {
@@ -110,3 +114,57 @@ test("serves every license the credits link to", async ({ page }) => {
     expect(await response.text(), href).toContain(expected[index]);
   }
 });
+
+for (const viewport of phoneViewports) {
+  test(`shows Pawnpal, the demo link and the install command on a phone at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const requests = recordRequests(page);
+    await page.goto("/");
+    await expect(page).toHaveTitle("Pawnpal, a chess coach for kids");
+    const title = page.getByRole("heading", { level: 1, name: "Pawnpal" });
+    const demo = page.getByRole("link", { name: "Try the demo" });
+    if (viewport.width < viewport.height)
+      await expectOnFirstScreen(page, [title, demo]);
+    else await demo.scrollIntoViewIfNeeded();
+    const group = await box(page.locator(".pp-landing__actions"));
+    const first = await box(demo);
+    expect(first.height).toBeCloseTo(56, 0);
+    expect(Math.abs(first.width - group.width)).toBeLessThanOrEqual(1.5);
+    expect(
+      await demo.evaluate(
+        (e) =>
+          e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight,
+      ),
+    ).toBe(true);
+    const second = await box(
+      page.getByRole("link", { name: "Get Pawnpal", exact: true }),
+    );
+    expect(second.height).toBeCloseTo(48, 0);
+    expect(Math.abs(second.width - group.width)).toBeLessThanOrEqual(1.5);
+    expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+    const install = page.getByRole("region", {
+      name: "Get Pawnpal for your computer",
+    });
+    const card = await box(install);
+    const code = install.locator("code");
+    const copy = install.getByRole("button", { name: "Copy command" });
+    for (const part of [code, copy]) {
+      const b = await box(part);
+      expect(b.x).toBeGreaterThanOrEqual(card.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(card.x + card.width);
+    }
+    expect(await code.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
+      true,
+    );
+    expect((await box(copy)).height).toBeCloseTo(48, 0);
+    const main = await box(page.getByRole("main"));
+    expect(main.width).toBeLessThanOrEqual(viewport.width);
+    expect(
+      Math.abs(main.x - (viewport.width - main.x - main.width)),
+    ).toBeLessThanOrEqual(1);
+    await expectNoSidewaysScroll(page);
+    expectOnlySiteRequests(requests, page);
+  });
+}

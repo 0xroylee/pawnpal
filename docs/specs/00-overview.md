@@ -12,8 +12,8 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 ## Principles
 
 1. **Stockfish is the only source of chess truth.** Every claim the coach makes comes from engine output or a rule check on the board. The LLM never calculates.
-2. **Works offline on modest hardware.** No LLM, GPU, account or internet connection is required after install. Playing a friend online (spec 15) is the one feature that needs the internet, and it lives on the hosted site, not in the installed app.
-3. **Private by default.** There is no telemetry and no accounts. The installed app's only outbound call is to an LLM endpoint the parent configures, and it never includes the kid's name. A friend game on the hosted site sends the two animals and the moves to the Pawnpal friend relay, and nothing else (spec 15).
+2. **Works offline on modest hardware.** No LLM, GPU, account or internet connection is required after install. Playing a friend online (spec 16) is the one feature that needs the internet, and it lives on the hosted site, not in the installed app.
+3. **Private by default.** There is no telemetry and no accounts. The installed app's only outbound call is to an LLM endpoint the parent configures, and it never includes the kid's name. A friend game on the hosted site talks to the Pawnpal friend relay, which holds only the two animals, the moves, the players' hashed secrets, ids and short-lived game metadata, and deletes them within an hour of the game's end (24 hours for an unused invite). It never receives a name, an account, a game history, an analysis, a grade or telemetry (spec 16).
 4. **Kids can't type free text.** Every kid-facing input is a button, a piece move or a picker.
 5. **A quiet coach.** Pip speaks up on mistakes, praises now and then, and doesn't nag about small inaccuracies.
 
@@ -41,12 +41,12 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 | Motivation | Pip mascot, 0–3 stars per game, a small set of badges |
 | Voice | Coach messages read aloud with browser speech; kid can mute |
 | Devices | Localhost by default; opt-in home-network mode with a QR code for tablets and phones |
-| Hosted site | A static site with a guest demo (spec 14) and a small relay for friend games (spec 15); no accounts or sync |
-| Friend play | Two phones on the hosted site. One game per 6-digit invite that expires in 24 hours, a grown-up check before an invite exists, 3-minute moves, no coaching during play, Pip's review on each phone afterwards (spec 15) |
+| Hosted site | A static site with a guest demo (spec 14) on Vercel, and a small relay for friend games as Vercel Functions with an Upstash Redis store (spec 16); no accounts or sync |
+| Friend play | Two phones on the hosted site. One friend per 6-digit invite that expires in 24 hours, games in a row with colors swapped while both stay, a grown-up check before an invite exists, 3-minute moves, no coaching and no spoken lines during play, no stars, Pip's review on each phone afterwards (spec 16) |
 | Specs | Markdown files in `docs/specs/`, one per vertical slice |
 | Name | pawnpal (`npx pawnpal`, `~/.pawnpal/`) |
 
-Defaults chosen without a separate decision: no chess clock against the computer (friend games have a 3-minute move timer, spec 15); the kid picks White, Black or random; move sounds with a mute; Node 22.13 or newer (first release where `node:sqlite` needs no flag).
+Defaults chosen without a separate decision: no chess clock against the computer (friend games have a 3-minute move timer, spec 16); the kid picks White, Black or random; move sounds with a mute; Node 22.13 or newer (first release where `node:sqlite` needs no flag).
 
 ## Architecture
 
@@ -65,7 +65,7 @@ Defaults chosen without a separate decision: no chess clock against the computer
 
 - Chess work (engine, grading, detection, templates) runs in the browser. That keeps the server small and lets a tablet run its own engine.
 - The server owns persistence, settings and every LLM call. LLM calls go through the server so API keys never reach the browser and CORS isn't an issue.
-- The hosted site adds one server module, the friend relay (spec 15). It checks moves with chess.js, keeps the clock, and holds a game only as long as it lasts. It has no engine and never grades.
+- The hosted site adds one server module, the friend relay (spec 16). It checks moves with chess.js, keeps the clock, and holds an invite's record (animals, moves, hashed secrets, ids and short-lived game metadata) until an hour after its last game ends, or 24 hours if nobody joined. It has no engine, never grades, and never sees a name, an analysis or a game history.
 - The rephrase validator and the prompt builder live in `src/shared/coach/` so they are unit-tested once and used by the server and by the training pipeline (spec 13).
 
 ## Repository layout
@@ -140,17 +140,17 @@ interface CoachFact {
 - **Level:** one of 8 named opponent strengths.
 - **Parent gate:** the PIN check in front of settings.
 - **Network mode:** opt-in home-network access for tablets.
-- **Friend game:** a game between two phones through the hosted site's relay (spec 15). Each phone grades only its own kid, and Pip stays quiet until the review.
-- **Invite code:** the 6 digits that let a friend's phone join one friend game. It expires after 24 hours.
-- **Relay:** the server module that checks and passes moves in a friend game. It stores animals and moves, never names.
+- **Friend game:** a game between two phones through the hosted site's relay (spec 16). Each phone grades only its own kid, and Pip stays quiet until the review.
+- **Invite code:** the 6 digits that let one friend's phone join a friend game. It expires after 24 hours; the two can then play games in a row in the same invite.
+- **Relay:** the server module that checks and passes moves in a friend game. It holds animals, moves, hashed player secrets, ids and short-lived game metadata, never names, grades or history.
 
 ## Out of scope for v1
 
 - Teaching the rules (how pieces move, castling, en passant).
-- Accounts and sync between computers. A static site with a guest demo is in scope (spec 14). Playing a friend online from that site is a post-v1 addition (spec 15) and doesn't change what the installed app promises.
+- Accounts and sync between computers. A static site with a guest demo is in scope (spec 14). Playing a friend online from that site is a post-v1 addition (spec 16) and doesn't change what the installed app promises.
 - Puzzle mode, including puzzles made from the kid's own mistakes.
 - Pins, skewers, discovered attacks, back-rank threats, opening principles.
-- Chess clocks and time controls against the computer. Friend games have a fixed per-move timer (spec 15).
+- Chess clocks and time controls against the computer. Friend games have a fixed per-move timer (spec 16).
 - Languages other than English.
 - Downloading LLM models from inside the app (the wizard shows the command instead).
 - Free-form questions to the coach.
@@ -167,7 +167,7 @@ interface CoachFact {
      ├── 06 ────────┼── 07   │
      │              └── 10   │
      └── 11 ─────────────────┘
-all ── 12 ── 14 ── 15
+all ── 12 ── 14 ── 16
 ```
 
 Suggested sequence: **01 → 03 → 04 → 08 (client, prompt builder, validator) → 13 → 05 → 06 → 02 → 07 → 09 → 10 → 11 → 12 → 14.** The coach loop (03–05) is the riskiest part, so it gets played early. Spec 13 follows 03, 04 and 08. It uses facts from that pipeline and the exact inference prompt and validator. The parts of 08 that need the settings table land after 06. Until 02 lands, the opponent uses the placeholder strength from 01.

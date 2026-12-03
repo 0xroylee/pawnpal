@@ -126,7 +126,7 @@ The parent turns on Wi-Fi access and the tablet scans a QR code. The tablet runs
 - Screen: `src/web/parent/NetworkSettings.tsx`
 - Home screen install: `public/pawnpal.webmanifest`, `public/icons/`
 - Layout: the phone media queries in `src/web/styles/app.css`, the kid-row and quiet-strip classes in `src/web/screens/GameScreen.tsx`.
-- Tests: `tests/e2e/phone.spec.ts`, `src/server/network.test.ts`, `tests/e2e/tablet.spec.ts` and its snapshots, `layout.spec.ts`
+- Tests: `tests/e2e/phone.spec.ts`, `tests/e2e/result.spec.ts`, `src/server/network.test.ts`, `tests/e2e/tablet.spec.ts` and its snapshots, `layout.spec.ts`
 
 ## Install from npm
 
