@@ -5,7 +5,12 @@ import {
   runDetectors,
 } from "../../src/web/coach/detectors/index.js";
 import { gameReducer, initialGame } from "../../src/web/game/reducer.js";
-import { createProfile, pickProfile, uniqueName } from "./helpers.js";
+import {
+  createProfile,
+  expectNoSidewaysScroll,
+  pickProfile,
+  uniqueName,
+} from "./helpers.js";
 import { loadDetectorFixture } from "./replay.js";
 import { expect, test, type Page } from "@playwright/test";
 import { expectReplyWithinFiveSeconds, startAs } from "./helpers.js";
@@ -369,4 +374,31 @@ test("WebKit keeps the kid's touch scroll after the nudge", async ({
   });
   await page.clock.runFor(3000);
   expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test("phone result remains usable after rotation in WebKit", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await seedPhoneGame(page, false);
+  await page.getByRole("button", { name: "Keep my move" }).click();
+  await page.getByRole("button", { name: "Give up" }).click();
+  await page.getByRole("button", { name: "Yes, give up" }).click();
+  for (const viewport of [
+    { width: 360, height: 640 },
+    { width: 667, height: 375 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const main = (await page
+      .getByRole("button", { name: "Let's look at your game with Pip" })
+      .boundingBox())!;
+    const stats = (await page.locator(".pp-result .pp-stats").boundingBox())!;
+    const again = (await page
+      .getByRole("button", { name: "Play again" })
+      .boundingBox())!;
+    expect(main.height).toBeCloseTo(56, 0);
+    expect(Math.abs(main.width - stats.width)).toBeLessThanOrEqual(1.5);
+    expect(again.height).toBeCloseTo(48, 0);
+    await expectNoSidewaysScroll(page);
+  }
 });

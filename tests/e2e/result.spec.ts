@@ -7,6 +7,8 @@ import {
 } from "../../src/web/coach/detectors/index.js";
 import { gameReducer, type GameState } from "../../src/web/game/reducer.js";
 import {
+  phoneViewports,
+  expectNoSidewaysScroll,
   createProfile,
   expectOnFirstScreen,
   expectReplyWithinFiveSeconds,
@@ -276,3 +278,63 @@ test("counts a mistake fixed with Try again on the result card", async ({
     /^Moves\s*1$/,
   ]);
 });
+
+for (const viewport of phoneViewports) {
+  test(`fits a three-badge checkmate win on a phone at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const profile = await createProfile(page, uniqueName("Phone kid"));
+    await winByCheckmate(page, profile);
+    const result = resultParts(page);
+    await expect(
+      page.getByRole("img", { name: "3 out of 3 stars" }),
+    ).toBeVisible();
+    await expect(result.stats).toHaveText(
+      [/^Great moves\s*1$/, /^Moves\s*1$/],
+      { timeout: 10_000 },
+    );
+    await expect(result.badges).toHaveText(threeBadges);
+    await expect(result.saved).toBeVisible();
+    const tops = await result.badges.evaluateAll((items) =>
+      items.map((item) => Math.round(item.getBoundingClientRect().top)),
+    );
+    expect(new Set(tops).size).toBe(1);
+    const main = (await result.main.boundingBox())!;
+    const stats = (await page.locator(".pp-result .pp-stats").boundingBox())!;
+    const again = (await result.playAgain.boundingBox())!;
+    const home = (await result.home.boundingBox())!;
+    const group = (await page.locator(".pp-result__secondary").boundingBox())!;
+    expect(main.height).toBeCloseTo(56, 0);
+    expect(Math.abs(main.width - stats.width)).toBeLessThanOrEqual(1.5);
+    for (const b of [again, home]) {
+      expect(b.height).toBeCloseTo(48, 0);
+      expect(Math.abs(b.width - group.width)).toBeLessThanOrEqual(1.5);
+    }
+    expect(home.y - again.y - again.height).toBeCloseTo(12, 0);
+    if (viewport.width === 390)
+      await expectOnFirstScreen(page, [
+        ...(await result.badges.all()),
+        result.main,
+        result.playAgain,
+        result.home,
+        result.saved,
+      ]);
+    else
+      for (const item of [
+        result.main,
+        result.playAgain,
+        result.home,
+        result.saved,
+      ]) {
+        await item.scrollIntoViewIfNeeded();
+        await expect(item).toBeInViewport({ ratio: 1 });
+      }
+    await expectNoSidewaysScroll(page);
+    const card = (await page.locator(".pp-result__card").boundingBox())!;
+    const saved = (await result.saved.boundingBox())!;
+    expect(
+      Math.abs(saved.x + saved.width / 2 - card.x - card.width / 2),
+    ).toBeLessThanOrEqual(2);
+  });
+}
