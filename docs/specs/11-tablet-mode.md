@@ -1,6 +1,6 @@
 # 11: Tablet and phone layout (home network)
 
-**Depends on:** 01. The parent toggle lands with spec 09; until then, a `--lan` CLI flag turns it on.
+**Depends on:** 01. Changed by 15: the `--lan` flag is the only switch.
 
 ## Goal
 
@@ -9,17 +9,17 @@ A kid can play on a tablet in the house, against the same profiles, without the 
 ## Scope
 
 **Turning it on**
-- The `--lan` flag and the parent-area toggle make the server listen on `0.0.0.0` instead of `127.0.0.1`. The listener restarts in-process. The setting persists.
-- While it's on, a banner on localhost reads: "Other devices on your Wi-Fi can open pawnpal."
+- `npx pawnpal --lan` makes the server listen on `0.0.0.0` instead of `127.0.0.1` for this run. Nothing is stored, and no route turns it on or off (spec 15).
+- While it's on, a banner on the computer's picker reads "Other devices on your Wi-Fi can open pawnpal." and lists the addresses with a QR code each.
 
 **Showing the address**
-- The parent area lists the URL for each private IPv4 address of the active network interfaces, with a QR code (`qrcode` package, MIT).
-- The terminal prints the same URLs at startup.
+- `GET /api/network` returns the URL for each private IPv4 address of the active network interfaces, with a QR code (`qrcode` package, MIT), to loopback clients while Wi-Fi access is on. The picker banner shows them.
+- The terminal prints the same URLs at startup, each followed by a QR code drawn with the same package's terminal renderer.
 
 **Network safety**
 - Only loopback and private-range clients are accepted: `10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `fc00::/7`, `fe80::/10`. Others get 403.
 - The `Host` header must be `localhost`, `127.0.0.1`, `[::1]` or one of the machine's LAN addresses with the right port. This blocks DNS-rebinding attacks.
-- The parent gate (spec 09) applies on every device.
+- No HTTP route changes household configuration (coach settings, Wi-Fi access), deletes a profile or resets data. Kid preferences and a player’s level remain writable through kid routes. The person at the terminal is trusted (spec 15).
 
 **Engine on tablets.** Over plain http on the LAN, `crossOriginIsolated` is false, so the single-threaded lite build loads (the fallback from spec 01). Levels (02) and grading (03) must meet their timing targets on it.
 
@@ -41,23 +41,23 @@ HTTPS on the LAN, internet access from outside the home, offline play on the tab
 
 ## Acceptance criteria
 
-1. Without the flag or toggle, the server only answers on `127.0.0.1`.
-2. With it on, another device on the LAN can load the app from the printed URL or the QR code.
+1. Without the flag, the server only answers on `127.0.0.1`, even when an earlier run used `--lan`.
+2. With the flag, another device on the LAN can load the app from the printed URL, the terminal QR code or the picker banner's QR code.
 3. A request from a public IP (simulated) gets 403. A request with a foreign `Host` header gets 403.
-4. Parent routes ask for the PIN on the tablet even after the parent unlocked them on the computer.
+4. `GET /api/network` from a LAN device returns `showBanner: false` and no `devices`; the tablet shows no banner.
 5. On the tablet, the engine runs the lite build. Grading meets spec 03's target, and each level meets spec 02's 1 s target, on an iPad from 2020 or later (manual check).
 6. Pieces can be moved by tap and by drag on touch without the page scrolling (Playwright WebKit with touch emulation).
 7. Landscape and portrait layouts render correctly at 768×1024 and 1024×768 (screenshot tests).
-8. Turning the toggle off switches back to `127.0.0.1` without restarting the app.
+8. Removed by spec 15: there is no toggle. Stopping the server and starting it without `--lan` is the way back to `127.0.0.1`.
 9. Chrome measures phone game targets at 360×640, 390×844, 844×390 and 667×375, compact landscape game states, portrait review at 390×844 and landscape review at 844×390 and 667×375. WebKit checks a restored nudge and reveal at 360×640, game rotation to 667×375, and review at 360×640 with rotation to both landscape sizes. Full game-state geometry and all target sizes in WebKit, and a direct explain or praise kid-row case, remain unmeasured.
 
 ## Test plan
 
-- **Unit:** client IP filter, Host header check, LAN address listing.
+- **Unit:** client IP filter, Host header check, LAN address listing, `--lan` applying to one run only.
 - **End-to-end:** Playwright WebKit with touch emulation at tablet sizes; screenshot comparisons for both orientations.
 - **End-to-end:** `tests/e2e/phone.spec.ts` (Chrome) and the phone cases in `tablet.spec.ts` (WebKit); measurements, no screenshots.
 - **Manual:** a real iPad on home Wi-Fi: QR scan, play a full game, Add to Home Screen.
 
 ## Open questions
 
-- Whether to show a QR code in the terminal too (`qrcode-terminal`). Low cost; decide during implementation.
+- None. Spec 15 prints a QR code in the terminal with the existing `qrcode` dependency; no `qrcode-terminal`.

@@ -7,13 +7,13 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 ## Who it's for
 
 - **Kid player:** about 6–12 years old, knows how the pieces move, rated roughly 0–1200.
-- **Parent:** installs and configures it. They can run one terminal command and follow a setup screen, and we assume nothing beyond that.
+- **Parent:** installs it. They can run one terminal command, and we assume nothing beyond that. The optional settings (coach model, Wi-Fi access, erasing data) are more terminal commands (spec 15). There is no parent screen and no PIN.
 
 ## Principles
 
 1. **Stockfish is the only source of chess truth.** Every claim the coach makes comes from engine output or a rule check on the board. The LLM never calculates.
 2. **Works offline on modest hardware.** No LLM, GPU, account or internet connection is required after install.
-3. **Private by default.** There is no telemetry and no accounts. The only outbound call is to an LLM endpoint the parent configures, and it never includes the kid's name.
+3. **Private by default.** There is no telemetry and no accounts. The only outbound call is to an LLM endpoint the parent configures, and the Pawnpal web app sends nothing about the kid to it beyond the chess facts. Profiles hold no name.
 4. **Kids can't type free text.** Every kid-facing input is a button, a piece move or a picker.
 5. **A quiet coach.** Pip speaks up on mistakes, praises now and then, and doesn't nag about small inaccuracies.
 
@@ -33,11 +33,11 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 | Coach timing | Speaks on mistakes and blunders, short praise on great moves, Hint button always available, post-game review of 3–5 key moments |
 | Mistakes | "Try again" with a nudge. The better move is shown after a second miss or when the kid taps "Show me" |
 | Difficulty | About 8 named levels. The app suggests moving up or down after a streak and never changes the level on its own |
-| Saved data | A profile per kid, stored by the server in SQLite at `~/.pawnpal/` |
+| Saved data | A profile per kid, picked as an animal with no typed name, stored by the server in SQLite at `~/.pawnpal/` |
 | Stack | TypeScript; Vite + React + react-chessboard + chess.js; Hono on Node; built-in `node:sqlite` (no native modules) |
 | License | GPL-3.0 for the project (Stockfish is GPL-3.0 and is bundled). Exception: the default horsey piece art ships under its own CC BY-NC-SA 4.0 license (see `design/assets/pieces/horsey/LICENSE.md`) |
 | Coach detects | Hanging pieces, missed captures, forks (allowed and missed), allowed mate, missed mate in 1–2, opponent threats |
-| Parent area | First-run setup wizard; settings behind a 4-digit PIN |
+| Grown-up settings | No parent area and no PIN (spec 15). The first run opens on the player picker. The coach model, Wi-Fi access, reset and player removal are `pawnpal` terminal commands |
 | Motivation | Pip mascot, 0–3 stars per game, a small set of badges |
 | Voice | Coach messages read aloud with browser speech; kid can mute |
 | Devices | Localhost by default; opt-in home-network mode with a QR code for tablets and phones |
@@ -54,7 +54,7 @@ Defaults chosen without a separate decision: no chess clock; the kid picks White
 ┌──────────────────────────────────────┐         ┌───────────────────────────────┐
 │ React UI: board, coach bubble,       │  JSON   │ Hono API                       │
 │           review, profiles           │ ──────► │  ├─ profiles, games (SQLite)   │
-│  ├─ game/    state machine (chess.js)│         │  ├─ settings, parent gate      │
+│  ├─ game/    state machine (chess.js)│         │  ├─ settings (coach model)     │
 │  ├─ coach/   grading, detectors,     │         │  ├─ LLM proxy + validator ──────────► OpenAI-compatible API
 │  │           templates (pure TS)     │         │  └─ static files (dist/web)    │      (Ollama by default)
 │  └─ engine/  Stockfish WASM workers  │         └───────────────────────────────┘
@@ -136,7 +136,8 @@ interface CoachFact {
 - **Nudge:** text that points at the problem without naming the better move.
 - **Reveal:** text and an arrow that name the better move.
 - **Level:** one of 8 named opponent strengths.
-- **Parent gate:** the PIN check in front of settings.
+- **Player:** a kid's profile. It is an animal, with no typed name (spec 15).
+- **Grown-up command:** a `pawnpal` terminal subcommand (`coach`, `reset`, `remove`) or the `--lan` flag. Terminal access stands in for parent access; there is no in-app gate.
 - **Network mode:** opt-in home-network access for tablets.
 
 ## Out of scope for v1
@@ -147,7 +148,8 @@ interface CoachFact {
 - Pins, skewers, discovered attacks, back-rank threats, opening principles.
 - Chess clocks and time controls.
 - Languages other than English.
-- Downloading LLM models from inside the app (the wizard shows the command instead).
+- Downloading LLM models from inside the app (`pawnpal coach` shows the command instead).
+- A parent area, a PIN or any other in-app gate (spec 15). The friend-play spec keeps its own number-pad check in front of invites.
 - Free-form questions to the coach.
 - Native mobile or desktop apps.
 - Analysis of the opponent's moves; eval graphs.
@@ -166,6 +168,8 @@ all ── 12 ── 14
 ```
 
 Suggested sequence: **01 → 03 → 04 → 08 (client, prompt builder, validator) → 13 → 05 → 06 → 02 → 07 → 09 → 10 → 11 → 12 → 14.** The coach loop (03–05) is the riskiest part, so it gets played early. Spec 13 follows 03, 04 and 08. It uses facts from that pipeline and the exact inference prompt and validator. The parts of 08 that need the settings table land after 06. Until 02 lands, the opponent uses the placeholder strength from 01.
+
+Spec 15 replaces spec 09 and lands after 14. It changes 06, 08 and 11 in place.
 
 ## Quality bar
 
