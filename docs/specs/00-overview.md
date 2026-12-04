@@ -27,7 +27,7 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 | LLM | Optional. Template text always works; an LLM only rewords it |
 | Pip voice model | Optional fine-tuned Qwen3 1.7B/4B (`pawnpal-pip`) trained on engine-confirmed facts, spec 13. Templates stay the fallback; baseline models are measured first |
 | LLM backend | Any OpenAI-compatible API, with Ollama (`http://127.0.0.1:11434/v1`) as the default |
-| LLM role | Rewords verified facts only. Output is checked against the facts and falls back to the template on failure or timeout |
+| LLM role | Rewords verified facts only. Output is checked against the facts and falls back to the template on failure or timeout; after three failures in a row the coach stays on the template until the server restarts |
 | Players | Knows the rules, up to ~1200. Teaching the rules is out of scope |
 | Language | English only, with every string in `i18n/en.json` so translations can be added |
 | Coach timing | Speaks on mistakes and blunders, short praise on great moves, Hint button always available, post-game review of 3–5 key moments |

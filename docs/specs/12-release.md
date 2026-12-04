@@ -64,7 +64,7 @@ The smoke test:
 **Manual release checklist** (`docs/release-checklist.md`)
 - Fresh macOS and Windows machines: time the path from `npx pawnpal` to the first move. Target under 3 minutes without an LLM.
 - iPad on home Wi-Fi: QR scan, a full game, read-aloud (spec 11 and 10 manual checks).
-- Ollama with the small-tier model: `pawnpal coach --model <model>` prints a model reply, and coach rewording appears in a game.
+- Ollama with the small-tier model: `npx pawnpal coach --model <model>` prints a model reply, and coach rewording appears in a game.
 - Calibration report (spec 02) is current.
 
 ## Out of scope

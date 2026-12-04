@@ -30,7 +30,7 @@ A parent who hears about Pawnpal can read what it is, let their kid play a real 
 
 ## Out of scope
 
-- Saving games, kid profiles or settings in the browser.
+- Saving games or kid profiles in the browser, and any setting other than the level, sound and read-aloud choices.
 - A coach model called from the browser.
 - A service worker, offline play from the site, or installing the site as an app.
 - A hosted backend, accounts, sync between computers, online play.
