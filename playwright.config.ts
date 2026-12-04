@@ -32,6 +32,7 @@ export default defineConfig({
         "**/coi-fallback.spec.ts",
         "**/tablet.spec.ts",
         "**/site/**",
+        "**/friends/**",
       ],
       use: {
         channel: localChannel,
@@ -54,8 +55,30 @@ export default defineConfig({
         baseURL: "http://127.0.0.1:4797",
       },
     },
+    {
+      name: "friends",
+      testDir: "./tests/e2e/friends",
+      use: { channel: localChannel, baseURL: "http://127.0.0.1:4796" },
+    },
     ...(process.env.PAWNPAL_E2E_WEBKIT === "1"
       ? [
+          {
+            name: "friends-webkit",
+            testDir: "./tests/e2e/friends",
+            testIgnore: [
+              "**/rate-limit.spec.ts",
+              "**/join-code.spec.ts",
+              "**/installed-server.spec.ts",
+              "**/vercel-function.spec.ts",
+            ],
+            use: {
+              ...devices["iPhone 13"],
+              browserName: "webkit" as const,
+              channel: undefined,
+              launchOptions: {},
+              baseURL: "http://127.0.0.1:4796",
+            },
+          },
           {
             name: "tablet",
             testMatch: "**/tablet.spec.ts",
@@ -99,6 +122,12 @@ export default defineConfig({
       url: "http://127.0.0.1:4797/",
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
+    },
+    {
+      command: "node scripts/serve-friends.mjs site-dist --port 4796",
+      url: "http://127.0.0.1:4796/api/friends/dev/ready",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
     },
   ],
 });
