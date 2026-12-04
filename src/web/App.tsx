@@ -1,6 +1,7 @@
 import { Home } from "lucide-react";
 import { IconButton } from "./ui/IconButton.js";
 import { FriendGameScreen } from "./friends/FriendGameScreen.js";
+import { FriendResultScreen } from "./friends/FriendResultScreen.js";
 import { JoinScreen } from "./friends/JoinScreen.js";
 import { FriendJoinScreen } from "./friends/FriendJoinScreen.js";
 import { GrownUpCheck } from "./friends/GrownUpCheck.js";
@@ -180,17 +181,35 @@ function FriendEntry({
         />
       );
     case "playing":
+    case "result":
       return (
-        <FriendGameScreen
-          view={current.view}
-          optimisticFen={current.optimisticFen}
-          reconnecting={current.reconnecting}
-          gone={current.gone}
-          sounds={sounds}
-          muted={muted}
-          onToggleSound={onToggleSound}
-          onMove={friend.sendMove}
-        />
+        <>
+          <FriendGameScreen
+            view={current.view}
+            ended={current.kind === "result"}
+            draw={current.kind === "playing" ? current.draw : "idle"}
+            onDraw={friend.draw}
+            resign={current.kind === "playing" ? current.resign : "idle"}
+            onGiveUp={friend.giveUp}
+            onKeepPlaying={friend.keepPlaying}
+            onResign={friend.resign}
+            onHome={friend.home}
+            optimisticFen={
+              current.kind === "playing" ? current.optimisticFen : undefined
+            }
+            clock={current.kind === "playing" ? current.clock : undefined}
+            reconnecting={current.kind === "playing" && current.reconnecting}
+            drawError={current.kind === "playing" && Boolean(current.error)}
+            gone={current.kind === "playing" && current.gone}
+            sounds={sounds}
+            muted={muted}
+            onToggleSound={onToggleSound}
+            onMove={friend.sendMove}
+          />
+          {current.kind === "result" && (
+            <FriendResultScreen view={current.view} onHome={friend.home} />
+          )}
+        </>
       );
     case "start":
       return (
