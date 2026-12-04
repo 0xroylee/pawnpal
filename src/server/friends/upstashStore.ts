@@ -6,7 +6,6 @@
 import { z } from "zod";
 import { Chess } from "chess.js";
 import { animals } from "../../shared/friends/types.ts";
-import type { FriendRecord } from "../../shared/friends/types.ts";
 import type { FriendStore } from "./store.ts";
 
 const createScript = `
@@ -91,8 +90,9 @@ const playerSchema = z.object({
   secretHash: z.string().regex(/^[a-f0-9]{64}$/),
 });
 const colorsSchema = z.object({ w: z.boolean(), b: z.boolean() });
+const gameIdSchema = z.string().regex(/^[a-f0-9]{32}$/);
 const recordSchema = z.object({
-  gameId: z.string().min(1),
+  gameId: gameIdSchema,
   code: z.string().regex(/^\d{6}$/),
   createdAt: nonnegative,
   expiresAt: positive,
@@ -123,6 +123,89 @@ const recordSchema = z.object({
   left: colorsSchema,
   version: positive,
 });
+// Cross-field consistency of the store's own writes is outside the decode contract.
+function recordFor(id: string, code?: string) {
+  return recordSchema.superRefine((record, ctx) => {
+    let valid =
+      record.gameId === id &&
+      (code === undefined || record.code === code) &&
+      record.expiresAt >= record.createdAt &&
+      (record.status !== "playing" ||
+        (record.players.b !== undefined &&
+          record.turnStartedAt !== undefined)) &&
+      (record.status !== "over" ||
+        (record.result !== undefined && record.endedAt !== undefined));
+    try {
+      const chess = new Chess();
+      for (const move of record.moves) {
+        const accepted = chess.move({
+          from: move.slice(0, 2),
+          to: move.slice(2, 4),
+          ...(move.length === 5 ? { promotion: move[4] } : {}),
+        });
+        if (
+          `${accepted.from}${accepted.to}${accepted.promotion ?? ""}` !== move
+        )
+          valid = false;
+      }
+    } catch {
+      valid = false;
+    }
+    if (!valid)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Invalid record" });
+  });
+}
+
+function gameReply(id: string, code?: string) {
+  return z
+    .string()
+    .transform((value, ctx) => {
+      try {
+        const parsed = recordFor(id, code).safeParse(JSON.parse(value));
+        if (parsed.success) return parsed.data;
+      } catch {
+        // Invalid JSON is handled like any other invalid record.
+      }
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Invalid record" });
+      return z.NEVER;
+    })
+    .nullable();
+}
+
+function codeReply(code: string) {
+  return z
+    .tuple([gameIdSchema, z.union([z.literal(false), z.string()])])
+    .superRefine(([id, value], ctx) => {
+      if (value !== false && !gameReply(id, code).safeParse(value).success)
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Invalid record",
+        });
+    })
+    .transform(([id, value]) => ({
+      gameId: id,
+      ...(value === false ? {} : { record: gameReply(id, code).parse(value)! }),
+    }))
+    .nullable();
+}
+
+function outcomeReply<T extends "codeTaken" | "conflict">(failure: T) {
+  return z.union([z.literal("ok"), z.literal(failure)]);
+}
+
+const envelope = z
+  .object({ result: z.unknown() })
+  .passthrough()
+  .refine(
+    (body) => Object.hasOwn(body, "result") && !Object.hasOwn(body, "error"),
+  );
+const countReply = z
+  .string()
+  .regex(/^(0|[1-9]\d*)$/)
+  .transform(Number)
+  .refine(Number.isSafeInteger)
+  .nullable();
+const incrementReply = positive;
 const unavailable = () => new Error("friend store unavailable");
 
 export function createUpstashStore({
@@ -145,87 +228,44 @@ export function createUpstashStore({
         body: JSON.stringify(args),
       });
       if (!response.ok) throw unavailable();
-      const body: unknown = await response.json();
-      if (
-        !body ||
-        typeof body !== "object" ||
-        !("result" in body) ||
-        "error" in body
-      )
-        throw unavailable();
-      return body.result;
+      const parsed = envelope.safeParse(await response.json());
+      if (!parsed.success) throw unavailable();
+      return parsed.data.result;
     } catch {
       throw unavailable();
     }
   }
-  function record(value: unknown): FriendRecord | undefined {
-    if (value === null) return undefined;
-    try {
-      if (typeof value !== "string") throw unavailable();
-      const parsed = recordSchema.parse(JSON.parse(value));
-      if (
-        parsed.expiresAt < parsed.createdAt ||
-        (parsed.status === "playing" &&
-          (!parsed.players.b || parsed.turnStartedAt === undefined)) ||
-        (parsed.status === "over" &&
-          (!parsed.result || parsed.endedAt === undefined))
-      )
-        throw unavailable();
-      const chess = new Chess();
-      for (const move of parsed.moves) {
-        const accepted = chess.move({
-          from: move.slice(0, 2),
-          to: move.slice(2, 4),
-          ...(move.length === 5 ? { promotion: move[4] } : {}),
-        });
-        if (
-          `${accepted.from}${accepted.to}${accepted.promotion ?? ""}` !== move
-        )
-          throw unavailable();
-      }
-      return parsed;
-    } catch {
-      throw unavailable();
-    }
-  }
-
-  async function outcome<T extends "codeTaken" | "conflict">(
+  async function reply<T>(
     args: (string | number)[],
-    failure: T,
-  ): Promise<"ok" | T> {
-    const result = await command(args);
-    if (result !== "ok" && result !== failure) throw unavailable();
-    return result === "ok" ? "ok" : failure;
+    schema: z.ZodType<T>,
+  ): Promise<T> {
+    try {
+      const parsed = schema.safeParse(await command(args));
+      if (!parsed.success) throw unavailable();
+      return parsed.data;
+    } catch {
+      throw unavailable();
+    }
   }
   return {
     async get(gameId) {
-      return record(await command(["GET", gamePrefix + gameId]));
+      return (
+        (await reply(["GET", gamePrefix + gameId], gameReply(gameId))) ??
+        undefined
+      );
     },
     async byCode(code) {
-      const result = await command([
-        "EVAL",
-        byCodeScript,
-        1,
-        codePrefix + code,
-        gamePrefix,
-      ]);
-      if (result === null) return undefined;
-      if (
-        !Array.isArray(result) ||
-        result.length !== 2 ||
-        typeof result[0] !== "string" ||
-        result[0].length === 0
-      )
-        throw unavailable();
-      const found = record(result[1] === false ? null : result[1]);
-      if (found && (found.gameId !== result[0] || found.code !== code))
-        throw unavailable();
-      return { gameId: result[0], ...(found ? { record: found } : {}) };
+      return (
+        (await reply(
+          ["EVAL", byCodeScript, 1, codePrefix + code, gamePrefix],
+          codeReply(code),
+        )) ?? undefined
+      );
     },
     async create(value, keepUntil) {
       validateExpiry(keepUntil, 100000000000000);
       validateExpiry(value.expiresAt, 100000000000000);
-      return outcome(
+      return reply(
         [
           "EVAL",
           createScript,
@@ -236,12 +276,12 @@ export function createUpstashStore({
           keepUntil,
           value.expiresAt,
         ],
-        "codeTaken",
+        outcomeReply("codeTaken"),
       );
     },
     async put(value, keepUntil) {
       validateExpiry(keepUntil, 100000000000000);
-      return outcome(
+      return reply(
         [
           "EVAL",
           putScript,
@@ -250,11 +290,11 @@ export function createUpstashStore({
           JSON.stringify(value),
           keepUntil,
         ],
-        "conflict",
+        outcomeReply("conflict"),
       );
     },
     async deleteIfVersion(gameId, version) {
-      return outcome(
+      return reply(
         [
           "EVAL",
           deleteScript,
@@ -264,34 +304,18 @@ export function createUpstashStore({
           codePrefix,
           gameId,
         ],
-        "conflict",
+        outcomeReply("conflict"),
       );
     },
     async peek(key) {
-      const result = await command(["GET", ratePrefix + key]);
-      if (result === null) return 0;
-      if (typeof result !== "string" || !/^(0|[1-9]\d*)$/.test(result))
-        throw unavailable();
-      const count = Number(result);
-      if (!Number.isSafeInteger(count)) throw unavailable();
-      return count;
+      return (await reply(["GET", ratePrefix + key], countReply)) ?? 0;
     },
     async increment(key, ttlSeconds) {
       validateExpiry(ttlSeconds, 1000000000);
-      const result = await command([
-        "EVAL",
-        incrementScript,
-        1,
-        ratePrefix + key,
-        ttlSeconds,
-      ]);
-      if (
-        typeof result !== "number" ||
-        !Number.isSafeInteger(result) ||
-        result < 1
-      )
-        throw unavailable();
-      return result;
+      return reply(
+        ["EVAL", incrementScript, 1, ratePrefix + key, ttlSeconds],
+        incrementReply,
+      );
     },
   };
 }

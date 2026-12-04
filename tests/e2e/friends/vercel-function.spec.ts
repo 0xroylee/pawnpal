@@ -93,7 +93,9 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
       return res.end(JSON.stringify({ result: "ok" }));
     }
     if (requests.length === 9)
-      return res.end(JSON.stringify({ result: ["game-id", null] }));
+      return res.end(
+        JSON.stringify({ result: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false] }),
+      );
     if (requests.length === 11) return res.end(JSON.stringify({ result: 1 }));
     if (requests.length > 6) return res.end(JSON.stringify({ result: "ok" }));
     const results = ["ok", null, null, 1];
@@ -187,9 +189,11 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
       "redis.call('SET', KEYS[1], ARGV[1], 'PXAT', ARGV[2])",
     );
     await expect(store.byCode("123456")).resolves.toEqual({
-      gameId: "game-id",
+      gameId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     });
-    await expect(store.deleteIfVersion("game-id", 1)).resolves.toBe("ok");
+    await expect(
+      store.deleteIfVersion("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1),
+    ).resolves.toBe("ok");
     await expect(store.increment("rate-key", 60)).resolves.toBe(1);
     const evalCommands = requests
       .slice(6)
@@ -198,7 +202,7 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
       [`friends:game:${record.gameId}`, `friends:code:${record.code}`],
       [`friends:game:${record.gameId}`],
       ["friends:code:123456"],
-      ["friends:game:game-id"],
+      ["friends:game:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
       ["friends:rl:rate-key"],
     ];
     for (const [index, command] of evalCommands.entries()) {
@@ -208,7 +212,11 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
       expect(command.slice(3, 3 + keys.length)).toEqual(keys);
     }
     expect(evalCommands[2]!.slice(4)).toEqual(["friends:game:"]);
-    expect(evalCommands[3]!.slice(4)).toEqual([1, "friends:code:", "game-id"]);
+    expect(evalCommands[3]!.slice(4)).toEqual([
+      1,
+      "friends:code:",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    ]);
     for (const request of requests) {
       expect(request.authorization).toBe(`Bearer ${token}`);
       expect(Array.isArray(request.body)).toBe(true);
@@ -288,65 +296,96 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
   }
 });
 
-test("malformed Upstash responses do not leak through the relay", async () => {
-  const url = "http://secret-upstash.invalid";
-  for (const body of ["BODY123", JSON.stringify({ result: "BODY123" })]) {
-    const store = createUpstashStore({
-      url,
-      token,
-      fetch: async () => new Response(body),
-    });
-    const app = new Hono();
-    app.route(
-      "/api/friends",
-      friendRoutes({
-        store,
-        now: () => Date.now(),
-        random: randomBytes,
-        rateKey: () => "test",
-      }),
-    );
-    const output: string[] = [];
-    const originalError = console.error;
-    const originalWrite = process.stderr.write;
-    console.error = (...args: unknown[]) => {
-      output.push(args.map(String).join(" "));
-    };
-    process.stderr.write = ((chunk: string | Uint8Array) => {
-      output.push(String(chunk));
-      return true;
-    }) as typeof process.stderr.write;
-    try {
-      const response = await app.request("/api/friends/invites", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ animal: "fox" }),
-      });
-      expect(response.status).toBe(500);
-      const captured = (await response.text()) + output.join(" ");
-      for (const secret of ["BODY123", url, token])
-        expect(captured).not.toContain(secret);
-    } finally {
-      console.error = originalError;
-      process.stderr.write = originalWrite;
-    }
+test("Vercel handler rejects malformed store replies without leaking them", async () => {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (
+      [
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
+        "FRIENDS_RATE_SALT",
+      ].includes(key.toUpperCase())
+    )
+      delete env[key];
   }
-});
-
-test("rejects error envelopes and invalid counter results", async () => {
-  const store = createUpstashStore({
-    url: "http://localhost",
-    token,
-    fetch: async () =>
-      new Response(JSON.stringify({ error: "", result: "ok" })),
-  });
-  await expect(store.peek("key")).rejects.toThrow("friend store unavailable");
-  const counter = createUpstashStore({
-    url: "http://localhost",
-    token,
-    fetch: async () => new Response(JSON.stringify({ result: -1 })),
-  });
-  await expect(counter.increment("key", 60)).rejects.toThrow(
-    "friend store unavailable",
+  const script = `
+    import { randomBytes } from 'node:crypto';
+    import { createInvite } from './src/server/friends/friendGame.ts';
+    const a = createInvite('fox', { now: () => Date.now(), random: randomBytes, code: '123456' });
+    const b = createInvite('bear', { now: () => Date.now(), random: randomBytes, code: '123456' });
+    const record = (value) => JSON.stringify(value);
+    const game = '/api/friends/games/' + a.record.gameId + '?secret=' + b.secret;
+    const invite = '/api/friends/invites/123456';
+    const cases = [
+      { name: 'wrong-game', path: game, replies: [record(b.record)] },
+      { name: 'bad-game-id', path: game, replies: [record({ ...a.record, gameId: 'NOT-A-128-BIT-ID' })] },
+      { name: 'bad-index-id', path: invite, replies: [null, ['NOT-A-128-BIT-ID', false]] },
+      { name: 'wrong-index-record', path: invite, replies: [null, [a.record.gameId, record(b.record)]] },
+      { name: 'wrong-code', path: invite, replies: [null, [a.record.gameId, record({ ...a.record, code: '654321' })]] },
+      { name: 'bad-move-format', path: game, replies: [record({ ...a.record, moves: ['XXYY'] })] },
+      { name: 'illegal-move', path: game, replies: [record({ ...a.record, moves: ['e2e5'] })] },
+      { name: 'empty-error', path: invite, replies: [], special: { error: '', result: '1' } },
+      { name: 'raw-create', path: '/api/friends/invites', post: true, raw: 'BODY123', marker: 'BODY123' },
+      { name: 'bad-create', path: '/api/friends/invites', post: true, replies: ['BODY123'] },
+      { name: 'http-error', path: '/api/friends/invites', post: true, replies: ['ok'], status: 503 },
+      { name: 'uppercase-create', path: '/api/friends/invites', post: true, replies: ['OK'] },
+      { name: 'negative-increment', path: invite, replies: [null, null, -1] },
+      { name: 'fractional-increment', path: invite, replies: [null, null, 1.5] },
+    ];
+    let current;
+    globalThis.fetch = async () => {
+      const marker = current.marker ?? 'MARKER-' + current.name;
+      if (current.raw) return new Response(current.raw);
+      const body = current.special ?? { result: current.replies.shift() };
+      return new Response(JSON.stringify({ ...body, marker }), { status: current.status ?? 200 });
+    };
+    const { GET, POST } = await import('./api/friends.ts');
+    const results = [];
+    for (const item of cases) {
+      current = item;
+      const output = [];
+      const oldError = console.error;
+      const oldWrite = process.stderr.write;
+      console.error = (...args) => output.push(args.map(String).join(' '));
+      process.stderr.write = (chunk) => { output.push(String(chunk)); return true; };
+      try {
+        const request = new Request('http://localhost' + item.path, item.post ? {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ animal: 'fox' })
+        } : {});
+        const response = await (item.post ? POST(request) : GET(request));
+        results.push({ name: item.name, marker: item.marker ?? 'MARKER-' + item.name, status: response.status, body: await response.text(), output: output.join(' ') });
+      } finally {
+        console.error = oldError;
+        process.stderr.write = oldWrite;
+      }
+    }
+    process.stdout.write(JSON.stringify(results));
+  `;
+  const result = await run(
+    process.execPath,
+    ["--experimental-strip-types", "--input-type=module", "--eval", script],
+    {
+      env: {
+        ...env,
+        UPSTASH_REDIS_REST_URL: "http://fake.invalid",
+        UPSTASH_REDIS_REST_TOKEN: token,
+        FRIENDS_RATE_SALT: "fake-salt",
+      },
+    },
   );
+  const cases: {
+    name: string;
+    marker: string;
+    status: number;
+    body: string;
+    output: string;
+  }[] = JSON.parse(result.stdout);
+  expect(cases).toHaveLength(14);
+  for (const item of cases) {
+    expect(item.status, item.name).toBe(500);
+    expect(item.body, item.name).toBe("Internal Server Error");
+    expect(item.body + item.output + result.stderr, item.name).not.toContain(
+      item.marker,
+    );
+  }
 });
