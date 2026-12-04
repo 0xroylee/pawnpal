@@ -1,3 +1,4 @@
+import { FriendReviewScreen } from "./friends/FriendReviewScreen.js";
 import { Home } from "lucide-react";
 import { IconButton } from "./ui/IconButton.js";
 import { FriendGameScreen } from "./friends/FriendGameScreen.js";
@@ -101,6 +102,15 @@ function FriendEntry({
   const [question, setQuestion] = useState({ first: 6, second: 6 });
   const current = friend.screen;
   switch (current.kind) {
+    case "review":
+      return (
+        <FriendReviewScreen
+          view={current.view}
+          analyses={current.analyses}
+          onDone={friend.reviewDone}
+          onHome={friend.home}
+        />
+      );
     case "loading":
       return (
         <main className="pp-app pp-hero pp-friend-start">
@@ -207,7 +217,15 @@ function FriendEntry({
             onMove={friend.sendMove}
           />
           {current.kind === "result" && (
-            <FriendResultScreen view={current.view} onHome={friend.home} />
+            <FriendResultScreen
+              view={current.view}
+              onHome={friend.home}
+              onRematch={friend.rematch}
+              onReview={friend.review}
+              rematch={current.rematch}
+              gone={current.gone}
+              reconnecting={current.reconnecting}
+            />
           )}
         </>
       );

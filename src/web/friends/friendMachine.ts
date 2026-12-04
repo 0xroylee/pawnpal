@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import type { MoveAnalysis } from "../../shared/coach/types.js";
 import type { Animal, GameView } from "../../shared/friends/types.js";
 import type { FriendsError } from "./client.js";
 
@@ -39,6 +40,9 @@ type Resign =
   | { kind: "idle" }
   | { kind: "giveUpConfirm" }
   | (Request & { kind: "resignPending"; round: number });
+type Rematch =
+  | { kind: "idle" | "waiting" | "received" }
+  | (Request & { kind: "asking" | "starting"; round: number });
 type Game = {
   kind: "game";
   creds: Credentials;
@@ -50,6 +54,10 @@ type Game = {
   clock: Clock;
   draw: DrawOffer;
   resign: Resign;
+  rematch: Rematch;
+  review:
+    | { kind: "closed" }
+    | { kind: "open"; view: GameView; analyses: Record<string, unknown> };
   cancel?: Request;
   error?: FriendsError;
 };
@@ -104,6 +112,13 @@ export type Effect =
   | {
       kind: "request";
       req: number;
+      request: "rematch";
+      creds: Credentials;
+      round: number;
+    }
+  | {
+      kind: "request";
+      req: number;
       request: "resign";
       creds: Credentials;
       round: number;
@@ -148,8 +163,18 @@ export type Event =
   | { type: "user:giveUp" }
   | { type: "user:keepPlaying" }
   | { type: "user:resign"; now: number }
+  | { type: "user:rematch"; now: number }
   | { type: "user:back" }
   | { type: "user:home" }
+  | { type: "user:review" }
+  | { type: "user:reviewDone" }
+  | {
+      type: "analysis";
+      session: number;
+      round: number;
+      ply: number;
+      value: MoveAnalysis | null;
+    }
   | { type: "response"; req: number; now: number; result: Response }
   | { type: "stream:view"; session: number; now: number; view: GameView }
   | { type: "stream:error"; session: number; now: number };
@@ -210,6 +235,8 @@ export function initial(
         clock: { kind: "off" },
         draw: { kind: "idle" },
         resign: { kind: "idle" },
+        rematch: { kind: "idle" },
+        review: { kind: "closed" },
       };
   }
   return {
@@ -255,6 +282,8 @@ function begin(
         clock: clockSample(view, now),
         draw: drawSample(view),
         resign: { kind: "idle" },
+        rematch: { kind: "idle" },
+        review: { kind: "closed" },
       },
     },
     effects: [
@@ -287,6 +316,12 @@ function nextDraw(current: DrawOffer, view: GameView): DrawOffer {
   }
   return drawSample(view);
 }
+function rematchSample(view: GameView): Rematch {
+  if (view.status !== "over") return { kind: "idle" };
+  if (view.rematch.you) return { kind: "waiting" };
+  if (view.rematch.other) return { kind: "received" };
+  return { kind: "idle" };
+}
 function clockSample(view: GameView, now: number): Clock {
   if (view.status !== "playing" || view.deadlineAt === undefined)
     return { kind: "off" };
@@ -294,7 +329,7 @@ function clockSample(view: GameView, now: number): Clock {
   return { kind: "running", deadline, retryAt: deadline + 2000 };
 }
 function accept(m: Machine, game: Game, view: GameView, now: number): Result {
-  const overdue = (move: Move) =>
+  const overdue = (move: Move, rematch: Rematch = game.rematch) =>
     Boolean(
       (game.cancel && now >= game.cancel.contactBy) ||
       (game.link.kind === "recovering" && now >= game.link.contactBy) ||
@@ -302,10 +337,15 @@ function accept(m: Machine, game: Game, view: GameView, now: number): Result {
       ((game.draw.kind === "offering" || game.draw.kind === "answering") &&
         now >= game.draw.contactBy) ||
       (game.resign.kind === "resignPending" && now >= game.resign.contactBy) ||
+      ((rematch.kind === "asking" || rematch.kind === "starting") &&
+        now >= rematch.contactBy) ||
       (move.kind === "pending" && now >= move.contactBy),
     );
   const previous = game.view;
-  if (previous && view.version < previous.version)
+  if (
+    previous &&
+    (view.round < previous.round || view.version < previous.version)
+  )
     return {
       m: {
         ...m,
@@ -335,7 +375,7 @@ function accept(m: Machine, game: Game, view: GameView, now: number): Result {
   let creds = game.creds;
   const effects: Effect[] = [];
   if (creds.round !== view.round) {
-    creds = { ...creds, round: view.round, analyses: {} };
+    creds = { ...creds, round: view.round };
     effects.push({ kind: "persist", creds });
   }
   const move =
@@ -345,16 +385,29 @@ function accept(m: Machine, game: Game, view: GameView, now: number): Result {
       view.status !== "playing")
       ? ({ kind: "idle" } as const)
       : game.move;
+  const rematch =
+    (game.rematch.kind === "asking" || game.rematch.kind === "starting") &&
+    view.round === game.rematch.round &&
+    view.status === "over" &&
+    !view.otherLeft &&
+    !view.rematch.you
+      ? game.rematch
+      : rematchSample(view);
   return {
     m: {
       ...m,
       now,
-      reconnecting: overdue(move),
+      reconnecting: overdue(move, rematch),
       state: {
         ...game,
         creds,
         view,
+        review:
+          previous && view.round > previous.round
+            ? { kind: "closed" }
+            : game.review,
         draw: nextDraw(game.draw, view),
+        rematch,
         resign:
           view.status !== "playing" ||
           (previous && view.round !== previous.round)
@@ -401,6 +454,28 @@ function clear(m: Machine, toPicker: boolean): Result {
     effects,
   };
 }
+function gone(m: Machine, state: Game): Result {
+  if (!state.view) return clear(m, true);
+  return {
+    m: {
+      ...m,
+      reconnecting: false,
+      state: {
+        ...state,
+        link: { kind: "goneWithView" },
+        move: { kind: "terminal" },
+        clock: { kind: "off" },
+        draw: { kind: "idle" },
+        resign: { kind: "idle" },
+        rematch: { kind: "idle" },
+        cancel: state.view.status === "waiting" ? state.cancel : undefined,
+        error: undefined,
+      },
+    },
+    effects: [{ kind: "closeStream" }],
+  };
+}
+
 function recover(m: Machine, game: Game, now: number): Result {
   const request = held(m, now);
   const result = issue(
@@ -429,6 +504,9 @@ function requests(state: State): number[] {
       ? [state.draw.req]
       : []),
     ...(state.resign.kind === "resignPending" ? [state.resign.req] : []),
+    ...(state.rematch.kind === "asking" || state.rematch.kind === "starting"
+      ? [state.rematch.req]
+      : []),
   ];
 }
 
@@ -472,6 +550,61 @@ function transition(m: Machine, event: Event): Result {
         ],
       };
     return { m: next, effects: [] };
+  }
+  if (
+    event.type === "analysis" &&
+    state.kind === "game" &&
+    state.session === event.session &&
+    state.view?.status === "playing" &&
+    state.view.round === event.round &&
+    event.ply <= state.view.moves.length &&
+    event.ply % 2 === (state.view.you === "w" ? 1 : 0)
+  ) {
+    const key = String(event.round);
+    const previous = state.creds.analyses[key];
+    const round =
+      typeof previous === "object" && previous !== null ? previous : {};
+    const creds = {
+      ...state.creds,
+      analyses: {
+        ...state.creds.analyses,
+        [key]: { ...round, [event.ply]: event.value },
+      },
+    };
+    return {
+      m: { ...m, state: { ...state, creds } },
+      effects: [{ kind: "persist", creds }],
+    };
+  }
+  if (
+    state.kind === "game" &&
+    event.type === "user:review" &&
+    state.view?.status === "over"
+  ) {
+    return {
+      m: {
+        ...m,
+        state: {
+          ...state,
+          review: {
+            kind: "open",
+            view: state.view,
+            analyses: state.creds.analyses,
+          },
+        },
+      },
+      effects: [],
+    };
+  }
+  if (
+    state.kind === "game" &&
+    event.type === "user:reviewDone" &&
+    state.review.kind === "open"
+  ) {
+    return {
+      m: { ...m, state: { ...state, review: { kind: "closed" } } },
+      effects: [],
+    };
   }
   if (event.type === "user:home") return clear(m, true);
   if (event.type === "user:back") {
@@ -570,6 +703,36 @@ function transition(m: Machine, event: Event): Result {
         req: request.req,
         code: state.creds.code,
         secret: state.creds.secret,
+      },
+      event.now,
+    );
+  }
+  if (
+    event.type === "user:rematch" &&
+    state.kind === "game" &&
+    state.view?.status === "over" &&
+    !state.view.otherLeft &&
+    state.link.kind !== "goneWithView" &&
+    (state.rematch.kind === "idle" || state.rematch.kind === "received")
+  ) {
+    const request = held(m, event.now);
+    const round = state.view.round;
+    return issue(
+      m,
+      {
+        ...state,
+        rematch: {
+          kind: state.rematch.kind === "received" ? "starting" : "asking",
+          round,
+          ...request,
+        },
+      },
+      {
+        kind: "request",
+        request: "rematch",
+        req: request.req,
+        creds: state.creds,
+        round,
       },
       event.now,
     );
@@ -735,6 +898,8 @@ function transition(m: Machine, event: Event): Result {
       if (state.resign.kind === "resignPending")
         deadlines.push(state.resign.contactBy);
       if (state.move.kind === "pending") deadlines.push(state.move.contactBy);
+      if (state.rematch.kind === "asking" || state.rematch.kind === "starting")
+        deadlines.push(state.rematch.contactBy);
       if (state.link.kind !== "goneWithView")
         deadlines.push(state.contactAt + 5000);
       if (state.link.kind === "retryWait" && event.now >= state.link.retryAt)
@@ -879,6 +1044,25 @@ function transition(m: Machine, event: Event): Result {
   }
   if (state.kind === "game") {
     if (
+      (state.rematch.kind === "asking" || state.rematch.kind === "starting") &&
+      state.rematch.req === event.req
+    ) {
+      const game = {
+        ...state,
+        rematch: state.view
+          ? rematchSample(state.view)
+          : ({ kind: "idle" } as Rematch),
+      };
+      if (result.kind === "view")
+        return accept(m, game, result.view, event.now);
+      if (result.kind === "error") {
+        if (result.error.status === 404) return gone(m, state);
+        return result.error.view
+          ? accept(m, game, result.error.view, event.now)
+          : { m: { ...m, state: game, reconnecting: false }, effects: [] };
+      }
+    }
+    if (
       state.resign.kind === "resignPending" &&
       state.resign.req === event.req
     ) {
@@ -966,27 +1150,7 @@ function transition(m: Machine, event: Event): Result {
         return accepted;
       }
       if (result.kind === "error") {
-        if (result.error.status === 404) {
-          if (!state.view) return clear(m, true);
-          return {
-            m: {
-              ...m,
-              reconnecting: false,
-              state: {
-                ...state,
-                link: { kind: "goneWithView" },
-                move: { kind: "terminal" },
-                clock: { kind: "off" },
-                draw: { kind: "idle" },
-                resign: { kind: "idle" },
-                cancel:
-                  state.view.status === "waiting" ? state.cancel : undefined,
-                error: undefined,
-              },
-            },
-            effects: [{ kind: "closeStream" }],
-          };
-        }
+        if (result.error.status === 404) return gone(m, state);
         return {
           m: {
             ...m,
@@ -1038,7 +1202,14 @@ export type Screen =
       reconnecting: boolean;
     }
   | { kind: "entryError"; error: FriendsError }
-  | { kind: "result"; view: GameView }
+  | { kind: "review"; view: GameView; analyses: Record<string, unknown> }
+  | {
+      kind: "result";
+      view: GameView;
+      rematch: Rematch["kind"];
+      gone: boolean;
+      reconnecting: boolean;
+    }
   | {
       kind: "waiting";
       code: string;
@@ -1091,9 +1262,21 @@ export function screen(m: Machine): Screen {
     case "entryError":
       return { kind: "entryError", error: s.error };
     case "game":
+      if (s.review.kind === "open")
+        return {
+          kind: "review",
+          view: s.review.view,
+          analyses: s.review.analyses,
+        };
       if (!s.view) return { kind: "loading", reconnecting: m.reconnecting };
       if (s.view.status === "over" && s.view.result)
-        return { kind: "result", view: s.view };
+        return {
+          kind: "result",
+          view: s.view,
+          rematch: s.rematch.kind,
+          gone: s.link.kind === "goneWithView",
+          reconnecting: m.reconnecting,
+        };
       if (s.view.status === "waiting" && s.creds.code)
         return {
           kind: "waiting",

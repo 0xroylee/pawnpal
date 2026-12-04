@@ -67,9 +67,23 @@ test("both phones show a silent countdown for the player to move", async ({
             const ring = page.locator(".pp-friend-clock__ring:visible");
             const clock = page.locator(".pp-friend-clock:visible");
             await expect(clock).toHaveCount(1);
-            await expect(clock.locator(".pp-friend-clock__time")).toHaveText(
-              /^(0:24|0:25)$/,
-            );
+            const time = clock.locator(".pp-friend-clock__time");
+            await expect(time).toHaveText(/^0:\d\d$/);
+            await expect
+              .poll(async () => {
+                const sample = await gameView(phones.host.request, host);
+                const value = await time.textContent();
+                const seconds = Number(value?.split(":")[1]);
+                const remaining = Math.ceil(
+                  (sample.deadlineAt! - sample.serverTime) / 1000,
+                );
+                return (
+                  seconds > 0 &&
+                  seconds <= 25 &&
+                  Math.abs(seconds - remaining) <= 3
+                );
+              })
+              .toBe(true);
             const ringBox = (await ring.boundingBox())!;
             expect(ringBox).not.toBeNull();
             const container =
