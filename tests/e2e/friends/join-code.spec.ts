@@ -244,3 +244,52 @@ test("code keypad reports wrong, used and expired invites", async ({
     }
   });
 });
+
+test("the next code slot has the blue inset at phone sizes", async ({
+  browser,
+  baseURL,
+}) => {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    const context = await browser.newContext({ baseURL, viewport });
+    try {
+      const page = await context.newPage();
+      await page.goto("/play/");
+      await page.getByRole("button", { name: "Play a friend" }).click();
+      await page.getByRole("button", { name: "Fox", exact: true }).click();
+      await page.getByRole("button", { name: "I have a code" }).click();
+      for (const digit of "4829")
+        await page.getByRole("button", { name: digit, exact: true }).click();
+      const slots = page.locator(".pp-friend-code span");
+      await expect(page.locator(".pp-friend-code span.is-next")).toHaveCount(1);
+      await expect(slots.nth(4)).toHaveClass("is-next");
+      const styles = await slots.evaluateAll((elements) => {
+        const sample = document.createElement("span");
+        sample.style.color = "var(--pp-blue)";
+        elements[0]!.appendChild(sample);
+        const blue = getComputedStyle(sample).color;
+        sample.remove();
+        return elements.map((element) => {
+          const box = element.getBoundingClientRect();
+          return {
+            width: box.width,
+            height: box.height,
+            shadow: getComputedStyle(element).boxShadow,
+            blue,
+          };
+        });
+      });
+      for (const slot of styles) {
+        expect(slot.width).toBeCloseTo(46, 0);
+        expect(slot.height).toBeCloseTo(60, 0);
+      }
+      expect(styles[4]!.shadow).toContain(styles[4]!.blue);
+      expect(styles[4]!.shadow).toContain("inset");
+      expect(styles[5]!.shadow).toBe("none");
+    } finally {
+      await context.close();
+    }
+  }
+});

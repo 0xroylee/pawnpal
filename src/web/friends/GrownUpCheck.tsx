@@ -11,12 +11,14 @@ export function GrownUpCheck({
   onBack,
   onCorrect,
   error,
+  reconnecting,
 }: {
   first: number;
   second: number;
   onBack: () => void;
   onCorrect: () => void;
   error?: FriendsError;
+  reconnecting?: boolean;
 }) {
   const [answer, setAnswer] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -43,6 +45,7 @@ export function GrownUpCheck({
       <h1>{t("friends.grownUpsOnly")}</h1>
       <p>{t("friends.grownUpPrompt")}</p>
       {error && <p role="alert">{t("friends.error")}</p>}
+      {reconnecting && <p role="status">{t("friends.reconnecting")}</p>}
       <div className="pp-friend-gate__card">
         <div className="pp-friend-gate__question">
           {t("friends.question", { first, second })}

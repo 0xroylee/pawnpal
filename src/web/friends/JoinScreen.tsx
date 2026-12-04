@@ -9,10 +9,12 @@ export function JoinScreen({
   onBack,
   onLookup,
   error,
+  reconnecting,
 }: {
   onBack: () => void;
   onLookup: (code: string) => void;
   error?: FriendsError;
+  reconnecting?: boolean;
 }) {
   const [digits, setDigits] = useState("");
   const add = (n: number) => {
@@ -35,7 +37,9 @@ export function JoinScreen({
       <p>{t("friends.codePrompt")}</p>
       <div className="pp-friend-code" aria-label={t("friends.inviteCode")}>
         {Array.from({ length: 6 }, (_, i) => (
-          <span key={i}>{digits[i] ?? "·"}</span>
+          <span key={i} className={i === digits.length ? "is-next" : undefined}>
+            {digits[i] ?? "·"}
+          </span>
         ))}
       </div>
       {error && (
@@ -51,6 +55,7 @@ export function JoinScreen({
           )}
         </p>
       )}
+      {reconnecting && <p role="status">{t("friends.reconnecting")}</p>}
       <div className="pp-friend-keypad">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
           <Button kind="secondary" key={n} onPress={() => add(n)}>

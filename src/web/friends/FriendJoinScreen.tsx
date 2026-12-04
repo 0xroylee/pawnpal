@@ -8,12 +8,14 @@ export function FriendJoinScreen({
   host,
   animal,
   joining,
+  reconnecting,
   onAnimal,
   onJoin,
 }: {
   host: Animal;
   animal?: Animal;
   joining: boolean;
+  reconnecting?: boolean;
   onAnimal: (animal: Animal) => void;
   onJoin: () => void;
 }) {
@@ -45,6 +47,7 @@ export function FriendJoinScreen({
           </Tile>
         ))}
       </div>
+      {reconnecting && <p role="status">{t("friends.reconnecting")}</p>}
       <div className="pp-friend-start__actions">
         <Button size="hero" disabled={!animal || joining} onPress={onJoin}>
           {t("friends.joinGame")}

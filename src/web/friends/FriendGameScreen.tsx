@@ -122,7 +122,13 @@ export function FriendGameScreen({
             orientation={view.you === "w" ? "white" : "black"}
             interactive={kidTurn}
             onMove={({ from, to, promotion }) => {
-              const chess = new Chess(view.fen);
+              const chess = new Chess();
+              for (const uci of view.moves)
+                chess.move({
+                  from: uci.slice(0, 2),
+                  to: uci.slice(2, 4),
+                  promotion: uci[4],
+                });
               const move = chess.move({ from, to, promotion });
               sounds.play(
                 selectMoveSound({

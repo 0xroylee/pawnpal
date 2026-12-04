@@ -96,115 +96,122 @@ function FriendEntry({
 }) {
   const friend = useFriendGame(backend.friends, onHome);
   const [question, setQuestion] = useState({ first: 6, second: 6 });
-  useEffect(() => {
-    const code = new URL(window.location.href).searchParams.get("invite");
-    if (code) void friend.lookup(code);
-    // The invite is read once when this flow opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  if (friend.phase === "loading")
-    return (
-      <main className="pp-app pp-hero">
-        <Pip mood="thinking" className="pp-friend-start__pip" />
-        <p role="status">
-          {t(friend.reconnecting ? "friends.reconnecting" : "coach.thinking")}
-        </p>
-      </main>
-    );
-  if (friend.phase === "checking")
-    return (
-      <GrownUpCheck
-        first={question.first}
-        second={question.second}
-        onBack={friend.back}
-        onCorrect={() => void friend.create()}
-        error={friend.error}
-      />
-    );
-  if (friend.phase === "waiting" && friend.code)
-    return (
-      <ShareInvite
-        code={friend.code}
-        gone={friend.gone}
-        reconnecting={friend.reconnecting}
-        error={Boolean(friend.error)}
-        onCancel={() => void friend.cancel()}
-      />
-    );
-  if (friend.phase === "code")
-    return (
-      <JoinScreen
-        error={friend.error}
-        onBack={friend.back}
-        onLookup={(code) => void friend.lookup(code, true)}
-      />
-    );
-  if (friend.phase === "joining" && friend.error)
-    return (
-      <main className="pp-app pp-hero">
-        <p role="alert">
-          {t(
-            friend.error.status === 429
-              ? "friends.tooManyTries"
-              : friend.error.status === 409
-                ? "friends.codeUsed"
-                : friend.error.status === 404
-                  ? "friends.codeInvalid"
-                  : "friends.error",
-          )}
-        </p>
-        <Button
-          kind="plain"
-          onPress={() => {
+  const current = friend.screen;
+  switch (current.kind) {
+    case "loading":
+      return (
+        <main className="pp-app pp-hero">
+          <Pip mood="thinking" className="pp-friend-start__pip" />
+          <p role="status">
+            {t(
+              current.reconnecting ? "friends.reconnecting" : "coach.thinking",
+            )}
+          </p>
+        </main>
+      );
+    case "check":
+      return (
+        <GrownUpCheck
+          first={question.first}
+          second={question.second}
+          onBack={friend.back}
+          onCorrect={friend.create}
+          error={current.error}
+          reconnecting={current.reconnecting}
+        />
+      );
+    case "waiting":
+      return (
+        <ShareInvite
+          code={current.code}
+          gone={current.gone}
+          reconnecting={current.reconnecting}
+          error={Boolean(current.error)}
+          onCancel={friend.cancel}
+        />
+      );
+    case "code":
+      return (
+        <JoinScreen
+          error={current.error}
+          onBack={friend.back}
+          onLookup={(code) => friend.lookup(code, true)}
+          reconnecting={current.reconnecting}
+        />
+      );
+    case "entryError":
+      return (
+        <main className="pp-app pp-hero">
+          <p role="alert">
+            {t(
+              current.error.status === 429
+                ? "friends.tooManyTries"
+                : current.error.status === 409
+                  ? "friends.codeUsed"
+                  : current.error.status === 404
+                    ? "friends.codeInvalid"
+                    : "friends.error",
+            )}
+          </p>
+          <Button
+            kind="plain"
+            onPress={() => {
+              friend.home();
+              onHome();
+            }}
+          >
+            {t("friends.home")}
+          </Button>
+        </main>
+      );
+    case "invite":
+      return (
+        <FriendJoinScreen
+          host={current.host}
+          animal={current.animal}
+          joining={current.joining}
+          reconnecting={current.reconnecting}
+          onAnimal={friend.setAnimal}
+          onJoin={friend.join}
+        />
+      );
+    case "playing":
+      return (
+        <FriendGameScreen
+          view={current.view}
+          optimisticFen={current.optimisticFen}
+          reconnecting={current.reconnecting}
+          gone={current.gone}
+          sounds={sounds}
+          muted={muted}
+          onToggleSound={onToggleSound}
+          onMove={friend.sendMove}
+        />
+      );
+    case "start":
+      return (
+        <FriendStartScreen
+          animal={current.animal}
+          onAnimal={friend.setAnimal}
+          onInvite={() => {
+            setQuestion({
+              first: 6 + Math.floor(Math.random() * 4),
+              second: 6 + Math.floor(Math.random() * 4),
+            });
+            friend.check();
+          }}
+          onCode={friend.enterCode}
+          onHome={() => {
             friend.home();
             onHome();
           }}
-        >
-          {t("friends.home")}
-        </Button>
-      </main>
-    );
-  if (friend.phase === "joining" && friend.hostAnimal)
-    return (
-      <FriendJoinScreen
-        host={friend.hostAnimal}
-        animal={friend.animal}
-        joining={friend.joining}
-        onAnimal={friend.setAnimal}
-        onJoin={() => void friend.join()}
-      />
-    );
-  if (friend.phase === "playing" && friend.view)
-    return (
-      <FriendGameScreen
-        view={friend.view}
-        optimisticFen={friend.optimisticFen}
-        reconnecting={friend.reconnecting}
-        gone={friend.gone}
-        sounds={sounds}
-        muted={muted}
-        onToggleSound={onToggleSound}
-        onMove={friend.sendMove}
-      />
-    );
-  return (
-    <FriendStartScreen
-      animal={friend.animal}
-      onAnimal={friend.setAnimal}
-      onInvite={() => {
-        setQuestion({
-          first: 6 + Math.floor(Math.random() * 4),
-          second: 6 + Math.floor(Math.random() * 4),
-        });
-        friend.check();
-      }}
-      onCode={friend.enterCode}
-      onHome={() => {
-        friend.home();
-        onHome();
-      }}
-    />
-  );
+        />
+      );
+    default: {
+      const exhaustive: never = current;
+      return exhaustive;
+    }
+  }
 }
 
 function AppContent() {
