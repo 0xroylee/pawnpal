@@ -31,7 +31,7 @@ A parent who hears about Pawnpal can read what it is, let their kid play a real 
 
 ## Out of scope
 
-- Saving games, kid profiles, a parent PIN or settings in the browser.
+- Saving games, kid profiles, a parent PIN or settings in the browser. The one exception is a friend game's own resume data and Pip analyses, which spec 16 keeps in `localStorage` under the game id.
 - A coach model called from the browser.
 - A service worker, offline play from the site, or installing the site as an app.
 - Accounts, sync between computers, or any server-side storage beyond the friend relay's short-lived game records and its rate-limit counters, short-lived keys beside them (spec 16).
@@ -67,9 +67,9 @@ Vite content-hashes everything under `/assets/`, which gets `Cache-Control: publ
 6. Without the headers, the demo falls back to `lite-single` and still plays.
 7. A recorded hanging-piece position makes Pip nudge and then explain with the built-in wording.
 8. Giving up shows the stars, Play again and the install link, and no save status. Play again returns to the picker. The link opens the landing page at the install section. At the phone sizes the result actions stack at full width (review 56 px, Play again and the install link 48 px), nothing scrolls sideways, the card fits one screen at 390×844 and may scroll up and down at 360×640 and in landscape.
-9. The landing page, the initial picker at `/play/` and a demo game against the computer make only same-origin requests and never request `/api/`. Only friend play (spec 16) requests `/api/friends/`, and exactly these: the invite creation after the grown-up check, the guest's lookup (`GET /api/friends/invites/:code`) and join from `?invite=` or the keypad, and the state fetch and stream of the game named by `?game=`, with the game actions that follow. Nothing requests anything else under `/api/`.
+9. The landing page, the initial picker at `/play/` and a demo game against the computer make only same-origin requests and never request `/api/`. Only friend play (spec 16) requests `/api/friends/`, and only the routes in spec 16's route table (invite creation after the grown-up check, lookup, cancel, join, the game's state and stream, and the game actions), in the order spec 16 criterion 22 gives. Nothing requests anything else under `/api/`.
 10. The served headers match `vercel.json` on HTML, hashed assets and engine files.
-11. The npm package and its e2e suite don't change, and `npm pack --dry-run` lists nothing from `site-dist/`.
+11. The installed app's behavior and its e2e suite don't change, and `npm pack --dry-run` lists nothing from `site-dist/`. Whether the inert relay in `dist/server` ships in the tarball is the owner's open question (spec 16, Build sketch).
 
 ## Test plan
 
