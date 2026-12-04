@@ -76,3 +76,34 @@ test("mixed unknown and used codes share the failure limit", async () => {
     }
   });
 });
+
+test("code keypad reports a rate limit even for a good code", async ({
+  browser,
+}) => {
+  await withPrivateServer(async (baseURL) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const host = await createInvite(context.request);
+      const wrong = host.code === "999999" ? "999998" : "999999";
+      for (let i = 0; i < 10; i++)
+        expect(
+          (await context.request.get(`/api/friends/invites/${wrong}`)).status(),
+        ).toBe(404);
+      const page = await context.newPage();
+      await page.goto("/play/");
+      await page.getByRole("button", { name: "Play a friend" }).click();
+      await page.getByRole("button", { name: "Fox", exact: true }).click();
+      await page.getByRole("button", { name: "I have a code" }).click();
+      for (const digit of host.code)
+        await page.getByRole("button", { name: digit, exact: true }).click();
+      await expect(page.getByRole("alert")).toHaveText(
+        "Too many tries. Wait a minute and try again.",
+      );
+    } finally {
+      await context.close();
+    }
+  });
+});

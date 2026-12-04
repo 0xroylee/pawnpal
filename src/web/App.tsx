@@ -1,3 +1,12 @@
+import { Home } from "lucide-react";
+import { IconButton } from "./ui/IconButton.js";
+import { FriendGameScreen } from "./friends/FriendGameScreen.js";
+import { JoinScreen } from "./friends/JoinScreen.js";
+import { FriendJoinScreen } from "./friends/FriendJoinScreen.js";
+import { GrownUpCheck } from "./friends/GrownUpCheck.js";
+import { ShareInvite } from "./friends/ShareInvite.js";
+import { FriendStartScreen } from "./friends/FriendStartScreen.js";
+import { useFriendGame } from "./friends/useFriendGame.js";
 import { Button } from "./ui/Button.js";
 import { ButtonGroup } from "./ui/ButtonGroup.js";
 import {
@@ -31,6 +40,7 @@ import {
   selectMoveSound,
   soundStorageKey,
   type AudioContextLike,
+  type Sounds,
 } from "./sound/sounds.js";
 import { GameScreen } from "./screens/GameScreen.js";
 import { ReviewScreen } from "./screens/ReviewScreen.js";
@@ -75,7 +85,147 @@ export function App() {
   );
 }
 
+function FriendEntry({
+  onHome,
+  sounds,
+  muted,
+  onToggleSound,
+}: {
+  onHome: () => void;
+  sounds: Sounds;
+  muted: boolean;
+  onToggleSound: () => void;
+}) {
+  const friend = useFriendGame(backend.friends, onHome);
+  const [question, setQuestion] = useState({ first: 6, second: 6 });
+  const current = friend.screen;
+  switch (current.kind) {
+    case "loading":
+      return (
+        <main className="pp-app pp-hero pp-friend-start">
+          <IconButton
+            className="pp-friend-start__home"
+            label={t("friends.home")}
+            onPress={friend.home}
+          >
+            <Home aria-hidden="true" />
+          </IconButton>
+          <Pip mood="thinking" className="pp-friend-start__pip" />
+          <p role="status">
+            {t(
+              current.reconnecting ? "friends.reconnecting" : "coach.thinking",
+            )}
+          </p>
+        </main>
+      );
+    case "check":
+      return (
+        <GrownUpCheck
+          first={question.first}
+          second={question.second}
+          onBack={friend.back}
+          onCorrect={friend.create}
+          error={current.error}
+          reconnecting={current.reconnecting}
+        />
+      );
+    case "waiting":
+      return (
+        <ShareInvite
+          code={current.code}
+          gone={current.gone}
+          reconnecting={current.reconnecting}
+          error={Boolean(current.error)}
+          onCancel={friend.cancel}
+        />
+      );
+    case "code":
+      return (
+        <JoinScreen
+          error={current.error}
+          onBack={friend.back}
+          onLookup={(code) => friend.lookup(code, true)}
+          reconnecting={current.reconnecting}
+        />
+      );
+    case "entryError":
+      return (
+        <main className="pp-app pp-hero">
+          <p role="alert">
+            {t(
+              current.error.status === 429
+                ? "friends.tooManyTries"
+                : current.error.status === 409
+                  ? "friends.codeUsed"
+                  : current.error.status === 404
+                    ? "friends.codeInvalid"
+                    : "friends.error",
+            )}
+          </p>
+          <Button kind="plain" onPress={friend.home}>
+            {t("friends.home")}
+          </Button>
+        </main>
+      );
+    case "invite":
+      return (
+        <FriendJoinScreen
+          host={current.host}
+          animal={current.animal}
+          joining={current.joining}
+          reconnecting={current.reconnecting}
+          onAnimal={friend.setAnimal}
+          onJoin={friend.join}
+          onHome={friend.home}
+        />
+      );
+    case "playing":
+      return (
+        <FriendGameScreen
+          view={current.view}
+          optimisticFen={current.optimisticFen}
+          reconnecting={current.reconnecting}
+          gone={current.gone}
+          sounds={sounds}
+          muted={muted}
+          onToggleSound={onToggleSound}
+          onMove={friend.sendMove}
+        />
+      );
+    case "start":
+      return (
+        <FriendStartScreen
+          animal={current.animal}
+          onAnimal={friend.setAnimal}
+          onInvite={() => {
+            setQuestion({
+              first: 6 + Math.floor(Math.random() * 4),
+              second: 6 + Math.floor(Math.random() * 4),
+            });
+            friend.check();
+          }}
+          onCode={friend.enterCode}
+          onHome={friend.home}
+        />
+      );
+    default: {
+      const exhaustive: never = current;
+      return exhaustive;
+    }
+  }
+}
+
 function AppContent() {
+  const [friendOpen, setFriendOpen] = useState(() => {
+    if (!backend.capabilities.friends) return false;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("game");
+    return (
+      params.has("invite") ||
+      Boolean(id && storedSetting(`pawnpal.friend.${id}`))
+    );
+  });
+  const closeFriend = useCallback(() => setFriendOpen(false), []);
   const [state, dispatch] = useReducer(gameReducer, undefined, initialGame);
   const {
     opponent: engine,
@@ -425,6 +575,16 @@ function AppContent() {
     });
   };
 
+  if (friendOpen && backend.capabilities.friends) {
+    return (
+      <FriendEntry
+        onHome={closeFriend}
+        sounds={sounds}
+        muted={muted}
+        onToggleSound={toggleSound}
+      />
+    );
+  }
   if (review) {
     return (
       <ReviewScreen
@@ -574,6 +734,17 @@ function AppContent() {
           suggestion={suggestion}
           onSuggestion={answerSuggestion}
         >
+          {backend.capabilities.friends && (
+            <div className="pp-setup__friend">
+              <Button
+                kind="plain"
+                disabled={startingGame}
+                onPress={() => setFriendOpen(true)}
+              >
+                {t("friends.play")}
+              </Button>
+            </div>
+          )}
           {error}
           {navigation}
         </SetupScreen>
