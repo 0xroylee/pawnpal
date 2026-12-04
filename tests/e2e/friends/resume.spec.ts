@@ -9,6 +9,11 @@ import {
   advanceClock,
   createInvite,
   friendSizes,
+  gameView,
+  joinInvite,
+  leave,
+  rematch,
+  resign,
   twoPhones,
   withPrivateServer,
 } from "./helpers.js";
@@ -237,4 +242,155 @@ test("a saved invite that no longer exists returns to the picker", async ({
         await phones.close();
       }
     });
+});
+
+test("reload restores both rematch votes and the next round", async ({
+  browser,
+}, testInfo) => {
+  for (const viewport of friendSizes(testInfo))
+    await withPrivateServer(async (url) => {
+      const phones = await twoPhones(browser, url, viewport);
+      try {
+        const host = await createInvite(phones.host.request);
+        const guest = await joinInvite(phones.guest.request, host.code);
+        await resign(phones.host.request, host, 1);
+        await rematch(phones.host.request, host, 1);
+        for (const [context, player] of [
+          [phones.host, host],
+          [phones.guest, guest],
+        ] as const)
+          await context.addInitScript(({ gameId, secret }) => {
+            const key = `pawnpal.friend.${gameId}`;
+            if (!localStorage.getItem(key))
+              localStorage.setItem(
+                key,
+                JSON.stringify({ secret, round: 1, analyses: {} }),
+              );
+          }, player);
+        const hostPage = await phones.host.newPage();
+        const guestPage = await phones.guest.newPage();
+        await Promise.all([
+          hostPage.goto(`/play/?game=${host.gameId}`),
+          guestPage.goto(`/play/?game=${host.gameId}`),
+        ]);
+        await expect(hostPage.getByText("Waiting for Owl...")).toBeVisible();
+        await expect(
+          guestPage.getByText("Fox wants to play again!"),
+        ).toBeVisible();
+        await Promise.all([hostPage.reload(), guestPage.reload()]);
+        await expect(hostPage.getByText("Waiting for Owl...")).toBeVisible();
+        await expect(
+          guestPage.getByText("Fox wants to play again!"),
+        ).toBeVisible();
+        await expect(
+          hostPage.getByRole("heading", { name: "You gave up" }),
+        ).toBeVisible();
+        await guestPage.getByRole("button", { name: "Play again" }).click();
+        await expect(guestPage.getByText("Your move!")).toBeVisible();
+        await expect(hostPage.getByText("Owl is thinking...")).toBeVisible();
+        await expect
+          .poll(async () => (await gameView(phones.host.request, host)).round)
+          .toBe(2);
+        await Promise.all([hostPage.reload(), guestPage.reload()]);
+        await expect(guestPage.getByText("Your move!")).toBeVisible();
+        await expect(hostPage.getByText("Owl is thinking...")).toBeVisible();
+        await expect(
+          hostPage.locator('.pp-board [data-square="e2"] [data-piece="wP"]'),
+        ).toBeVisible();
+        await expect(
+          hostPage.getByRole("heading", { name: "You gave up" }),
+        ).toHaveCount(0);
+        expect(await gameView(phones.host.request, host)).toMatchObject({
+          round: 2,
+          you: "b",
+          moves: [],
+          status: "playing",
+        });
+      } finally {
+        await phones.close();
+      }
+    });
+});
+
+test("reload after the friend leaves keeps the result", async ({ browser }) => {
+  await withPrivateServer(async (url) => {
+    const phones = await twoPhones(browser, url, { width: 390, height: 844 });
+    try {
+      const host = await createInvite(phones.host.request);
+      const guest = await joinInvite(phones.guest.request, host.code);
+      await resign(phones.host.request, host, 1);
+      await leave(phones.guest.request, guest, 1);
+      await phones.host.addInitScript(
+        ({ gameId, secret }) =>
+          localStorage.setItem(
+            `pawnpal.friend.${gameId}`,
+            JSON.stringify({ secret, round: 1, analyses: {} }),
+          ),
+        host,
+      );
+      const page = await phones.host.newPage();
+      await page.goto(`/play/?game=${host.gameId}`);
+      await expect(page.getByText("Owl went home.")).toBeVisible();
+      await page.reload();
+      await expect(
+        page.getByRole("heading", { name: "You gave up" }),
+      ).toBeVisible();
+      await expect(page.getByText("Owl went home.")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Play again" }),
+      ).toHaveCount(0);
+    } finally {
+      await phones.close();
+    }
+  });
+});
+
+test("a gone result stays readable until reload, then returns to the picker", async ({
+  browser,
+}) => {
+  await withPrivateServer(async (url) => {
+    const phones = await twoPhones(browser, url, { width: 390, height: 844 });
+    try {
+      const host = await createInvite(phones.host.request);
+      await joinInvite(phones.guest.request, host.code);
+      await resign(phones.host.request, host, 1);
+      await phones.host.addInitScript(
+        ({ gameId, secret }) =>
+          localStorage.setItem(
+            `pawnpal.friend.${gameId}`,
+            JSON.stringify({ secret, round: 1, analyses: {} }),
+          ),
+        host,
+      );
+      const page = await phones.host.newPage();
+      await page.goto(`/play/?game=${host.gameId}`);
+      await expect(
+        page.getByRole("heading", { name: "You gave up" }),
+      ).toBeVisible();
+      await advanceClock(phones.host.request, host.gameId, 3_600_001);
+      await expect(page.getByText("Owl went home.")).toBeVisible({
+        timeout: 10000,
+      });
+      await expect(
+        page.getByRole("heading", { name: "You gave up" }),
+      ).toBeVisible();
+      await page.reload();
+      await expect(
+        page.getByRole("heading", { name: "Let's play chess!" }),
+      ).toBeVisible();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.has("game"))
+        .toBe(false);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            (id) => localStorage.getItem(`pawnpal.friend.${id}`),
+            host.gameId,
+          ),
+        )
+        .toBeNull();
+    } finally {
+      await phones.close();
+    }
+  });
 });

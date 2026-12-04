@@ -1,3 +1,4 @@
+import { useFriendAnalysis } from "./useFriendAnalysis.js";
 import { useEffect, useReducer, useRef } from "react";
 import type { Animal } from "../../shared/friends/types.js";
 import { backend } from "../backend/index.js";
@@ -182,6 +183,15 @@ export function useFriendGame(
                     signal,
                   ),
                 };
+              case "rematch":
+                return {
+                  kind: "view",
+                  view: await client.rematch(
+                    effect.creds.gameId,
+                    { secret: effect.creds.secret, round: effect.round },
+                    signal,
+                  ),
+                };
               case "resign":
                 return {
                   kind: "view",
@@ -278,14 +288,22 @@ export function useFriendGame(
         case "setUrl":
           setGameUrl(effect.gameId);
           break;
-        case "leave":
+        case "leave": {
+          const controller = new AbortController();
+          const deadline = setTimeout(() => controller.abort(), 5000);
           void client
-            .leave(effect.creds.gameId, {
-              secret: effect.creds.secret,
-              round: effect.round,
-            })
-            .catch(() => undefined);
+            .leave(
+              effect.creds.gameId,
+              {
+                secret: effect.creds.secret,
+                round: effect.round,
+              },
+              controller.signal,
+            )
+            .catch(() => undefined)
+            .finally(() => clearTimeout(deadline));
           break;
+        }
         case "missing":
           // The machine queues exit cleanup before notifying the parent to unmount.
           onMissing?.();
@@ -297,6 +315,7 @@ export function useFriendGame(
     dispatch({ type: "effects:handled", through });
   }, [adapter.effects, client, onMissing]);
 
+  useFriendAnalysis(adapter.machine, dispatch);
   const visible = screen(adapter.machine);
   const phase =
     visible.kind === "start"
@@ -338,6 +357,9 @@ export function useFriendGame(
       dispatch({ type: "user:draw", action, now: performance.now() }),
     giveUp: () => dispatch({ type: "user:giveUp" }),
     keepPlaying: () => dispatch({ type: "user:keepPlaying" }),
+    review: () => dispatch({ type: "user:review" }),
+    reviewDone: () => dispatch({ type: "user:reviewDone" }),
+    rematch: () => dispatch({ type: "user:rematch", now: performance.now() }),
     resign: () => dispatch({ type: "user:resign", now: performance.now() }),
     home: () => dispatch({ type: "user:home" }),
     clear: () => dispatch({ type: "user:home" }),

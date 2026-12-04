@@ -95,6 +95,10 @@ export function ReviewScreen({
   stars,
   voiceOn = false,
   onToggleVoice,
+  ownMovesOnly = false,
+  incomplete = false,
+  outcome,
+  onHome,
 }: {
   state: GameState;
   onDone: () => void;
@@ -103,6 +107,10 @@ export function ReviewScreen({
   stars?: number | null;
   voiceOn?: boolean;
   onToggleVoice?: () => void;
+  ownMovesOnly?: boolean;
+  incomplete?: boolean;
+  outcome?: { heading: string; line: string };
+  onHome?: () => void;
 }) {
   const review = useMemo(() => reviewMoments(state), [state]);
   const fens = useMemo(() => {
@@ -114,8 +122,12 @@ export function ReviewScreen({
     });
   }, [state.history, state.startFen]);
   const [index, setIndex] = useState(0);
-  const [wholeGame, setWholeGame] = useState(false);
-  const [ply, setPly] = useState(1);
+  const [wholeGame, setWholeGame] = useState(
+    ownMovesOnly && incomplete && review.moments.length === 0,
+  );
+  const [ply, setPly] = useState(
+    ownMovesOnly && state.kidColor === "b" ? 2 : 1,
+  );
   const standing = state.analyses[ply];
   const selected = wholeGame
     ? standing &&
@@ -155,6 +167,11 @@ export function ReviewScreen({
         <Button kind="secondary" onPress={onDone}>
           {t("review.done")}
         </Button>
+        {onHome && (
+          <Button kind="plain" onPress={onHome}>
+            {t("friends.home")}
+          </Button>
+        )}
       </header>
       <div className="pp-game__layout">
         <section className="pp-game__board-column">
@@ -188,11 +205,13 @@ export function ReviewScreen({
         <section className="pp-game__side-column">
           <Card as="section" className="pp-review__summary">
             <h2>
-              {state.result
-                ? t(resultMessageKey(state.result))
-                : t("review.title")}
+              {outcome?.heading ??
+                (state.result
+                  ? t(resultMessageKey(state.result))
+                  : t("review.title"))}
             </h2>
-            {review.clean && <p>{t("review.clean")}</p>}
+            {outcome && <p>{outcome.line}</p>}
+            {review.clean && !incomplete && <p>{t("review.clean")}</p>}
             {stars != null && <RewardStars count={stars} />}
             <ul>
               <li>{t("review.greatCount", { count: review.counts.great })}</li>
@@ -212,11 +231,12 @@ export function ReviewScreen({
               }
             />
           ) : (
-            review.clean && !wholeGame && <Pip mood="cheering" />
+            review.clean && !incomplete && !wholeGame && <Pip mood="cheering" />
           )}
           {wholeGame ? (
             <ol className="pp-review__timeline" aria-label={t("game.moves")}>
               {state.history.map((move, index) => {
+                if (ownMovesOnly && move.color !== state.kidColor) return null;
                 const analysis = state.analyses[index + 1];
                 const grade =
                   move.color !== state.kidColor
@@ -282,7 +302,11 @@ export function ReviewScreen({
             <Button
               kind="plain"
               onPress={() => {
-                if (!wholeGame) setPly(selected?.analysis.ply ?? 1);
+                if (!wholeGame)
+                  setPly(
+                    selected?.analysis.ply ??
+                      (ownMovesOnly && state.kidColor === "b" ? 2 : 1),
+                  );
                 setWholeGame(!wholeGame);
               }}
             >

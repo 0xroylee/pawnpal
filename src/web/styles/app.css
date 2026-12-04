@@ -1347,6 +1347,46 @@ body {
   width: min(100%, 480px);
   text-align: center;
 }
+.pp-friend-result__review {
+  width: 100%;
+}
+.pp-friend-result__actions {
+  display: flex;
+  align-items: stretch;
+  gap: var(--pp-space-2);
+  width: 100%;
+}
+.pp-friend-result__actions > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pp-friend-result__actions .pp-friend-share__waiting {
+  justify-content: center;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .pp-friend-result {
+    padding: 8px;
+  }
+  .pp-friend-result__card {
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+  .pp-friend-result__card > * {
+    grid-column: 1 / -1;
+  }
+  .pp-friend-result__card > .pp-friend-versus {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .pp-friend-result__card > .pp-friend-result__pip {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .pp-friend-result .pp-friend-versus .pp-profile-avatar {
+    width: 40px;
+    height: 40px;
+  }
+}
 .pp-friend-result__card h1,
 .pp-friend-result__card p {
   margin: 0;
