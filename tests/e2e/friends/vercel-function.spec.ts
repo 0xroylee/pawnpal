@@ -297,6 +297,29 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
 });
 
 test("Vercel handler rejects malformed store replies without leaking them", async () => {
+  const url = "http://fake.invalid";
+  const assertNoLeak = (captured: string, secrets: string[]) => {
+    for (const secret of secrets) expect(captured).not.toContain(secret);
+  };
+  for (const secret of ["BODY123", url, token]) {
+    expect(() => assertNoLeak(`synthetic log: ${secret}`, [secret])).toThrow();
+  }
+  const errorEnvelope = createUpstashStore({
+    url,
+    token,
+    fetch: async () => new Response(JSON.stringify({ error: "", result: "1" })),
+  });
+  await expect(errorEnvelope.peek("key")).rejects.toEqual(
+    new Error("friend store unavailable"),
+  );
+  const negativeCounter = createUpstashStore({
+    url,
+    token,
+    fetch: async () => new Response(JSON.stringify({ result: -1 })),
+  });
+  await expect(negativeCounter.increment("key", 60)).rejects.toEqual(
+    new Error("friend store unavailable"),
+  );
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
     if (
@@ -324,7 +347,8 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
       { name: 'wrong-code', path: invite, replies: [null, [a.record.gameId, record({ ...a.record, code: '654321' })]] },
       { name: 'bad-move-format', path: game, replies: [record({ ...a.record, moves: ['XXYY'] })] },
       { name: 'illegal-move', path: game, replies: [record({ ...a.record, moves: ['e2e5'] })] },
-      { name: 'empty-error', path: invite, replies: [], special: { error: '', result: '1' } },
+      { name: 'empty-error', path: invite, replies: [[a.record.gameId, record(a.record)]], special: { error: '', result: '1' } },
+      { name: 'empty-error-control', path: invite, replies: [[a.record.gameId, record(a.record)]], special: { result: '1' }, control: true },
       { name: 'raw-create', path: '/api/friends/invites', post: true, raw: 'BODY123', marker: 'BODY123' },
       { name: 'bad-create', path: '/api/friends/invites', post: true, replies: ['BODY123'] },
       { name: 'http-error', path: '/api/friends/invites', post: true, replies: ['ok'], status: 503 },
@@ -336,13 +360,14 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
     globalThis.fetch = async () => {
       const marker = current.marker ?? 'MARKER-' + current.name;
       if (current.raw) return new Response(current.raw);
-      const body = current.special ?? { result: current.replies.shift() };
+      const body = current.commands++ === 0 && current.special ? current.special : { result: current.replies.shift() };
       return new Response(JSON.stringify({ ...body, marker }), { status: current.status ?? 200 });
     };
     const { GET, POST } = await import('./api/friends.ts');
     const results = [];
     for (const item of cases) {
       current = item;
+      current.commands = 0;
       const output = [];
       const oldError = console.error;
       const oldWrite = process.stderr.write;
@@ -353,7 +378,7 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
           method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ animal: 'fox' })
         } : {});
         const response = await (item.post ? POST(request) : GET(request));
-        results.push({ name: item.name, marker: item.marker ?? 'MARKER-' + item.name, status: response.status, body: await response.text(), output: output.join(' ') });
+        results.push({ name: item.name, control: item.control, commands: item.commands, marker: item.marker ?? 'MARKER-' + item.name, status: response.status, body: await response.text(), output: output.join(' ') });
       } finally {
         console.error = oldError;
         process.stderr.write = oldWrite;
@@ -367,7 +392,7 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
     {
       env: {
         ...env,
-        UPSTASH_REDIS_REST_URL: "http://fake.invalid",
+        UPSTASH_REDIS_REST_URL: url,
         UPSTASH_REDIS_REST_TOKEN: token,
         FRIENDS_RATE_SALT: "fake-salt",
       },
@@ -375,17 +400,29 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
   );
   const cases: {
     name: string;
+    control?: boolean;
+    commands: number;
     marker: string;
     status: number;
     body: string;
     output: string;
   }[] = JSON.parse(result.stdout);
-  expect(cases).toHaveLength(14);
+  expect(cases).toHaveLength(15);
   for (const item of cases) {
+    const captured = item.body + item.output + result.stderr;
+    assertNoLeak(captured, [url, token]);
+    if (item.name === "raw-create" || item.name === "bad-create") {
+      assertNoLeak(captured, ["BODY123"]);
+    }
+    if (item.control) {
+      expect(item.status, item.name).toBe(200);
+      expect(item.commands, item.name).toBe(2);
+      expect(JSON.parse(item.body)).toEqual({ hostAnimal: "fox" });
+      continue;
+    }
     expect(item.status, item.name).toBe(500);
     expect(item.body, item.name).toBe("Internal Server Error");
-    expect(item.body + item.output + result.stderr, item.name).not.toContain(
-      item.marker,
-    );
+    if (item.name === "empty-error") expect(item.commands).toBe(1);
+    expect(captured, item.name).not.toContain(item.marker);
   }
 });
