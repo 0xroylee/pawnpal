@@ -12,6 +12,9 @@ async function invite(page: Page) {
   await page.getByRole("button", { name: "Play a friend" }).click();
   await page.getByRole("button", { name: "Owl", exact: true }).click();
   await page.getByRole("button", { name: "Invite a friend" }).click();
+  await expect(page.locator(".pp-friend-gate__question")).toHaveText(
+    /^[6-9] × [6-9] = \?$/,
+  );
   const match = /([6-9]) × ([6-9]) = \?/.exec(
     (await page.locator(".pp-friend-gate__question").textContent())!,
   )!;

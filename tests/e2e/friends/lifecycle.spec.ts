@@ -5,8 +5,10 @@ import { playMove, stopServer } from "../helpers.js";
 import {
   advanceClock,
   createInvite,
+  draw,
   gameView,
   joinInvite,
+  move,
   ruleDrawMoves,
   seedMoves,
   twoPhones,
@@ -69,6 +71,398 @@ Server.prototype.emit = function(event, ...args) {
     output.close();
     await stopServer(child, "SIGTERM");
   }
+}
+
+for (const kind of ["offer", "answer", "resign", "countdown"] as const) {
+  test(`Home retires an overdue ${kind} request before it reaches the relay`, async ({
+    browser,
+  }) => {
+    await withAuditedServer(async (url, visits) => {
+      const phones = await twoPhones(browser, url, { width: 390, height: 844 });
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let observed = () => {};
+      const received = new Promise<void>((resolve) => {
+        observed = resolve;
+      });
+      let delivered = () => {};
+      const finished = new Promise<void>((resolve) => {
+        delivered = resolve;
+      });
+      let captured: Request | undefined;
+      try {
+        const host = await createInvite(phones.host.request);
+        const guest = await joinInvite(phones.guest.request, host.code);
+        if (kind === "answer") {
+          await draw(phones.host.request, host, 1, 0, "offer");
+          await move(phones.host.request, host, 1, 0, "e2e4");
+        }
+        const context = kind === "answer" ? phones.guest : phones.host;
+        const player = kind === "answer" ? guest : host;
+        await context.addInitScript(({ gameId, secret }) => {
+          localStorage.setItem(
+            `pawnpal.friend.${gameId}`,
+            JSON.stringify({ secret, round: 1, analyses: {} }),
+          );
+          const now = performance.now.bind(performance);
+          const setIntervalOriginal = window.setInterval.bind(window);
+          Object.assign(window, {
+            clockShift: 0,
+            streamStates: 0,
+            clockTick: () => {},
+          });
+          Object.defineProperty(window, "setInterval", {
+            value: (
+              handler: TimerHandler,
+              timeout?: number,
+              ...args: unknown[]
+            ) => {
+              if (timeout === 1000 && typeof handler === "function")
+                (window as unknown as { clockTick: () => void }).clockTick =
+                  () => handler(...args);
+              return setIntervalOriginal(handler, timeout, ...args);
+            },
+          });
+          const addListener = EventSource.prototype.addEventListener;
+          Object.defineProperty(EventSource.prototype, "addEventListener", {
+            value: function (
+              this: EventSource,
+              type: string,
+              listener: EventListenerOrEventListenerObject,
+              options?: boolean | AddEventListenerOptions,
+            ) {
+              if (type === "state")
+                addListener.call(this, "state", () => {
+                  (window as unknown as { streamStates: number })
+                    .streamStates++;
+                });
+              return addListener.call(this, type, listener, options);
+            },
+          });
+          Object.defineProperty(performance, "now", {
+            value: () =>
+              now() + (window as unknown as { clockShift: number }).clockShift,
+          });
+        }, player);
+        const page = await context.newPage();
+        await page.goto(`/play/?game=${host.gameId}`);
+        await expect(
+          page.getByText(
+            kind === "answer" ? "Fox offers a draw" : "Your move!",
+          ),
+        ).toBeVisible();
+        const path = `/api/friends/games/${host.gameId}${kind === "offer" || kind === "answer" ? "/draw" : kind === "resign" ? "/resign" : ""}`;
+        const method = kind === "countdown" ? "GET" : "POST";
+        await page.route(
+          (target) => target.pathname === path,
+          async (route) => {
+            captured = route.request();
+            observed();
+            await gate;
+            try {
+              await route.continue();
+            } catch {
+              /* The retired request has been aborted. */
+            } finally {
+              delivered();
+            }
+          },
+        );
+        if (kind === "offer")
+          await page.getByRole("button", { name: "½ Offer a draw" }).click();
+        else if (kind === "answer")
+          await page.getByRole("button", { name: "Yes, it's a draw" }).click();
+        else if (kind === "resign") {
+          await page
+            .getByRole("button", { name: "Give up", exact: true })
+            .click();
+          await page.getByRole("button", { name: "Yes, give up" }).click();
+        } else
+          await page.evaluate(() => {
+            const clock = window as unknown as {
+              clockShift: number;
+              clockTick: () => void;
+            };
+            clock.clockShift = 184_000;
+            clock.clockTick();
+          });
+        await received;
+        let heartbeat = 0;
+        if (kind === "countdown") {
+          heartbeat = await page.evaluate(
+            () => (window as unknown as { streamStates: number }).streamStates,
+          );
+          await expect
+            .poll(() =>
+              page.evaluate(
+                () =>
+                  (window as unknown as { streamStates: number }).streamStates,
+              ),
+            )
+            .toBeGreaterThan(heartbeat);
+          await expect(page.getByText("Reconnecting...")).toHaveCount(0);
+          heartbeat = await page.evaluate(
+            () => (window as unknown as { streamStates: number }).streamStates,
+          );
+        }
+        await expect(page.getByText("Reconnecting...")).toBeVisible({
+          timeout: 8000,
+        });
+        if (kind === "countdown")
+          expect(
+            await page.evaluate(
+              () =>
+                (window as unknown as { streamStates: number }).streamStates,
+            ),
+          ).toBeGreaterThan(heartbeat);
+        const baseline = visits(method, path);
+        await page.getByRole("button", { name: "Home", exact: true }).click();
+        await expect(
+          page.getByRole("heading", { name: "Let's play chess!" }),
+        ).toBeVisible();
+        await expect(page).toHaveURL(/\/play\/\s*$/);
+        await expect
+          .poll(() =>
+            page.evaluate(
+              (id) => localStorage.getItem(`pawnpal.friend.${id}`),
+              host.gameId,
+            ),
+          )
+          .toBeNull();
+        await expect
+          .poll(() => captured?.failure()?.errorText)
+          .toMatch(/abort|cancel/i);
+        release();
+        await finished;
+        const barrier = "/api/friends/dev/ready";
+        const count = visits("GET", barrier);
+        await phones.host.request.get(barrier);
+        await expect.poll(() => visits("GET", barrier)).toBe(count + 1);
+        expect(visits(method, path)).toBe(baseline);
+        await expect(
+          page.getByRole("heading", { name: "Let's play chess!" }),
+        ).toBeVisible();
+      } finally {
+        release();
+        await phones.close();
+      }
+    });
+  });
+}
+
+for (const kind of ["resign", "offer", "countdown"] as const) {
+  test(`recovery of a missing game retires a held ${kind} request`, async ({
+    browser,
+  }) => {
+    await withAuditedServer(async (url, visits) => {
+      const phones = await twoPhones(browser, url, { width: 390, height: 844 });
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let observed = () => {};
+      const received = new Promise<void>((resolve) => {
+        observed = resolve;
+      });
+      let delivered = () => {};
+      const finished = new Promise<void>((resolve) => {
+        delivered = resolve;
+      });
+      let captured: Request | undefined;
+      try {
+        const host = await createInvite(phones.host.request);
+        await joinInvite(phones.guest.request, host.code);
+        await phones.host.addInitScript(({ gameId, secret }) => {
+          localStorage.setItem(
+            `pawnpal.friend.${gameId}`,
+            JSON.stringify({ secret, round: 1, analyses: {} }),
+          );
+          const now = performance.now.bind(performance);
+          const setIntervalOriginal = window.setInterval.bind(window);
+          Object.assign(window, { clockShift: 0, clockTick: () => {} });
+          Object.defineProperty(window, "setInterval", {
+            value: (
+              handler: TimerHandler,
+              timeout?: number,
+              ...args: unknown[]
+            ) => {
+              if (timeout === 1000 && typeof handler === "function")
+                (window as unknown as { clockTick: () => void }).clockTick =
+                  () => handler(...args);
+              return setIntervalOriginal(handler, timeout, ...args);
+            },
+          });
+          Object.defineProperty(performance, "now", {
+            value: () =>
+              now() + (window as unknown as { clockShift: number }).clockShift,
+          });
+        }, host);
+        const page = await phones.host.newPage();
+        await page.goto(`/play/?game=${host.gameId}`);
+        await expect(page.getByText("Your move!")).toBeVisible();
+        const path = `/api/friends/games/${host.gameId}${kind === "resign" ? "/resign" : kind === "offer" ? "/draw" : ""}`;
+        const method = kind === "countdown" ? "GET" : "POST";
+        let held = false;
+        await page.route(
+          (target) => target.pathname === path,
+          async (route) => {
+            if (held) {
+              await route.continue().catch(() => {});
+              return;
+            }
+            held = true;
+            captured = route.request();
+            observed();
+            await gate;
+            try {
+              await route.continue();
+            } catch {
+              /* Retired request. */
+            } finally {
+              delivered();
+            }
+          },
+        );
+        if (kind === "resign") {
+          await page
+            .getByRole("button", { name: "Give up", exact: true })
+            .click();
+          await page.getByRole("button", { name: "Yes, give up" }).click();
+        } else if (kind === "offer") {
+          await page.getByRole("button", { name: "½ Offer a draw" }).click();
+        } else {
+          await page.evaluate(() => {
+            const clock = window as unknown as {
+              clockShift: number;
+              clockTick: () => void;
+            };
+            clock.clockShift = 184_000;
+            clock.clockTick();
+          });
+        }
+        await received;
+        await advanceClock(phones.guest.request, host.gameId, 86_400_001);
+        await expect(page.getByText("Owl went home.")).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(page.getByText("Give up this game?")).toHaveCount(0);
+        await expect(
+          page.locator('.pp-board [data-square="e2"] [data-piece="wP"]'),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "Give up", exact: true }),
+        ).toBeDisabled();
+        await expect(
+          page.getByRole("button", { name: "½ Offer a draw" }),
+        ).toBeDisabled();
+        const home = page.getByRole("button", { name: "Home", exact: true });
+        await expect(home).toBeVisible();
+        expect((await home.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+        await expect
+          .poll(() => captured?.failure()?.errorText)
+          .toMatch(/abort|cancel/i);
+        const baseline = visits(method, path);
+        release();
+        await finished;
+        const barrier = "/api/friends/dev/ready";
+        const count = visits("GET", barrier);
+        await phones.guest.request.get(barrier);
+        await expect.poll(() => visits("GET", barrier)).toBe(count + 1);
+        expect(visits(method, path)).toBe(baseline);
+        await expect(page.getByText("Owl went home.")).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "Give up", exact: true }),
+        ).toBeDisabled();
+      } finally {
+        release();
+        await phones.close();
+      }
+    });
+  });
+}
+
+for (const kind of ["offer", "resign"] as const) {
+  test(`a retired ${kind} response cannot leave the picker`, async ({
+    browser,
+  }) => {
+    await withPrivateServer(async (url) => {
+      const phones = await twoPhones(browser, url, { width: 390, height: 844 });
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let received = () => {};
+      const responseReady = new Promise<void>((resolve) => {
+        received = resolve;
+      });
+      let finished = () => {};
+      const delivered = new Promise<void>((resolve) => {
+        finished = resolve;
+      });
+      try {
+        const host = await createInvite(phones.host.request);
+        await joinInvite(phones.guest.request, host.code);
+        await phones.host.addInitScript(
+          ({ gameId, secret }) =>
+            localStorage.setItem(
+              `pawnpal.friend.${gameId}`,
+              JSON.stringify({ secret, round: 1, analyses: {} }),
+            ),
+          host,
+        );
+        const page = await phones.host.newPage();
+        await page.route("**/api/friends/games/*/events?*", async (route) => {
+          await gate;
+          await route.continue().catch(() => {});
+        });
+        await page.route(
+          `**/api/friends/games/*/${kind === "offer" ? "draw" : "resign"}`,
+          async (route) => {
+            const response = await route.fetch();
+            expect(response.status()).toBe(200);
+            received();
+            await gate;
+            try {
+              await route.fulfill({ response });
+            } catch {
+              /* The retired response cannot be delivered. */
+            } finally {
+              finished();
+            }
+          },
+        );
+        await page.goto(`/play/?game=${host.gameId}`);
+        await expect(page.getByText("Your move!")).toBeVisible();
+        if (kind === "offer")
+          await page.getByRole("button", { name: "½ Offer a draw" }).click();
+        else {
+          await page
+            .getByRole("button", { name: "Give up", exact: true })
+            .click();
+          await page.getByRole("button", { name: "Yes, give up" }).click();
+        }
+        await responseReady;
+        await expect(page.getByText("Reconnecting...")).toBeVisible({
+          timeout: 8000,
+        });
+        await page.getByRole("button", { name: "Home", exact: true }).click();
+        await expect(
+          page.getByRole("heading", { name: "Let's play chess!" }),
+        ).toBeVisible();
+        release();
+        await delivered;
+        await expect(
+          page.getByRole("heading", { name: "Let's play chess!" }),
+        ).toBeVisible();
+        await expect(page).toHaveURL(/\/play\/\s*$/);
+      } finally {
+        release();
+        await phones.close();
+      }
+    });
+  });
 }
 
 test("a delayed link lookup reports reconnecting and then opens the invite", async ({
@@ -438,6 +832,9 @@ for (const kind of ["create", "lookup", "cancel"] as const) {
               .click();
         } else {
           await page.getByRole("button", { name: "Invite a friend" }).click();
+          await expect(page.locator(".pp-friend-gate__question")).toHaveText(
+            /^[6-9] × [6-9] = \?$/,
+          );
           const match = /([6-9]) × ([6-9]) = \?/.exec(
             (await page.locator(".pp-friend-gate__question").textContent())!,
           )!;
@@ -486,7 +883,7 @@ for (const kind of ["create", "lookup", "cancel"] as const) {
         }
         if (kind !== "cancel") {
           // A later relay request is a barrier for the audit output.
-          const barrier = "/api/friends/invites/000000";
+          const barrier = "/api/friends/dev/ready";
           const count = visits("GET", barrier);
           await phones.host.request.get(barrier);
           await expect.poll(() => visits("GET", barrier)).toBe(count + 1);
@@ -606,11 +1003,13 @@ for (const ordering of ["own-204", "joined-before-404"] as const) {
             expect(String(routeError)).toMatch(/abort|cancel/i);
             expect(captured?.failure()?.errorText).toMatch(/abort|cancel/i);
           }
-          const barrier = `/api/friends/invites/${host.code}`;
+          const barrier = "/api/friends/dev/ready";
           const count = visits("GET", barrier);
           await phones.guest.request.get(barrier);
           await expect.poll(() => visits("GET", barrier)).toBe(count + 1);
-          expect(visits("POST", `${barrier}/cancel`)).toBe(0);
+          expect(
+            visits("POST", `/api/friends/invites/${host.code}/cancel`),
+          ).toBe(0);
         }
         if (ordering === "own-204") {
           await expect(

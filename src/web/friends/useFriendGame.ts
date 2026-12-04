@@ -71,7 +71,7 @@ function reducer(current: Adapter, action: Action): Adapter {
 }
 function initAdapter(): Adapter {
   return {
-    machine: initial(window.location.href, readSaved, Date.now()),
+    machine: initial(window.location.href, readSaved, performance.now()),
     effects: [],
     nextEffect: 1,
   };
@@ -100,7 +100,7 @@ export function useFriendGame(
       if (!cancelled) dispatch({ type: "init" });
     });
     const timer = setInterval(
-      () => dispatch({ type: "tick", now: Date.now() }),
+      () => dispatch({ type: "tick", now: performance.now() }),
       1000,
     );
     return () => {
@@ -125,7 +125,8 @@ export function useFriendGame(
     const valid = () =>
       active.current && generation.current === currentGeneration;
     const respond = (req: number, result: Response) => {
-      if (valid()) dispatch({ type: "response", req, result, now: Date.now() });
+      if (valid())
+        dispatch({ type: "response", req, result, now: performance.now() });
     };
     for (const { effect } of pending) {
       switch (effect.kind) {
@@ -164,6 +165,29 @@ export function useFriendGame(
                   view: await client.state(
                     effect.creds.gameId,
                     effect.creds.secret,
+                    signal,
+                  ),
+                };
+              case "draw":
+                return {
+                  kind: "view",
+                  view: await client.draw(
+                    effect.creds.gameId,
+                    {
+                      secret: effect.creds.secret,
+                      round: effect.round,
+                      ply: effect.ply,
+                      action: effect.action,
+                    },
+                    signal,
+                  ),
+                };
+              case "resign":
+                return {
+                  kind: "view",
+                  view: await client.resign(
+                    effect.creds.gameId,
+                    { secret: effect.creds.secret, round: effect.round },
                     signal,
                   ),
                 };
@@ -219,7 +243,7 @@ export function useFriendGame(
                     type: "stream:view",
                     session: effect.session,
                     view,
-                    now: Date.now(),
+                    now: performance.now(),
                   });
               },
               () => {
@@ -227,7 +251,7 @@ export function useFriendGame(
                   dispatch({
                     type: "stream:error",
                     session: effect.session,
-                    now: Date.now(),
+                    now: performance.now(),
                   });
               },
             )
@@ -240,7 +264,7 @@ export function useFriendGame(
                 dispatch({
                   type: "stream:error",
                   session: effect.session,
-                  now: Date.now(),
+                  now: performance.now(),
                 });
             });
           break;
@@ -301,14 +325,20 @@ export function useFriendGame(
     start: () => dispatch({ type: "user:back" }),
     setAnimal: (animal: Animal) => dispatch({ type: "user:animal", animal }),
     check: () => dispatch({ type: "user:check" }),
-    create: () => dispatch({ type: "user:create", now: Date.now() }),
+    create: () => dispatch({ type: "user:create", now: performance.now() }),
     lookup: (code: string, fromCode = false) => {
-      if (fromCode) dispatch({ type: "user:lookup", code, now: Date.now() });
+      if (fromCode)
+        dispatch({ type: "user:lookup", code, now: performance.now() });
     },
-    join: () => dispatch({ type: "user:join", now: Date.now() }),
-    cancel: () => dispatch({ type: "user:cancel", now: Date.now() }),
+    join: () => dispatch({ type: "user:join", now: performance.now() }),
+    cancel: () => dispatch({ type: "user:cancel", now: performance.now() }),
     sendMove: (uci: string) =>
-      dispatch({ type: "user:move", uci, now: Date.now() }),
+      dispatch({ type: "user:move", uci, now: performance.now() }),
+    draw: (action: "offer" | "accept" | "decline") =>
+      dispatch({ type: "user:draw", action, now: performance.now() }),
+    giveUp: () => dispatch({ type: "user:giveUp" }),
+    keepPlaying: () => dispatch({ type: "user:keepPlaying" }),
+    resign: () => dispatch({ type: "user:resign", now: performance.now() }),
     home: () => dispatch({ type: "user:home" }),
     clear: () => dispatch({ type: "user:home" }),
     back: () => dispatch({ type: "user:back" }),

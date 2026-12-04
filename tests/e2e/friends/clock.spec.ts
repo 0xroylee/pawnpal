@@ -6,7 +6,270 @@ import {
   gameView,
   joinInvite,
   move,
+  friendSizes,
+  twoPhones,
+  withPrivateServer,
 } from "./helpers.js";
+
+test("both phones show a silent countdown for the player to move", async ({
+  browser,
+}, testInfo) => {
+  const sizes = friendSizes(testInfo);
+  if (testInfo.project.name !== "friends-webkit")
+    sizes.push({ width: 667, height: 375 });
+  for (const viewport of sizes) {
+    await withPrivateServer(async (url) => {
+      const phones = await twoPhones(browser, url, viewport);
+      try {
+        const host = await createInvite(phones.host.request);
+        const guest = await joinInvite(phones.guest.request, host.code);
+        for (const [context, player] of [
+          [phones.host, host],
+          [phones.guest, guest],
+        ] as const) {
+          await context.addInitScript(({ gameId, secret }) => {
+            localStorage.setItem(
+              `pawnpal.friend.${gameId}`,
+              JSON.stringify({ secret, round: 1, analyses: {} }),
+            );
+            const counts = { oscillator: 0, audio: 0 };
+            Object.assign(window, { clockSounds: counts });
+            const start = OscillatorNode.prototype.start;
+            OscillatorNode.prototype.start = function (...args) {
+              counts.oscillator++;
+              return start.apply(this, args);
+            };
+            const play = HTMLMediaElement.prototype.play;
+            HTMLMediaElement.prototype.play = function () {
+              counts.audio++;
+              return play.call(this);
+            };
+          }, player);
+        }
+        const hostPage = await phones.host.newPage();
+        const guestPage = await phones.guest.newPage();
+        await Promise.all([
+          hostPage.goto(`/play/?game=${host.gameId}`),
+          guestPage.goto(`/play/?game=${host.gameId}`),
+        ]);
+        await expect(hostPage.getByText("Your move!")).toBeVisible();
+        await expect(guestPage.getByText("Fox is thinking...")).toBeVisible();
+        for (const page of [hostPage, guestPage]) {
+          await expect(page.locator(".pp-friend-clock:visible")).toHaveCount(0);
+          await expect(page.getByText(/^0:\d\d$/)).toHaveCount(0);
+        }
+        await advanceClock(phones.host.request, host.gameId, 155_000);
+        const checkClock = async (hostTurn: boolean) => {
+          for (const [page, isOwn] of [
+            [hostPage, hostTurn],
+            [guestPage, !hostTurn],
+          ] as const) {
+            const ring = page.locator(".pp-friend-clock__ring:visible");
+            const clock = page.locator(".pp-friend-clock:visible");
+            await expect(clock).toHaveCount(1);
+            await expect(clock.locator(".pp-friend-clock__time")).toHaveText(
+              /^(0:24|0:25)$/,
+            );
+            const ringBox = (await ring.boundingBox())!;
+            expect(ringBox).not.toBeNull();
+            const container =
+              viewport.height < 500
+                ? page.locator(".pp-game__topbar")
+                : page.locator(
+                    isOwn
+                      ? ".pp-game__kid:visible"
+                      : ".pp-game__opponent:visible",
+                  );
+            const containerBox = (await container.boundingBox())!;
+            expect(containerBox).not.toBeNull();
+            expect(ringBox.x).toBeGreaterThanOrEqual(containerBox.x);
+            expect(ringBox.y).toBeGreaterThanOrEqual(containerBox.y);
+            expect(ringBox.x + ringBox.width).toBeLessThanOrEqual(
+              containerBox.x + containerBox.width,
+            );
+            expect(ringBox.y + ringBox.height).toBeLessThanOrEqual(
+              containerBox.y + containerBox.height,
+            );
+            if (viewport.height < 500) {
+              const top = page.locator(".pp-game__topbar");
+              const opponent = top.locator(".pp-game__opponent--top");
+              await expect(
+                opponent.locator(".pp-profile-avatar"),
+              ).toBeVisible();
+              await expect(opponent.locator(".pp-player__name")).toHaveText(
+                page === hostPage ? "Owl" : "Fox",
+              );
+              const fit = await opponent
+                .locator(".pp-player__name")
+                .evaluate((element) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(element);
+                  return {
+                    available: element.getBoundingClientRect().width,
+                    required: range.getBoundingClientRect().width,
+                    scroll: element.scrollWidth,
+                    client: element.clientWidth,
+                  };
+                });
+              expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+              expect(fit.available).toBeGreaterThanOrEqual(fit.required + 8);
+              const localAvatar = page.locator(
+                ".pp-game__kid:visible .pp-profile-avatar:visible",
+              );
+              await expect(localAvatar).toHaveCount(1);
+              const localMarkup = await localAvatar.innerHTML();
+              const matching = await page
+                .locator(".pp-profile-avatar:visible")
+                .evaluateAll(
+                  (avatars, markup) =>
+                    avatars.filter((avatar) => avatar.innerHTML === markup)
+                      .length,
+                  localMarkup,
+                );
+              expect(matching).toBe(1);
+              const elements = [
+                opponent.locator(".pp-profile-avatar"),
+                opponent.locator(".pp-player__name"),
+                ring,
+                clock.locator(".pp-friend-clock__time"),
+                top.locator("button"),
+              ];
+              const boxes = await Promise.all(
+                elements.map((element) => element.boundingBox()),
+              );
+              for (const b of boxes) {
+                expect(b).not.toBeNull();
+                expect(b!.x).toBeGreaterThanOrEqual(containerBox.x);
+                expect(b!.y).toBeGreaterThanOrEqual(containerBox.y);
+                expect(b!.x + b!.width).toBeLessThanOrEqual(
+                  containerBox.x + containerBox.width + 1,
+                );
+                expect(b!.y + b!.height).toBeLessThanOrEqual(
+                  containerBox.y + containerBox.height + 1,
+                );
+              }
+              for (let i = 0; i < boxes.length; i++)
+                for (let j = i + 1; j < boxes.length; j++) {
+                  if (!isOwn && i === 0 && j === 2) continue;
+                  const a = boxes[i]!;
+                  const b = boxes[j]!;
+                  expect(
+                    a.x + a.width <= b.x + 1 ||
+                      b.x + b.width <= a.x + 1 ||
+                      a.y + a.height <= b.y + 1 ||
+                      b.y + b.height <= a.y + 1,
+                  ).toBe(true);
+                }
+            }
+            if (viewport.height < 500 && isOwn) {
+              await expect(clock.locator(".pp-profile-avatar")).toHaveCount(0);
+            } else {
+              const avatar = (await clock
+                .locator(".pp-profile-avatar")
+                .boundingBox())!;
+              expect(ringBox.x).toBeCloseTo(avatar.x, 0);
+              expect(ringBox.y).toBeCloseTo(avatar.y, 0);
+            }
+            expect(
+              await clock
+                .locator(
+                  isOwn && viewport.height >= 500
+                    ? "xpath=ancestor::*[contains(@class, 'pp-game__kid')]"
+                    : isOwn
+                      ? "xpath=ancestor::*[contains(@class, 'pp-friend-own-clock--top')]"
+                      : "xpath=ancestor::*[contains(@class, 'pp-game__opponent')]",
+                )
+                .count(),
+            ).toBe(1);
+            expect(
+              await page.evaluate(
+                () =>
+                  (
+                    window as unknown as {
+                      clockSounds: { oscillator: number; audio: number };
+                    }
+                  ).clockSounds,
+              ),
+            ).toEqual({ oscillator: 0, audio: 0 });
+          }
+        };
+        await checkClock(true);
+        await move(phones.host.request, host, 1, 0, "e2e4");
+        await expect(guestPage.getByText("Your move!")).toBeVisible();
+        await expect(hostPage.getByText("Owl is thinking...")).toBeVisible();
+        for (const page of [hostPage, guestPage])
+          await page.evaluate(() =>
+            Object.assign(
+              (window as unknown as { clockSounds: object }).clockSounds,
+              { oscillator: 0, audio: 0 },
+            ),
+          );
+        await advanceClock(phones.host.request, host.gameId, 155_000);
+        await checkClock(false);
+      } finally {
+        await phones.close();
+      }
+    });
+  }
+});
+
+test("timeout shows the same winner on both phones and rejects a late move", async ({
+  browser,
+}, testInfo) => {
+  for (const viewport of friendSizes(testInfo))
+    await withPrivateServer(async (url) => {
+      const phones = await twoPhones(browser, url, viewport);
+      try {
+        const host = await createInvite(phones.host.request);
+        const guest = await joinInvite(phones.guest.request, host.code);
+        for (const [context, player] of [
+          [phones.host, host],
+          [phones.guest, guest],
+        ] as const)
+          await context.addInitScript(
+            ({ gameId, secret }) =>
+              localStorage.setItem(
+                `pawnpal.friend.${gameId}`,
+                JSON.stringify({ secret, round: 1, analyses: {} }),
+              ),
+            player,
+          );
+        const hostPage = await phones.host.newPage();
+        const guestPage = await phones.guest.newPage();
+        await Promise.all([
+          hostPage.goto(`/play/?game=${host.gameId}`),
+          guestPage.goto(`/play/?game=${host.gameId}`),
+        ]);
+        await expect(hostPage.getByText("Your move!")).toBeVisible();
+        await expect(guestPage.getByText("Fox is thinking...")).toBeVisible();
+        await advanceClock(phones.host.request, host.gameId, 183_000);
+        await expect(
+          hostPage.getByRole("heading", { name: "Time ran out for you" }),
+        ).toBeVisible();
+        await expect(
+          guestPage.getByRole("heading", { name: "Time ran out for Fox" }),
+        ).toBeVisible();
+        await expect(
+          hostPage.getByText("Owl wins this game. Good playing, both of you!"),
+        ).toBeVisible();
+        await expect(
+          guestPage.getByText("You win this game. Good playing, both of you!"),
+        ).toBeVisible();
+        const late = await gamePost(hostPage.request, host, "moves", {
+          round: 1,
+          ply: 0,
+          uci: "e2e4",
+        });
+        expect(late.status()).toBe(409);
+        expect((await late.json()).result).toEqual({
+          winner: "b",
+          reason: "timeout",
+        });
+      } finally {
+        await phones.close();
+      }
+    });
+});
 
 test("dev hooks reject invalid request bodies", async ({ request }) => {
   const host = await createInvite(request);
