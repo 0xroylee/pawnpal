@@ -142,12 +142,14 @@ test("missing or expired saved games return to the guest picker", async ({
       ).toBeVisible();
       await expect(returning.locator(".pp-friend-start")).toHaveCount(0);
       await expect(returning).toHaveURL(/\/play\/\s*$/);
-      expect(
-        await returning.evaluate(
-          (id) => localStorage.getItem(`pawnpal.friend.${id}`),
-          guest.gameId,
-        ),
-      ).toBeNull();
+      await expect
+        .poll(() =>
+          returning.evaluate(
+            (id) => localStorage.getItem(`pawnpal.friend.${id}`),
+            guest.gameId,
+          ),
+        )
+        .toBeNull();
     } finally {
       await phones.close();
     }

@@ -132,6 +132,9 @@ for (const sharing of [true, false]) {
           );
           expect(animation.every((name) => name !== "none")).toBe(true);
           await expectNoSidewaysScroll(host);
+          await expect(host.locator(".pp-friend-share__code")).toHaveText(
+            /^\d{3} \d{3}$/,
+          );
           const grouped = (await host
             .locator(".pp-friend-share__code")
             .textContent())!;
@@ -295,7 +298,9 @@ test("an expired waiting invite cannot be shared and returns to the picker", asy
       await expect(
         page.getByRole("heading", { name: "Your invite is ready" }),
       ).toBeVisible();
-      const gameId = new URL(page.url()).searchParams.get("game")!;
+      await expect(page).toHaveURL(/[?&]game=[a-f0-9]{32}(?:&|$)/);
+      const gameId = new URL(page.url()).searchParams.get("game");
+      if (gameId === null) throw new Error("Invite URL is missing its game ID");
       await advanceClock(phones.host.request, gameId, 86_400_001);
       await expect(page.getByRole("alert")).toHaveText(
         "This invite has expired.",

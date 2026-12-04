@@ -108,19 +108,30 @@ export type CoachClient = {
 
 export type FriendGameRequest = { secret: string; round: number };
 export type FriendsClient = {
-  createInvite: (animal: Animal) => Promise<{
+  createInvite: (
+    animal: Animal,
+    signal?: AbortSignal,
+  ) => Promise<{
     code: string;
     gameId: string;
     secret: string;
     view: GameView;
   }>;
-  lookup: (code: string) => Promise<{ hostAnimal: Animal }>;
+  lookup: (
+    code: string,
+    signal?: AbortSignal,
+  ) => Promise<{ hostAnimal: Animal }>;
   join: (
     code: string,
     animal: Animal,
+    signal?: AbortSignal,
   ) => Promise<{ gameId: string; secret: string; view: GameView }>;
-  cancel: (code: string, secret: string) => Promise<void>;
-  state: (gameId: string, secret: string) => Promise<GameView>;
+  cancel: (code: string, secret: string, signal?: AbortSignal) => Promise<void>;
+  state: (
+    gameId: string,
+    secret: string,
+    signal?: AbortSignal,
+  ) => Promise<GameView>;
   events: (
     gameId: string,
     secret: string,
@@ -130,6 +141,7 @@ export type FriendsClient = {
   move: (
     gameId: string,
     input: FriendGameRequest & { ply: number; uci: string },
+    signal?: AbortSignal,
   ) => Promise<GameView>;
   draw: (
     gameId: string,
@@ -137,10 +149,23 @@ export type FriendsClient = {
       ply: number;
       action: "offer" | "accept" | "decline";
     },
+    signal?: AbortSignal,
   ) => Promise<GameView>;
-  resign: (gameId: string, input: FriendGameRequest) => Promise<GameView>;
-  rematch: (gameId: string, input: FriendGameRequest) => Promise<GameView>;
-  leave: (gameId: string, input: FriendGameRequest) => Promise<GameView>;
+  resign: (
+    gameId: string,
+    input: FriendGameRequest,
+    signal?: AbortSignal,
+  ) => Promise<GameView>;
+  rematch: (
+    gameId: string,
+    input: FriendGameRequest,
+    signal?: AbortSignal,
+  ) => Promise<GameView>;
+  leave: (
+    gameId: string,
+    input: FriendGameRequest,
+    signal?: AbortSignal,
+  ) => Promise<GameView>;
 };
 
 export type Backend = {

@@ -87,10 +87,12 @@ export function useFriendGame(
   const stream = useRef<EventSource | undefined>(undefined);
   const streamEpoch = useRef(0);
   const handled = useRef(0);
+  const requests = useRef(new Map<number, AbortController>());
 
   useEffect(() => {
     const generationRef = generation;
     const epochRef = streamEpoch;
+    const requestRef = requests;
     active.current = true;
     generationRef.current++;
     let cancelled = false;
@@ -108,6 +110,8 @@ export function useFriendGame(
       epochRef.current++;
       stream.current?.close();
       stream.current = undefined;
+      for (const controller of requestRef.current.values()) controller.abort();
+      requestRef.current.clear();
       clearInterval(timer);
     };
   }, []);
@@ -125,26 +129,34 @@ export function useFriendGame(
     };
     for (const { effect } of pending) {
       switch (effect.kind) {
+        case "retire":
+          requests.current.get(effect.req)?.abort();
+          requests.current.delete(effect.req);
+          break;
         case "request": {
+          const controller =
+            requests.current.get(effect.req) ?? new AbortController();
+          requests.current.set(effect.req, controller);
+          const signal = controller.signal;
           const run = async (): Promise<Response> => {
             switch (effect.request) {
               case "create":
                 return {
                   kind: "created",
-                  ...(await client.createInvite(effect.animal)),
+                  ...(await client.createInvite(effect.animal, signal)),
                 };
               case "lookup":
                 return {
                   kind: "lookup",
-                  ...(await client.lookup(effect.code)),
+                  ...(await client.lookup(effect.code, signal)),
                 };
               case "join":
                 return {
                   kind: "joined",
-                  ...(await client.join(effect.code, effect.animal)),
+                  ...(await client.join(effect.code, effect.animal, signal)),
                 };
               case "cancel":
-                await client.cancel(effect.code, effect.secret);
+                await client.cancel(effect.code, effect.secret, signal);
                 return { kind: "cancelled" };
               case "state":
                 return {
@@ -152,31 +164,39 @@ export function useFriendGame(
                   view: await client.state(
                     effect.creds.gameId,
                     effect.creds.secret,
+                    signal,
                   ),
                 };
               case "move":
                 return {
                   kind: "view",
-                  view: await client.move(effect.creds.gameId, {
-                    secret: effect.creds.secret,
-                    round: effect.round,
-                    ply: effect.ply,
-                    uci: effect.uci,
-                  }),
+                  view: await client.move(
+                    effect.creds.gameId,
+                    {
+                      secret: effect.creds.secret,
+                      round: effect.round,
+                      ply: effect.ply,
+                      uci: effect.uci,
+                    },
+                    signal,
+                  ),
                 };
             }
           };
           void run()
-            .then((result) => respond(effect.req, result))
-            .catch((cause: unknown) =>
-              respond(effect.req, {
-                kind: "error",
-                error:
-                  cause instanceof FriendsError
-                    ? cause
-                    : new FriendsError(0, "network"),
-              }),
-            );
+            .then((result) => {
+              if (!signal.aborted) respond(effect.req, result);
+            })
+            .catch((cause: unknown) => {
+              if (!signal.aborted)
+                respond(effect.req, {
+                  kind: "error",
+                  error:
+                    cause instanceof FriendsError
+                      ? cause
+                      : new FriendsError(0, "network"),
+                });
+            });
           break;
         }
         case "closeStream":
@@ -243,6 +263,7 @@ export function useFriendGame(
             .catch(() => undefined);
           break;
         case "missing":
+          // The machine queues exit cleanup before notifying the parent to unmount.
           onMissing?.();
           break;
       }

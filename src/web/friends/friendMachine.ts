@@ -67,6 +67,7 @@ export type Machine = {
 };
 type Result = { m: Machine; effects: Effect[] };
 export type Effect =
+  | { kind: "retire"; req: number }
   | { kind: "request"; req: number; request: "create"; animal: Animal }
   | { kind: "request"; req: number; request: "lookup"; code: string }
   | {
@@ -275,7 +276,14 @@ function accept(m: Machine, game: Game, view: GameView, now: number): Result {
       ...m,
       now,
       reconnecting: overdue(move),
-      state: { ...game, creds, view, move, contactAt: now },
+      state: {
+        ...game,
+        creds,
+        view,
+        move,
+        cancel: view.status === "waiting" ? game.cancel : undefined,
+        contactAt: now,
+      },
     },
     effects,
   };
@@ -314,7 +322,31 @@ function recover(m: Machine, game: Game, now: number): Result {
   return { ...result, m: { ...result.m, reconnecting: m.reconnecting } };
 }
 
+function requests(state: State): number[] {
+  if (
+    state.kind === "createPending" ||
+    state.kind === "lookupPending" ||
+    state.kind === "joinPending"
+  )
+    return [state.req];
+  if (state.kind !== "game") return [];
+  return [
+    ...(state.link.kind === "recovering" ? [state.link.req] : []),
+    ...(state.move.kind === "pending" ? [state.move.req] : []),
+    ...(state.cancel ? [state.cancel.req] : []),
+  ];
+}
+
 export function step(m: Machine, event: Event): Result {
+  const result = transition(m, event);
+  const remaining = new Set(requests(result.m.state));
+  const retired: Effect[] = requests(m.state)
+    .filter((req) => !remaining.has(req))
+    .map((req) => ({ kind: "retire", req }));
+  return { ...result, effects: [...retired, ...result.effects] };
+}
+
+function transition(m: Machine, event: Event): Result {
   const state = m.state;
   const unchanged = (): Result => ({ m, effects: [] });
   if (event.type === "init") {
@@ -429,7 +461,7 @@ export function step(m: Machine, event: Event): Result {
     event.type === "user:cancel" &&
     state.kind === "game" &&
     state.creds.code &&
-    !state.cancel
+    (!state.cancel || event.now >= state.cancel.contactBy)
   ) {
     if (state.link.kind === "gone") return clear(m, false);
     const request = held(m, event.now);
@@ -671,7 +703,6 @@ export function step(m: Machine, event: Event): Result {
                 ...state,
                 link: { kind: "gone" },
                 move: { kind: "terminal" },
-                cancel: undefined,
               },
             },
             effects: [{ kind: "closeStream" }],

@@ -20,6 +20,9 @@ async function invite(page: Page) {
   await expect(
     page.getByRole("heading", { name: "Your invite is ready" }),
   ).toBeVisible();
+  await expect(page.locator(".pp-friend-share__code")).toHaveText(
+    /^\d{3} \d{3}$/,
+  );
   return (await page.locator(".pp-friend-share__code").textContent())!.replace(
     " ",
     "",

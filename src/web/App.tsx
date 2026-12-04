@@ -1,3 +1,5 @@
+import { Home } from "lucide-react";
+import { IconButton } from "./ui/IconButton.js";
 import { FriendGameScreen } from "./friends/FriendGameScreen.js";
 import { JoinScreen } from "./friends/JoinScreen.js";
 import { FriendJoinScreen } from "./friends/FriendJoinScreen.js";
@@ -100,7 +102,14 @@ function FriendEntry({
   switch (current.kind) {
     case "loading":
       return (
-        <main className="pp-app pp-hero">
+        <main className="pp-app pp-hero pp-friend-start">
+          <IconButton
+            className="pp-friend-start__home"
+            label={t("friends.home")}
+            onPress={friend.home}
+          >
+            <Home aria-hidden="true" />
+          </IconButton>
           <Pip mood="thinking" className="pp-friend-start__pip" />
           <p role="status">
             {t(
@@ -153,13 +162,7 @@ function FriendEntry({
                     : "friends.error",
             )}
           </p>
-          <Button
-            kind="plain"
-            onPress={() => {
-              friend.home();
-              onHome();
-            }}
-          >
+          <Button kind="plain" onPress={friend.home}>
             {t("friends.home")}
           </Button>
         </main>
@@ -173,6 +176,7 @@ function FriendEntry({
           reconnecting={current.reconnecting}
           onAnimal={friend.setAnimal}
           onJoin={friend.join}
+          onHome={friend.home}
         />
       );
     case "playing":
@@ -201,10 +205,7 @@ function FriendEntry({
             friend.check();
           }}
           onCode={friend.enterCode}
-          onHome={() => {
-            friend.home();
-            onHome();
-          }}
+          onHome={friend.home}
         />
       );
     default: {

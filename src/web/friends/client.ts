@@ -11,20 +11,26 @@ export class FriendsError extends Error {
   }
 }
 
-async function request<T>(path: string, body?: object): Promise<T> {
+async function request<T>(
+  path: string,
+  body?: object,
+  signal?: AbortSignal,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(
       `/api/friends/${path}`,
       body === undefined
-        ? undefined
+        ? { signal }
         : {
+            signal,
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
           },
     );
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw error;
     throw new FriendsError(0, "network");
   }
   if (!response.ok) {
@@ -51,12 +57,18 @@ const gamePath = (gameId: string) => `games/${encodeURIComponent(gameId)}`;
 const invitePath = (code: string) => `invites/${encodeURIComponent(code)}`;
 
 export const friendsClient: FriendsClient = {
-  createInvite: (animal) => request("invites", { animal }),
-  lookup: (code) => request(invitePath(code)),
-  join: (code, animal) => request(`${invitePath(code)}/join`, { animal }),
-  cancel: (code, secret) => request(`${invitePath(code)}/cancel`, { secret }),
-  state: (id, secret) =>
-    request(`${gamePath(id)}?secret=${encodeURIComponent(secret)}`),
+  createInvite: (animal, signal) => request("invites", { animal }, signal),
+  lookup: (code, signal) => request(invitePath(code), undefined, signal),
+  join: (code, animal, signal) =>
+    request(`${invitePath(code)}/join`, { animal }, signal),
+  cancel: (code, secret, signal) =>
+    request(`${invitePath(code)}/cancel`, { secret }, signal),
+  state: (id, secret, signal) =>
+    request(
+      `${gamePath(id)}?secret=${encodeURIComponent(secret)}`,
+      undefined,
+      signal,
+    ),
   events: async (id, secret, onState, onError) => {
     let stream: EventSource;
     try {
@@ -83,14 +95,14 @@ export const friendsClient: FriendsClient = {
     };
     return stream;
   },
-  move: (id, { secret, round, ply, uci }) =>
-    request(`${gamePath(id)}/moves`, { secret, round, ply, uci }),
-  draw: (id, { secret, round, ply, action }) =>
-    request(`${gamePath(id)}/draw`, { secret, round, ply, action }),
-  resign: (id, { secret, round }) =>
-    request(`${gamePath(id)}/resign`, { secret, round }),
-  rematch: (id, { secret, round }) =>
-    request(`${gamePath(id)}/rematch`, { secret, round }),
-  leave: (id, { secret, round }) =>
-    request(`${gamePath(id)}/leave`, { secret, round }),
+  move: (id, { secret, round, ply, uci }, signal) =>
+    request(`${gamePath(id)}/moves`, { secret, round, ply, uci }, signal),
+  draw: (id, { secret, round, ply, action }, signal) =>
+    request(`${gamePath(id)}/draw`, { secret, round, ply, action }, signal),
+  resign: (id, { secret, round }, signal) =>
+    request(`${gamePath(id)}/resign`, { secret, round }, signal),
+  rematch: (id, { secret, round }, signal) =>
+    request(`${gamePath(id)}/rematch`, { secret, round }, signal),
+  leave: (id, { secret, round }, signal) =>
+    request(`${gamePath(id)}/leave`, { secret, round }, signal),
 };

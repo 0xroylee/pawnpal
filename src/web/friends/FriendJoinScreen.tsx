@@ -1,3 +1,5 @@
+import { Home } from "lucide-react";
+import { IconButton } from "../ui/IconButton.js";
 import { animals, type Animal } from "../../shared/friends/types.js";
 import { t } from "../i18n/t.js";
 import { ProfileAvatar } from "../screens/ProfileScreens.js";
@@ -11,6 +13,7 @@ export function FriendJoinScreen({
   reconnecting,
   onAnimal,
   onJoin,
+  onHome,
 }: {
   host: Animal;
   animal?: Animal;
@@ -18,10 +21,18 @@ export function FriendJoinScreen({
   reconnecting?: boolean;
   onAnimal: (animal: Animal) => void;
   onJoin: () => void;
+  onHome: () => void;
 }) {
   const name = t(`library.avatar.${host}`);
   return (
     <main className="pp-app pp-hero pp-friend-start">
+      <IconButton
+        className="pp-friend-start__home"
+        label={t("friends.home")}
+        onPress={onHome}
+      >
+        <Home aria-hidden="true" />
+      </IconButton>
       <div className="pp-friend-versus">
         <div>
           <ProfileAvatar avatar={host} />
