@@ -1,3 +1,4 @@
+import type { Animal, GameView } from "../../shared/friends/types.js";
 import type {
   RephraseRequestInput,
   RephraseResult,
@@ -105,11 +106,49 @@ export type CoachClient = {
   ) => Promise<RephraseResult>;
 };
 
+export type FriendGameRequest = { secret: string; round: number };
+export type FriendsClient = {
+  createInvite: (animal: Animal) => Promise<{
+    code: string;
+    gameId: string;
+    secret: string;
+    view: GameView;
+  }>;
+  lookup: (code: string) => Promise<{ hostAnimal: Animal }>;
+  join: (
+    code: string,
+    animal: Animal,
+  ) => Promise<{ gameId: string; secret: string; view: GameView }>;
+  cancel: (code: string, secret: string) => Promise<void>;
+  state: (gameId: string, secret: string) => Promise<GameView>;
+  events: (
+    gameId: string,
+    secret: string,
+    onState: (view: GameView) => void,
+    onError: () => void,
+  ) => Promise<EventSource>;
+  move: (
+    gameId: string,
+    input: FriendGameRequest & { ply: number; uci: string },
+  ) => Promise<GameView>;
+  draw: (
+    gameId: string,
+    input: FriendGameRequest & {
+      ply: number;
+      action: "offer" | "accept" | "decline";
+    },
+  ) => Promise<GameView>;
+  resign: (gameId: string, input: FriendGameRequest) => Promise<GameView>;
+  rematch: (gameId: string, input: FriendGameRequest) => Promise<GameView>;
+  leave: (gameId: string, input: FriendGameRequest) => Promise<GameView>;
+};
+
 export type Backend = {
   health: () => Promise<Health>;
   library: LibraryClient;
   parent: ParentClient;
   coach: CoachClient;
   network: () => Promise<{ showBanner: boolean }>;
-  capabilities: { profiles: boolean };
+  friends: FriendsClient;
+  capabilities: { profiles: boolean; friends: boolean };
 };

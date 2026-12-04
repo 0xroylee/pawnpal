@@ -199,3 +199,48 @@ test("a reissued code refers only to its new invite", async () => {
     }
   });
 });
+
+test("code keypad reports wrong, used and expired invites", async ({
+  browser,
+}) => {
+  await withPrivateServer(async (baseURL) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const request = context.request;
+      const used = await createInvite(request);
+      await joinInvite(request, used.code);
+      const expired = await createInvite(request);
+      await advanceClock(request, expired.gameId, 86_400_001);
+      const wrong = ["999999", "999998", "999997"].find(
+        (code) => code !== used.code && code !== expired.code,
+      )!;
+      const page = await context.newPage();
+      await page.goto("/play/");
+      await page.getByRole("button", { name: "Play a friend" }).click();
+      await page.getByRole("button", { name: "Fox", exact: true }).click();
+      await page.getByRole("button", { name: "I have a code" }).click();
+      for (const [code, message] of [
+        [wrong, "That code didn't work. Check it with your friend."],
+        [used.code, "This invite was already used."],
+        [expired.code, "That code didn't work. Check it with your friend."],
+      ]) {
+        for (const digit of code)
+          await page.getByRole("button", { name: digit, exact: true }).click();
+        await expect(page.getByRole("alert")).toHaveText(message);
+        await expect(page.locator(".pp-friend-code span")).toHaveText([
+          "·",
+          "·",
+          "·",
+          "·",
+          "·",
+          "·",
+        ]);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+});
