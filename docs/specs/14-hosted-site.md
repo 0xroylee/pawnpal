@@ -39,9 +39,9 @@ A parent who hears about Pawnpal can read what it is, let their kid play a real 
 
 ## Design
 
-**Backend seam.** `src/web/backend/types.ts` defines `Backend`: `health`, `library`, `coach`, `network` and `capabilities`. `http.ts` holds the fetch code that used to live in `game/libraryClient.ts`. That module now re-exports from `backend/index.ts`, which picks a backend at build time from `import.meta.env.VITE_PAWNPAL_BACKEND`. Spec 15 removed `Backend.parent` and `parent/client.ts`. The npm build leaves it unset and gets `http.ts`. The site build sets it to `browser`.
+**Backend seam.** `src/web/backend/types.ts` defines `Backend`: `health`, `library`, `coach`, `network` and `capabilities`, with `friends` added by spec 16. `http.ts` holds the fetch code that used to live in `game/libraryClient.ts`. That module now re-exports from `backend/index.ts`, which picks a backend at build time from `import.meta.env.VITE_PAWNPAL_BACKEND`. Spec 15 removed `Backend.parent` and `parent/client.ts`. The npm build leaves it unset and gets `http.ts`. The site build sets it to `browser`.
 
-`browser.ts` answers without a network. `listProfiles` returns no profiles, the coach is disabled and the network banner is off. Every call the demo can't reach rejects. `capabilities.profiles` is false, and `App.tsx` uses it to start on the picker, skip the profile list, send Home to the picker and pass the install link to the result screen.
+`browser.ts` answers computer-demo calls to `health`, `library`, `coach`, `network` and `capabilities` without a network. `listProfiles` returns no profiles, the coach is disabled and the network banner is off. Every call the demo can't reach rejects. `capabilities.profiles` is false, and `App.tsx` uses it to start on the picker, skip the profile list, send Home to the picker and pass the install link to the result screen.
 
 **Friend relay.** The site build is the only build where `capabilities.friends` is true. The browser backend implements `Backend.friends` with same-origin `fetch` and `EventSource` against `/api/friends/`; the npm backend rejects it. Spec 16 owns the relay, its routes and its tests. Nothing on the landing page or in a computer game against Stockfish calls it.
 

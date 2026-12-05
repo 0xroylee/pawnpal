@@ -92,7 +92,7 @@ After a game Pip walks through up to five key moments. Past games open the same 
 
 ## Coach rephrasing with a local model
 
-A parent connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After 3 failures in a row the circuit breaker pauses the coach, and it uses the built-in wording until the server restarts. Saving settings, `--off`, `reset`, a status refresh and a valid `POST /api/coach/rephrase` do not clear it. Status reports enabled and paused, plus the timeout, never the count. A tab sends a rephrase request only while its cached status says enabled and not paused (spec 15).
+A parent connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After 3 failures in a row the circuit breaker pauses the coach, and calls entering after the trip use the built-in wording until the server restarts. Saving settings, `--off`, `reset`, a status refresh and a valid `POST /api/coach/rephrase` do not clear it. Status reports enabled and paused, plus the timeout, never the count. A tab sends a rephrase request only while its cached status says enabled and not paused (spec 15).
 
 - Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker, `recommended-models.json`), `/api/coach/rephrase` in `src/server/parent/routes.ts`
 - Shared rules: `src/shared/coach/promptBuilder.ts`, `src/shared/coach/validateRephrase.ts`, `src/shared/coach/pieceWords.ts`

@@ -62,7 +62,7 @@ A profile has no name and no age. Its label is the animal's name from the langua
 - After a decline, there's no new suggestion until another full streak.
 - The level never changes without a tap.
 
-**Migration from localStorage.** Sound and level settings from specs 01–02 move into the first profile the browser creates.
+**Migration from localStorage.** Sound and level settings from specs 01–02 move into the first profile the browser creates. Each later profile starts at level 1 with sound on, regardless of the guest settings.
 
 ## Out of scope
 
