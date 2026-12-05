@@ -34,6 +34,8 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
   const reserved = new Set([
     "UPSTASH_REDIS_REST_URL",
     "UPSTASH_REDIS_REST_TOKEN",
+    "KV_REST_API_URL",
+    "KV_REST_API_TOKEN",
     "FRIENDS_RATE_SALT",
   ]);
   for (const key of Object.keys(env)) {
@@ -50,7 +52,25 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
   const missingResponses: { status: number; body: string }[] = JSON.parse(
     missing.stdout,
   );
-  expect(missingResponses[0]?.status).toBe(503);
+  expect(missingResponses[0]).toEqual({
+    status: 503,
+    body: '{"error":"unavailable"}',
+  });
+  const halfConfigured = await run(
+    process.execPath,
+    ["--experimental-strip-types", "--input-type=module", "--eval", program],
+    {
+      env: {
+        ...env,
+        KV_REST_API_URL: "http://fake.invalid",
+        FRIENDS_RATE_SALT: "fake-salt",
+      },
+    },
+  );
+  expect(JSON.parse(halfConfigured.stdout)).toEqual([
+    { status: 503, body: '{"error":"unavailable"}' },
+  ]);
+  expect(halfConfigured.stderr).not.toContain("fake-salt");
 
   const requests: {
     authorization: string | undefined;
@@ -289,6 +309,50 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
       expect(response.body).not.toContain(token);
       expect(response.body).not.toContain(invite.secret);
     }
+    outcomeRecord = undefined;
+    for (const config of [
+      {
+        KV_REST_API_URL: `http://127.0.0.1:${location.port}`,
+        KV_REST_API_TOKEN: token,
+      },
+      {
+        UPSTASH_REDIS_REST_URL: `http://127.0.0.1:${location.port}`,
+        UPSTASH_REDIS_REST_TOKEN: token,
+        KV_REST_API_URL: "http://fake.invalid",
+        KV_REST_API_TOKEN: "fake-fallback-token",
+      },
+    ]) {
+      requests.length = 0;
+      const configured = await run(
+        process.execPath,
+        [
+          "--experimental-strip-types",
+          "--input-type=module",
+          "--eval",
+          program,
+        ],
+        {
+          env: {
+            ...env,
+            ...config,
+            FRIENDS_RATE_SALT: "fake-salt",
+            PAWNPAL_TEST_SCENARIO: "configured",
+          },
+        },
+      );
+      const configuredResponses: { status: number; body: string }[] =
+        JSON.parse(configured.stdout);
+      expect(configuredResponses.map((response) => response.status)).toEqual([
+        201, 404, 500, 500,
+      ]);
+      expect(JSON.parse(configuredResponses[0]!.body).secret).toBeTruthy();
+      expect(requests).toHaveLength(6);
+      for (const request of requests) {
+        expect(request.authorization).toBe(`Bearer ${token}`);
+      }
+      expect(configured.stderr).not.toContain(token);
+      expect(configured.stderr).not.toContain("fake-fallback-token");
+    }
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
@@ -326,6 +390,8 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
       [
         "UPSTASH_REDIS_REST_URL",
         "UPSTASH_REDIS_REST_TOKEN",
+        "KV_REST_API_URL",
+        "KV_REST_API_TOKEN",
         "FRIENDS_RATE_SALT",
       ].includes(key.toUpperCase())
     )

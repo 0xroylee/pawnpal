@@ -4,8 +4,9 @@ import { handle } from "hono/vercel";
 import { friendRoutes } from "../src/server/friends/routes.ts";
 import { createUpstashStore } from "../src/server/friends/upstashStore.ts";
 
-const url = process.env.UPSTASH_REDIS_REST_URL;
-const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const token =
+  process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 const salt = process.env.FRIENDS_RATE_SALT;
 const app = new Hono();
 
