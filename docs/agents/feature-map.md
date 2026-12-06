@@ -12,7 +12,7 @@ Each feature a kid or parent can see, with the spec that defines it and the code
 | [Profiles and saved games](#profiles-and-saved-games)             | Both   | [06](../specs/06-profiles-and-saved-data.md)           |
 | [Post-game review](#post-game-review)                             | Kid    | [07](../specs/07-post-game-review.md)                  |
 | [Coach rephrasing with a local model](#coach-rephrasing-with-a-local-model) | Parent | [08](../specs/08-llm-rephrasing.md)          |
-| [Setup wizard and Parent settings](#setup-wizard-and-parent-settings) | Parent | [09](../specs/09-setup-wizard-and-parent-area.md)  |
+| [First run and grown-up commands](#first-run-and-grown-up-commands) | Parent | [15](../specs/15-remove-parent-mode.md)            |
 | [Pip, stars, badges and read-aloud](#pip-stars-badges-and-read-aloud) | Kid | [10](../specs/10-pip-rewards-voice.md)               |
 | [Play on a tablet or phone](#play-on-a-tablet-or-phone)                             | Both   | [11](../specs/11-tablet-mode.md)                       |
 | [Install from npm](#install-from-npm)                             | Parent | [12](../specs/12-release.md)                           |
@@ -93,7 +93,7 @@ After a game Pip walks through up to five key moments. Past games open the same 
 
 ## Coach rephrasing with a local model
 
-A parent connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure.
+A parent connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After 3 failures in a row the circuit breaker pauses the coach, and calls entering after the trip use the built-in wording until the server restarts. Saving settings, `--off`, `reset`, a status refresh and a valid `POST /api/coach/rephrase` do not clear it. Status reports enabled and paused, plus the timeout, never the count. A tab sends a rephrase request only while its cached status says enabled and not paused (spec 15).
 
 - Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker, `recommended-models.json`), `/api/coach/rephrase` in `src/server/parent/routes.ts`
 - Shared rules: `src/shared/coach/promptBuilder.ts`, `src/shared/coach/validateRephrase.ts`, `src/shared/coach/pieceWords.ts`
@@ -101,9 +101,9 @@ A parent connects Ollama or another OpenAI-compatible server and Pip's lines get
 - Measurements: [docs/llm-models.md](../llm-models.md)
 - Tests: `src/server/llm/mockOpenAi.ts`, `tests/e2e/llm.spec.ts`
 
-## Setup wizard and Parent settings
+## First run and grown-up commands
 
-The first run asks for a parent PIN, a kid profile, and optionally a coach model. Settings, data export and network mode sit behind the PIN.
+Spec 15 removes the wizard, the parent area and the PIN. The first run opens on the player picker, and the coach model, Wi-Fi access, reset and player removal are terminal commands. The code below is what runs at the moment; the build for spec 15 replaces it and updates this list.
 
 - Gate: `src/server/parent/gate.ts`, `src/server/parent/routes.ts`
 - Screens: `src/web/parent/ParentScreen.tsx`, `CoachSettings.tsx`, `NetworkSettings.tsx`, wizard flow in `src/web/App.tsx`
@@ -121,7 +121,7 @@ Pip has five moods. Each game ends with 0 to 3 stars and sometimes a badge. Coac
 
 ## Play on a tablet or phone
 
-The parent turns on Wi-Fi access and the tablet scans a QR code. The tablet runs its own engine against the same profiles.
+The parent starts with `--lan` and the tablet scans a QR code (spec 15). The tablet runs its own engine against the same profiles.
 
 - Server: `src/server/network.ts` (`requestAllowed`, `lanUrls`), network routes in `src/server/parent/routes.ts`
 - Screen: `src/web/parent/NetworkSettings.tsx`

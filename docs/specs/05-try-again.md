@@ -11,7 +11,7 @@ When the kid makes a mistake or blunder, they can take it back and look again. T
 - Try-again states in the game reducer.
 - Nudge and reveal UI in the coach bubble: buttons, arrow, the piece animating back on undo.
 - Per-move attempt records saved with the game.
-- A per-profile setting, "Offer Try again" (on by default). The setting is stored in spec 06 and exposed to parents in spec 09; before then it's a constant.
+- A per-profile setting, "Offer Try again" (on by default). Spec 06 stores it and copies it into each new game. No screen changes it in v1 (spec 15 removed the parent area); the dev-only `tryAgain=off` extra parameter on a dev start with a valid `fen` turns it off for one game in tests.
 
 ## Out of scope
 
