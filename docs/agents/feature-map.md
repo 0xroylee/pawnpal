@@ -151,13 +151,16 @@ A parent reads the landing page and copies `npx pawnpal`. A kid plays the guest 
 
 ## Play a friend online
 
-Two kids play on the hosted site after a grown-up checks the invite. This feature is planned in [spec 16](../specs/16-play-a-friend-online.md); it is not built yet and is not in the installed app.
+Two kids will play on the hosted site after a grown-up checks the invite. The relay logic is built, but the hosted function and screens are not. [Spec 16](../specs/16-play-a-friend-online.md) defines the feature, which is not in the installed app.
 
-- Shared types, planned: `src/shared/friends/types.ts`
-- Relay, planned: `src/server/friends/` (`friendGame.ts`, `routes.ts`, `schemas.ts`, `store.ts`, `memoryStore.ts`, `upstashStore.ts`, `fault.ts`), `api/friends/[[...route]].ts`, and the functions block in `vercel.json`
-- Client and screens, planned: `src/web/friends/`, `FriendStartScreen`, `GrownUpCheck`, `ShareInvite`, `JoinScreen`, the friend strip in `GameScreen`, and `FriendResultScreen`
-- Test server and projects, planned: `scripts/serve-friends.mjs`, `friends` and `friends-webkit` in `playwright.config.ts`
-- Tests, planned: `tests/e2e/friends/` (`start.spec.ts`, `invite.spec.ts`, `join.spec.ts`, `join-code.spec.ts`, `rate-limit.spec.ts`, `play.spec.ts`, `clock.spec.ts`, `draw.spec.ts`, `result.spec.ts`, `rematch.spec.ts`, `resume.spec.ts`, `review.spec.ts`, `friend-layout.spec.ts`, `installed-server.spec.ts`, `helpers.ts`); `tests/e2e/site/landing.spec.ts` gains a privacy check
+- Shared types: `src/shared/friends/types.ts`
+- Relay: `src/server/friends/` (`friendGame.ts`, `routes.ts`, `schemas.ts`, `store.ts`, `memoryStore.ts`, `fault.ts`)
+- Hosted relay, planned: `src/server/friends/upstashStore.ts`, `api/friends/[[...route]].ts`, and a functions block for Vercel
+- Client and screens, planned: `src/web/friends/`, `FriendStartScreen`, `GrownUpCheck`, `ShareInvite`, `JoinScreen`, the friend strip, and `FriendResultScreen`; the site backend friend capability is also planned
+- Test server and projects: `scripts/serve-friends.mjs`, `friends` and `friends-webkit` in `playwright.config.ts`
+- API-level tests: `tests/e2e/friends/` (`clock.spec.ts`, `draw.spec.ts`, `join-code.spec.ts`, `play.spec.ts`, `rate-limit.spec.ts`, `rematch.spec.ts`, `helpers.ts`)
+- Remaining tests, planned: `tests/e2e/friends/start.spec.ts`, `tests/e2e/friends/invite.spec.ts`, `tests/e2e/friends/join.spec.ts`, `tests/e2e/friends/result.spec.ts`, `tests/e2e/friends/resume.spec.ts`, `tests/e2e/friends/review.spec.ts`, `tests/e2e/friends/friend-layout.spec.ts`, `tests/e2e/friends/installed-server.spec.ts`
+- The privacy check still needs to be added to `tests/e2e/site/landing.spec.ts`.
 
 ## Pip voice model training
 
