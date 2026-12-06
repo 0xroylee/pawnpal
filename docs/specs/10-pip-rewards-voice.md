@@ -46,7 +46,7 @@ Give kids a reason to come back: a friendly coach character, a small reward afte
 **Read-aloud**
 - Uses the Web Speech API (`speechSynthesis`), preferring a local English voice (`voice.localService`). Rate 0.95, pitch 1.1.
 - Reads coach messages, hints, review text (one moment at a time) and badge announcements. A new message cancels the one being spoken.
-- A speaker button on the bubble mutes for the profile, and the setting persists. The parent sets the default per profile.
+- A speaker button on the bubble mutes for the profile, and the setting persists. Read-aloud is on for a new profile.
 - If no voice is available, the speaker button is hidden.
 - iOS Safari only allows speech after a user gesture, so the first tap on "Play" unlocks it.
 
