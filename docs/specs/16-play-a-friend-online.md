@@ -267,6 +267,8 @@ Lines the table can't hold:
 
 The `vercel.json` rewrite routes `/api/friends/(.*)` to `api/friends.ts`. This remains unverified until the owner's first deploy: a catch-all file is documented for Next.js, not clearly for plain `api/` functions on this framework-less build.
 
+The function's `includeFiles` glob ships its relative source imports alongside it for Node's TypeScript stripping.
+
 ## Acceptance criteria
 
 1. On `/play/` the picker shows "Play a friend". The installed app at `/` never shows it, and neither does a server started with `--lan` (the home-network mode of spec 11) when its picker is opened over the network address.
