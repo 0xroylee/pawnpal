@@ -11,20 +11,20 @@ Each feature a kid or parent can see, with the spec that defines it and the code
 | [Try again and Show me](#try-again-and-show-me)                   | Kid    | [05](../specs/05-try-again.md)                         |
 | [Profiles and saved games](#profiles-and-saved-games)             | Both   | [06](../specs/06-profiles-and-saved-data.md)           |
 | [Post-game review](#post-game-review)                             | Kid    | [07](../specs/07-post-game-review.md)                  |
-| [Coach rephrasing with a local model](#coach-rephrasing-with-a-local-model) | Parent | [08](../specs/08-llm-rephrasing.md)          |
-| [First run and grown-up commands](#first-run-and-grown-up-commands) | Parent | [15](../specs/15-remove-parent-mode.md)            |
+| [Coach rephrasing with a local model](#coach-rephrasing-with-a-local-model) | Both | [08](../specs/08-llm-rephrasing.md)          |
+| [First run and grown-up commands](#first-run-and-grown-up-commands) | Both | [15](../specs/15-remove-parent-mode.md)            |
 | [Pip, stars, badges and read-aloud](#pip-stars-badges-and-read-aloud) | Kid | [10](../specs/10-pip-rewards-voice.md)               |
 | [Play on a tablet or phone](#play-on-a-tablet-or-phone)                             | Both   | [11](../specs/11-tablet-mode.md)                       |
 | [Install from npm](#install-from-npm)                             | Parent | [12](../specs/12-release.md)                           |
 | [Try Pawnpal on the website](#try-pawnpal-on-the-website)         | Both   | [14](../specs/14-hosted-site.md)                       |
-| [Play a friend online](#play-a-friend-online) | Kid | [16](../specs/16-play-a-friend-online.md) |
+| [Play a friend online](#play-a-friend-online)                     | Kid   | [16](../specs/16-play-a-friend-online.md)               |
 | [Pip voice model training](#pip-voice-model-training)             | Maintainers | [13](../specs/13-train-coach-model.md)            |
 
 ## Start the app and play a game
 
 The parent runs `npx pawnpal` and the browser opens. The kid picks a color and plays a full legal game with move sounds, a move list, promotion, resign and a celebration screen.
 
-- CLI: `bin/pawnpal.js` (Node version check), `src/server/cli.ts` (flags `--port`, `--no-open`, `--lan`, and the `reset-pin` command), `src/server/main.ts`
+- CLI: `bin/pawnpal.js` (Node version check), `src/server/cli.ts` (flags `--port`, `--no-open`, `--lan`, and the `reset-pin` command, removed by spec 15), `src/server/main.ts`
 - Server: `src/server/app.ts` (static files, COOP and COEP headers, `/api/health`)
 - Game: `src/web/game/reducer.ts`, `src/web/game/rules.ts`, `src/web/game/useOpponent.ts`
 - Board: `src/web/board/` (`Board`, `PromotionPicker`, `selection.ts`, `pieces.tsx`)
@@ -46,7 +46,7 @@ Eight named levels, Sleepy Snail to Dragon. The app suggests a change after a st
 
 ## Move grading
 
-Every kid move gets a grade within about a second: best, good, inaccuracy, mistake or blunder. The kid sees great, good, oops and big oops.
+In computer games every kid move gets a grade within about a second: best, good, inaccuracy, mistake or blunder. The kid sees great, good, oops and big oops. In friend games each phone grades its own kid's moves privately and shows no grade during play (spec 16).
 
 - Grading: `src/web/coach/grade.ts`, `gradeConfig.ts`, `winChance.ts`, `analysisPipeline.ts`
 - Hook: `src/web/game/useGrading.ts`
@@ -55,7 +55,7 @@ Every kid move gets a grade within about a second: best, good, inaccuracy, mista
 
 ## Pip explains mistakes and gives hints
 
-After a mistake or blunder Pip says what went wrong in one or two sentences and marks the board. The Hint button has three tiers.
+In computer games, after a mistake or blunder Pip says what went wrong in one or two sentences and marks the board. The Hint button has three tiers. Friend games show no coaching or hints during play (spec 16).
 
 - Facts: `src/web/coach/detectors/` (one file per fact kind, registry in `index.ts`, ordering in `priority.ts`)
 - Board math: `src/web/coach/see.ts`, `material.ts`, `boardQueries.ts`
@@ -67,7 +67,7 @@ After a mistake or blunder Pip says what went wrong in one or two sentences and 
 
 ## Try again and Show me
 
-After a mistake the kid can take the move back and look again, keep the move, or ask Pip to show the better one. The answer appears after a second miss or on Show me.
+In computer games, after a mistake the kid can take the move back and look again, keep the move, or ask Pip to show the better one. The answer appears after a second miss or on Show me. Friend play has no Try again (spec 16).
 
 - State: `TRY_AGAIN`, `SHOW_ME`, `KEEP_MOVE` and `REVEAL_OK` in `src/web/game/reducer.ts`, nudge and reveal modes in `src/web/coach/coachState.ts`
 - Buttons: retry actions in `src/web/screens/CoachBubble.tsx`
@@ -93,17 +93,17 @@ After a game Pip walks through up to five key moments. Past games open the same 
 
 ## Coach rephrasing with a local model
 
-A parent connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After 3 failures in a row the circuit breaker pauses the coach, and calls entering after the trip use the built-in wording until the server restarts. Saving settings, `--off`, `reset`, a status refresh and a valid `POST /api/coach/rephrase` do not clear it. Status reports enabled and paused, plus the timeout, never the count. A tab sends a rephrase request only while its cached status says enabled and not paused (spec 15).
+A grown-up connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After 3 failures in a row the circuit breaker pauses the coach. Today, saving settings or resetting clears the breaker. Spec 15 adds `npx pawnpal coach` and keeps the breaker paused until the server restarts, even after settings changes or reset. Status reports enabled and paused, plus the timeout, never the count. A tab sends a rephrase request only while its cached status says enabled and not paused (spec 15).
 
-- Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker, `recommended-models.json`), `/api/coach/rephrase` in `src/server/parent/routes.ts`
+- Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker, `recommended-models.json`), `/api/coach/rephrase` in `src/server/parent/routes.ts` (moved by spec 15; do not extend the parent routes)
 - Shared rules: `src/shared/coach/promptBuilder.ts`, `src/shared/coach/validateRephrase.ts`, `src/shared/coach/pieceWords.ts`
-- Client: `src/web/game/useRephrasedMessage.ts`, `src/web/parent/client.ts` over `src/web/backend/http.ts`
+- Client: `src/web/game/useRephrasedMessage.ts`, `src/web/parent/client.ts` (removed by spec 15; do not extend it) over `src/web/backend/http.ts`
 - Measurements: [docs/llm-models.md](../llm-models.md)
 - Tests: `src/server/llm/mockOpenAi.ts`, `tests/e2e/llm.spec.ts`
 
 ## First run and grown-up commands
 
-Spec 15 removes the wizard, the parent area and the PIN. The first run opens on the player picker, and the coach model, Wi-Fi access, reset and player removal are terminal commands. The code below is what runs at the moment; the build for spec 15 replaces it and updates this list.
+Spec 15 removes the wizard, the parent area and the PIN. The first run opens on the player picker, and the coach model, Wi-Fi access, reset and player removal are terminal commands. The code below is what runs at the moment; the build for spec 15 replaces it and updates this list. Do not extend it.
 
 - Gate: `src/server/parent/gate.ts`, `src/server/parent/routes.ts`
 - Screens: `src/web/parent/ParentScreen.tsx`, `CoachSettings.tsx`, `NetworkSettings.tsx`, wizard flow in `src/web/App.tsx`
@@ -112,7 +112,7 @@ Spec 15 removes the wizard, the parent area and the PIN. The first run opens on 
 
 ## Pip, stars, badges and read-aloud
 
-Pip has five moods. Each game ends with 0 to 3 stars and sometimes a badge. Coach messages can be read aloud, and the kid can mute them.
+Pip has five moods. Each computer game ends with 0 to 3 stars and sometimes a badge. Coach messages can be read aloud, and the kid can mute them.
 
 - Pip: `src/web/screens/Pip.tsx`, art in `design/assets/pip/`
 - Rewards: `src/shared/game/rewards.ts` (`starsForGame`, `gameBadges`), `src/web/screens/Rewards.tsx`
@@ -123,8 +123,8 @@ Pip has five moods. Each game ends with 0 to 3 stars and sometimes a badge. Coac
 
 The parent starts with `--lan` and the tablet scans a QR code (spec 15). The tablet runs its own engine against the same profiles.
 
-- Server: `src/server/network.ts` (`requestAllowed`, `lanUrls`), network routes in `src/server/parent/routes.ts`
-- Screen: `src/web/parent/NetworkSettings.tsx`
+- Server: `src/server/network.ts` (`requestAllowed`, `lanUrls`), `GET /api/network` and the Wi-Fi switch `PUT /api/parent/settings/network` in `src/server/parent/routes.ts` (spec 15 keeps and changes `GET /api/network` and replaces the switch with `npx pawnpal --lan`; do not extend the parent routes)
+- Screen: `src/web/parent/NetworkSettings.tsx` (removed by spec 15; do not extend it)
 - Home screen install: `public/pawnpal.webmanifest`, `public/icons/`
 - Layout: the phone media queries in `src/web/styles/app.css`, the kid-row and quiet-strip classes in `src/web/screens/GameScreen.tsx`.
 - Tests: `tests/e2e/phone.spec.ts`, `tests/e2e/result.spec.ts`, `src/server/network.test.ts`, `tests/e2e/tablet.spec.ts` and its snapshots, `layout.spec.ts`
@@ -149,6 +149,17 @@ A parent reads the landing page and copies `npx pawnpal`. A kid plays the guest 
 - Hosting: `vercel.json` for the Vercel build settings and headers
 - Tests: `scripts/serve-site.mjs`, the `site` project in `playwright.config.ts`, `tests/e2e/site/`
 
+## Play a friend online
+
+Two kids use the hosted site to share an invite, play, rematch and privately review their own moves. [Spec 16](../specs/16-play-a-friend-online.md) defines it, including the grown-up check before an invite; it is not in the installed app.
+
+- Shared types: `src/shared/friends/types.ts`
+- Relay: `src/server/friends/` (`friendGame.ts`, `routes.ts`, `schemas.ts`, `store.ts`, `memoryStore.ts`, `upstashStore.ts`, `fault.ts`)
+- Hosting: `api/friends.ts` and the functions block and rewrite in `vercel.json`
+- Phone flow and private analysis: `src/web/friends/` (`friendMachine.ts`, `useFriendGame.ts`, `client.ts`, `useFriendAnalysis.ts`, `FriendStartScreen`, `GrownUpCheck`, `ShareInvite`, `JoinScreen`, `FriendJoinScreen`, `FriendGameScreen`, `FriendClock`, `FriendResultScreen`, `FriendReviewScreen`), and the friend entry in `src/web/App.tsx`
+- Local relay for development and tests: `scripts/serve-friends.mjs`
+- Tests: the `friends` and `friends-webkit` projects in `playwright.config.ts`, `tests/e2e/friends/`; friend privacy text in `tests/e2e/site/landing.spec.ts`
+
 ## Pip voice model training
 
 Maintainers measure base models and fine-tune `pawnpal-pip`. None of it ships in the npm package.
@@ -157,11 +168,3 @@ Maintainers measure base models and fine-tune `pawnpal-pip`. None of it ships in
 - Shared rules: the same prompt builder and validator as rephrasing
 - Tests: `tests/integration/model-baseline.test.ts`
 
-## Play a friend online
-
-Two kids use the hosted site to share an invite, play, rematch and privately review their own moves.
-
-- Relay: `src/server/friends/`, `api/friends.ts`
-- Phone flow and private analysis: `src/web/friends/`, friend entry in `src/web/App.tsx`
-- Local relay for development and tests: `scripts/serve-friends.mjs`
-- Tests: the `friends` project in `playwright.config.ts`, `tests/e2e/friends/`
