@@ -8,11 +8,11 @@ Any one of these sends the change back.
 
 - A coach message, grade, arrow or square that doesn't come from engine lines or a chess.js check. Trace one new message end to end, from the detector through the template to the bubble.
 - An LLM reply that can reach the kid without passing `validateRephrase`, or a new code path where the kid waits on the model before seeing the template text.
-- An outbound request other than to the LLM endpoint the grown-up configured in the installed app or the hosted site's same-origin friend relay, or new data in the LLM request or beyond what spec 16 permits in the relay. In the installed app, the kid's name, games and database never leave the machine. The friend relay holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, deleted within an hour of the game's end or after 24 hours for an unused invite. It never receives a name, account, game history, analysis, grade or telemetry.
+- An outbound request other than to the LLM endpoint the grown-up configured in the installed app, the hosted site's same-origin friend relay, or the relay's server-side HTTPS call to its Upstash store, or new data in the LLM request or beyond what spec 16 permits in the relay. Browsers never call Upstash. In the installed app, the kid's name, games and database never leave the machine. The friend relay holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, deleted within an hour of the game's end or after 24 hours for an unused invite. It never receives a name, account, game history, analysis, grade or telemetry.
 - A text field, free-form input, or paste target on a kid screen.
 - A user-facing string outside `src/web/i18n/en.json`, including `aria-label`, `title` and `alt`.
-- An async result that reaches the reducer without a `turnToken` or `gameToken` check.
-- A server route, including a friend route (spec 16), that reads a body without `jsonBody()` and a zod schema. Until spec 15 removes the parent routes and `ParentGate`, a parent route that skips `ParentGate` is also a blocker; do not extend them.
+- A computer-game async result that reaches the reducer without a `turnToken` or `gameToken` check. Friend clients must check the session token and snapshot version, and the round for analysis jobs (spec 16).
+- A server route, including a friend route (spec 16), that reads a body without `jsonBody()` and a zod schema. Until spec 15 removes the parent routes and `ParentGate`, a protected parent route that skips `ParentGate` is also a blocker. Status and unlock are legacy bootstrap exceptions, as is first PIN setup when no PIN exists; do not extend them.
 - A change under `design/assets/pieces/horsey/`, a hand-edited generated file, or a new dependency without updated `THIRD_PARTY_NOTICES`.
 - A test, fixture threshold or validator rule loosened to make the change pass.
 - A test that fabricates, alters or short-circuits a response with `page.route`. Use it only to delay a real request and pass it through unchanged.
@@ -38,7 +38,7 @@ Any one of these sends the change back.
 
 - The code matches its neighbors: named exports, `type` aliases, string unions instead of enums, no `any`, import extensions that match the folder.
 - Chess logic in `src/web/coach/` and `src/shared/` is pure and has no React. Time, randomness, `fetch` and the engine arrive as parameters.
-- Components don't call the engine or `fetch`. They go through hooks and clients in `src/web/game/` and `src/web/parent/`. Spec 15 removes parent mode; until then, do not extend `src/web/parent/`.
+- Components don't call the engine or `fetch`. Computer play goes through hooks and clients in `src/web/game/` and `src/web/parent/`. Spec 16 adds a friend-play hook and client in `src/web/friends/`. Spec 15 removes parent mode; until then, do not extend `src/web/parent/`.
 - CSS uses `var(--pp-*)` tokens and `pp-` class names. No raw hex values.
 - Errors use the domain classes (`LibraryFault`, `EngineError`, `GradingError`, `LlmError`, `ApiError`). Server errors carry an HTTP status.
 - Comments are rare in this codebase. A new one should explain a reason the code can't show.

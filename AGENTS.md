@@ -16,16 +16,16 @@ Read this before you change anything in the repository. It says who Pawnpal is f
 
 ## Scope and audience
 
-Pawnpal is a chess coach for kids. `npx pawnpal` starts an offline local Node server and opens the browser. Stockfish plays the opponent and grades every kid move. Pip the Pawn explains mistakes using facts the engine confirmed. A grown-up can connect an optional local model with `npx pawnpal coach` to reword Pip's lines. The hosted site also offers a guest demo and play with a friend online (specs 14 and 16).
+Pawnpal is a chess coach for kids. `npx pawnpal` starts an offline local Node server and opens the browser. Stockfish plays the opponent and grades every kid move. Pip the Pawn explains mistakes using facts the engine confirmed. A grown-up can connect an optional local model to reword Pip's lines. The `npx pawnpal coach` command arrives with spec 15. The hosted site offers a guest demo; friend play arrives with spec 16's build.
 
 Pawnpal has two audiences.
 
 - Kids, about 6 to 12 years old, who know how the pieces move and play at up to about 1200. They never type. Everything they touch is a button, a piece move or a picker.
-- Parents, who run one terminal command. Their settings are terminal commands, with no parent screen or PIN (spec 15). The current code still has the screen, wizard and PIN until spec 15 lands; do not extend them.
+- Parents, who run one terminal command. Spec 15 moves their settings to terminal commands and removes the parent screen, wizard and PIN. The current code still has them; do not extend them.
 
 This guide is for coding agents and the people who review their work, and it covers the whole repository. For the slice it describes, a spec in `docs/specs/` overrides this guide. If the two disagree, follow the spec and point out the conflict in your summary.
 
-Version 1 leaves out teaching the rules, accounts and sync between computers, puzzles, pins and skewers, clocks, languages other than English, free-form questions to the coach, and native apps. The parent area and PIN are removed (spec 15). Playing a friend online from the hosted site is in scope (spec 16). The overview spec has the full list. Don't build toward any of the excluded features without asking.
+Version 1 leaves out teaching the rules, accounts and sync between computers, puzzles, pins and skewers, clocks against the computer, languages other than English, free-form questions to the coach, and native apps. The parent area and PIN are removed with spec 15. Playing a friend online from the hosted site is in scope and has a fixed three-minute per-move timer (spec 16). The overview spec has the full list. Don't build toward any of the excluded features without asking.
 
 ## Principles
 
@@ -59,14 +59,14 @@ Use American English Bella (`af_bella`) from `hexgrad/Kokoro-82M` v1.0 at revisi
 - Changing the `CoachFact` shape or `COACH_FACT_SCHEMA_VERSION`. Trained models record the schema version they learned.
 - Changing grade thresholds, detector rules, level tables, or anything else that moves calibration results.
 - Changing what the server sends to the LLM endpoint.
-- For spec 16's build only, the owner approved `api/`, the `vercel.json` functions change, the Upstash store and rate-limit salt as Vercel environment variables, `scripts/serve-friends.mjs` dev clock and next-code hooks, and the `/api/friends` routes. Ask about any other change to `api/`, `vercel.json`, the store, the environment variables, or what the relay stores or receives.
+- For spec 16's build only, the owner approved `api/`, the `vercel.json` functions change, building the Upstash store and reading `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `FRIENDS_RATE_SALT`, `scripts/serve-friends.mjs` dev clock and next-code hooks, and the `/api/friends` routes. The owner creates the Upstash database, sets the Vercel environment variables and deploys. Ask about any other change to `api/`, `vercel.json`, the store, the environment variables, or what the relay stores or receives.
 - Editing CI workflows, the release checklist, CLI flags, or the `files` list in `package.json`.
 - Committing, pushing, tagging or publishing.
 
 ### Never
 
 - Let the LLM, or any code other than Stockfish and chess.js, decide a grade, fact, move or square.
-- Add telemetry, analytics, remote fonts, CDNs, or any other network call except to the LLM endpoint the grown-up configured in the installed app or the hosted site's same-origin friend relay (spec 16).
+- Add telemetry, analytics, remote fonts, CDNs, or any other network call except to the LLM endpoint the grown-up configured in the installed app, the hosted site's same-origin friend relay, or the relay's server-side HTTPS call to its Upstash store (spec 16). Browsers never call Upstash.
 - Add a text field to a kid screen.
 - Edit anything under `design/assets/pieces/horsey/`. Those files ship byte-for-byte under CC BY-NC-SA 4.0.
 - Hand-edit generated files: `design/tokens.json`, `design/assets/pip/`, `design/assets/pieces/pawnpal/`, `public/engine/`, `dist/`, `bun.lock`. Run the script that writes them.
@@ -78,7 +78,7 @@ Use American English Bella (`af_bella`) from `hexgrad/Kokoro-82M` v1.0 at revisi
 
 We don't write simple unit tests. We test the real production app end to end.
 
-- Prove every change with a Playwright spec in `tests/e2e/`. Specs run the production build (`bun run build`) served by the real CLI server, `bin/pawnpal.js`, in a real browser: Chrome, plus WebKit for the `tablet` project. The `site` project runs the static site build against `scripts/serve-site.mjs` instead, as spec 14 describes.
+- Prove every change with a Playwright spec in `tests/e2e/`. Specs run the production build (`bun run build`) served by the real CLI server, `bin/pawnpal.js`, in a real browser: Chrome, plus WebKit for the `tablet` project. The `site` project runs the static site build against `scripts/serve-site.mjs` instead, as spec 14 describes. The `friends` and `friends-webkit` projects run `scripts/serve-friends.mjs` with the real relay and its memory store.
 - Don't add `*.test.ts` or `*.test.tsx` files, and don't add cases to the existing ones. That covers components, hooks, CSS rules and helpers.
 - The existing Vitest suites stay and run in CI, including the i18n scan and the coach fixture suites. When a change breaks one, update it to the new behavior without loosening it.
 - Reach a state the way a kid or parent would, or through the setup hooks the server turns on with `PAWNPAL_DEV=1`: the HTTP API, `?fen=` through `openDevFen`, and the replay analyst with recorded engine lines. Use `page.route` only to delay a real request and pass it through unchanged. Never fabricate, alter or short-circuit a response, and don't add test-only code paths to `src/`.

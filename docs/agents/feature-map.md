@@ -46,7 +46,7 @@ Eight named levels, Sleepy Snail to Dragon. The app suggests a change after a st
 
 ## Move grading
 
-Every kid move gets a grade within about a second: best, good, inaccuracy, mistake or blunder. The kid sees great, good, oops and big oops.
+In computer games every kid move gets a grade within about a second: best, good, inaccuracy, mistake or blunder. The kid sees great, good, oops and big oops. In friend games each phone grades its own kid's moves privately and shows no grade during play (spec 16).
 
 - Grading: `src/web/coach/grade.ts`, `gradeConfig.ts`, `winChance.ts`, `analysisPipeline.ts`
 - Hook: `src/web/game/useGrading.ts`
@@ -55,7 +55,7 @@ Every kid move gets a grade within about a second: best, good, inaccuracy, mista
 
 ## Pip explains mistakes and gives hints
 
-After a mistake or blunder Pip says what went wrong in one or two sentences and marks the board. The Hint button has three tiers.
+In computer games, after a mistake or blunder Pip says what went wrong in one or two sentences and marks the board. The Hint button has three tiers. Friend games show no coaching or hints during play (spec 16).
 
 - Facts: `src/web/coach/detectors/` (one file per fact kind, registry in `index.ts`, ordering in `priority.ts`)
 - Board math: `src/web/coach/see.ts`, `material.ts`, `boardQueries.ts`
@@ -93,11 +93,11 @@ After a game Pip walks through up to five key moments. Past games open the same 
 
 ## Coach rephrasing with a local model
 
-A grown-up connects Ollama or another OpenAI-compatible server with `npx pawnpal coach` and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After 3 failures in a row the circuit breaker pauses the coach, and calls entering after the trip use the built-in wording until the server restarts. Saving settings, `--off`, `reset`, a status refresh and a valid `POST /api/coach/rephrase` do not clear it. Status reports enabled and paused, plus the timeout, never the count. A tab sends a rephrase request only while its cached status says enabled and not paused (spec 15).
+A grown-up connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After 3 failures in a row the circuit breaker pauses the coach. Today, saving settings or resetting clears the breaker. Spec 15 adds `npx pawnpal coach` and keeps the breaker paused until the server restarts, even after settings changes or reset. Status reports enabled and paused, plus the timeout, never the count. A tab sends a rephrase request only while its cached status says enabled and not paused (spec 15).
 
 - Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker, `recommended-models.json`), `/api/coach/rephrase` in `src/server/parent/routes.ts` (moved by spec 15; do not extend the parent routes)
 - Shared rules: `src/shared/coach/promptBuilder.ts`, `src/shared/coach/validateRephrase.ts`, `src/shared/coach/pieceWords.ts`
-- Client: `src/web/game/useRephrasedMessage.ts`, `src/web/parent/client.ts` over `src/web/backend/http.ts` (removed by spec 15; do not extend it)
+- Client: `src/web/game/useRephrasedMessage.ts`, `src/web/parent/client.ts` (removed by spec 15; do not extend it) over `src/web/backend/http.ts`
 - Measurements: [docs/llm-models.md](../llm-models.md)
 - Tests: `src/server/llm/mockOpenAi.ts`, `tests/e2e/llm.spec.ts`
 

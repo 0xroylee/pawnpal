@@ -4,7 +4,7 @@ How the system fits together and the rules for what kids see and grown-ups do. T
 
 ## Where code runs
 
-Chess work happens in the browser. The installed app server owns storage, settings and every LLM call.
+Chess work happens in the browser. The installed app server owns storage, settings and gameplay LLM calls. The `npx pawnpal coach` command arrives with spec 15 and makes its own probe and test calls from a separate process.
 
 ```
 Browser (computer or tablet)                  Node server (npx pawnpal)
@@ -18,29 +18,29 @@ Browser (computer or tablet)                  Node server (npx pawnpal)
 
 A tablet runs its own engine, so the server stays small and never analyses positions. API keys stay on the server, and the browser never calls the LLM directly. The installed app's only outbound call goes to the LLM endpoint the grown-up configured.
 
-The hosted site's only server-side piece is the same-origin friend relay (spec 16). The relay code exists under `src/server/friends/`.
+The hosted site's planned server-side piece is the same-origin friend relay (spec 16). The relay code exists under `src/server/friends/`.
 The hosted Vercel function and Upstash store are still planned. The relay holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, and deletes them within an hour of the game's end or after 24 hours for an unused invite. It never receives a name, account, game history, analysis, grade or telemetry. The installed app never calls it.
 
 Code in `src/shared/` runs on both sides. It holds the game record, review moments, rewards, the `CoachFact` types, the prompt builder and the rephrase validator. The training pipeline in `training/` imports the same prompt builder and validator, so a fine-tuned model is judged by the rules the app uses at runtime.
 
 ## The coach pipeline
 
-A kid move turns into Pip's words in these steps. Each one is a separate module with its own tests.
+In computer games, a kid move turns into Pip's words in these steps. Each one is a separate module with its own tests. In friend games, each phone grades its own kid's moves privately and shows no grading or coaching during play (spec 16).
 
 1. `useGrading` asks the analyst engine for MultiPV lines before and after the move. `createAnalysisPipeline` starts the "before" search while the kid is still thinking.
 2. `grade.ts` turns centipawns or mate scores into win chance with `winChance.ts`, takes the drop from the kid's side, and assigns a `Grade` using `gradeConfig.ts`.
 3. The detectors in `coach/detectors/` read the boards and engine lines and return `CoachFact` objects. `see.ts`, `material.ts` and `boardQueries.ts` do the board math. A detector that can't prove its claim from the lines returns nothing.
 4. `priority.ts` picks one fact per message. The `MoveAnalysis` keeps every fact for the post-game review.
 5. `templates.ts` renders the fact with a message key from `en.json`, picks among 2 or 3 variants, and avoids repeating the last one. `annotations.ts` turns the same fact into arrows and rings for `BoardOverlay`.
-6. If the grown-up connected a model with `npx pawnpal coach`, `useRephrasedMessage` posts the fact and template text to `/api/coach/rephrase`. `CoachBrain` builds the prompt, calls the model, and runs `validateRephrase`. The validator rejects replies that mention a square or move outside the fact, give away the better move during a nudge or hint, run past two sentences, or contain URLs or emoji. On a rejected reply, an error, a timeout, or after three failures in a row, the server returns the template text.
+6. If the grown-up connected a model (`npx pawnpal coach` arrives with spec 15), `useRephrasedMessage` posts the fact and template text to `/api/coach/rephrase`. `CoachBrain` builds the prompt, calls the model, and runs `validateRephrase`. The validator rejects replies that mention a square or move outside the fact, give away the better move during a nudge or hint, run past two sentences, or contain URLs or emoji. On a rejected reply, an error, a timeout, or after three failures in a row, the server returns the template text.
 
 The template text is always ready before any LLM call starts. The kid never waits on a model to see what went wrong.
 
 ## Game state
 
-`src/web/game/reducer.ts` owns the game. It wraps chess.js and moves through the `GamePhase` values in `src/shared/game/types.ts`: `setup`, `kidToMove`, `grading`, `nudge`, `reveal`, `opponentToMove` and `over`. Components dispatch actions and never mutate state.
+`src/web/game/reducer.ts` owns the computer game. It wraps chess.js and moves through the `GamePhase` values in `src/shared/game/types.ts`: `setup`, `kidToMove`, `grading`, `nudge`, `reveal`, `opponentToMove` and `over`. Components dispatch actions and never mutate state.
 
-Engine and server replies arrive late and out of order. Every async action carries the `turnToken` or `gameToken` that was current when it started. The reducer ignores a reply whose token no longer matches. A new async action must follow the same rule, or a slow analysis from an old game will land on the new one.
+In computer games, engine and server replies arrive late and out of order. Every async action carries the `turnToken` or `gameToken` that was current when it started. The reducer ignores a reply whose token no longer matches. A new computer-game async action must follow the same rule, or a slow analysis from an old game will land on the new one. The friend client checks a session token for async results, a snapshot version for views and a round guard for analysis jobs (spec 16).
 
 Hooks connect the reducer to the outside: `useOpponent` asks the opponent engine for a move, `useGrading` runs analysis, `useCoach` drives `coachReducer`, and `autosave.ts` writes the game to the server. Components don't talk to the engine.
 
@@ -54,9 +54,9 @@ The eight levels live in `engine/levels.ts`. Below Stockfish's 1320 floor, `choo
 
 ## Storage and settings
 
-The server stores everything in SQLite through the built-in `node:sqlite`, so the package has no native modules. `Library` in `db/library.ts` holds the SQL. Schema changes are numbered files in `db/migrations/`, applied in order at startup. Request and response shapes are zod schemas in `db/schemas.ts`. Errors that should reach the client are `LibraryFault` with an HTTP status.
+The installed app server stores its data in SQLite through the built-in `node:sqlite`, so the package has no native modules. `Library` in `db/library.ts` holds the SQL. Schema changes are numbered files in `db/migrations/`, applied in order at startup. Request and response shapes are zod schemas in `db/schemas.ts`. Errors that should reach the client are `LibraryFault` with an HTTP status. Friend records live in the relay's store (spec 16).
 
-`ParentGate` puts parent routes behind the PIN. Spec 15 removes both; they remain in the code until its build lands, and new work must not extend them. The server listens on `127.0.0.1` by default. Network mode is opt-in, and `requestAllowed` limits it to private addresses.
+`ParentGate` protects parent settings routes with the PIN. Status and unlock are legacy bootstrap exceptions, as is first PIN setup when no PIN exists. Spec 15 removes the parent routes and gate; they remain in the code until its build lands, and new work must not extend them. The server listens on `127.0.0.1` by default. Network mode is opt-in, and `requestAllowed` limits it to private addresses.
 
 ## Kid-facing design rules
 
