@@ -1,3 +1,4 @@
+import type { Animal, GameView } from "../../shared/friends/types.js";
 import type {
   RephraseRequestInput,
   RephraseResult,
@@ -105,11 +106,74 @@ export type CoachClient = {
   ) => Promise<RephraseResult>;
 };
 
+export type FriendGameRequest = { secret: string; round: number };
+export type FriendsClient = {
+  createInvite: (
+    animal: Animal,
+    signal?: AbortSignal,
+  ) => Promise<{
+    code: string;
+    gameId: string;
+    secret: string;
+    view: GameView;
+  }>;
+  lookup: (
+    code: string,
+    signal?: AbortSignal,
+  ) => Promise<{ hostAnimal: Animal }>;
+  join: (
+    code: string,
+    animal: Animal,
+    signal?: AbortSignal,
+  ) => Promise<{ gameId: string; secret: string; view: GameView }>;
+  cancel: (code: string, secret: string, signal?: AbortSignal) => Promise<void>;
+  state: (
+    gameId: string,
+    secret: string,
+    signal?: AbortSignal,
+  ) => Promise<GameView>;
+  events: (
+    gameId: string,
+    secret: string,
+    onState: (view: GameView) => void,
+    onError: () => void,
+  ) => Promise<EventSource>;
+  move: (
+    gameId: string,
+    input: FriendGameRequest & { ply: number; uci: string },
+    signal?: AbortSignal,
+  ) => Promise<GameView>;
+  draw: (
+    gameId: string,
+    input: FriendGameRequest & {
+      ply: number;
+      action: "offer" | "accept" | "decline";
+    },
+    signal?: AbortSignal,
+  ) => Promise<GameView>;
+  resign: (
+    gameId: string,
+    input: FriendGameRequest,
+    signal?: AbortSignal,
+  ) => Promise<GameView>;
+  rematch: (
+    gameId: string,
+    input: FriendGameRequest,
+    signal?: AbortSignal,
+  ) => Promise<GameView>;
+  leave: (
+    gameId: string,
+    input: FriendGameRequest,
+    signal?: AbortSignal,
+  ) => Promise<GameView>;
+};
+
 export type Backend = {
   health: () => Promise<Health>;
   library: LibraryClient;
   parent: ParentClient;
   coach: CoachClient;
   network: () => Promise<{ showBanner: boolean }>;
-  capabilities: { profiles: boolean };
+  friends: FriendsClient;
+  capabilities: { profiles: boolean; friends: boolean };
 };

@@ -42,6 +42,10 @@ async function request<T>(
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+function friendsUnavailable(): Promise<never> {
+  return Promise.reject(new Error("Friend play is unavailable"));
+}
+
 export const httpBackend: Backend = {
   health: () =>
     fetch("/api/health").then((response) => response.json() as Promise<Health>),
@@ -114,5 +118,18 @@ export const httpBackend: Backend = {
     },
   },
   network: () => request<{ showBanner: boolean }>("network"),
-  capabilities: { profiles: true },
+  friends: {
+    createInvite: friendsUnavailable,
+    lookup: friendsUnavailable,
+    join: friendsUnavailable,
+    cancel: friendsUnavailable,
+    state: friendsUnavailable,
+    events: friendsUnavailable,
+    move: friendsUnavailable,
+    draw: friendsUnavailable,
+    resign: friendsUnavailable,
+    rematch: friendsUnavailable,
+    leave: friendsUnavailable,
+  },
+  capabilities: { profiles: true, friends: false },
 };
