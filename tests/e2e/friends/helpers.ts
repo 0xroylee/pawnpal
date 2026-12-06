@@ -138,6 +138,15 @@ export async function advanceClock(
     ).status(),
   ).toBe(200);
 }
+export async function freezeClock(request: APIRequestContext, gameId: string) {
+  expect(
+    (
+      await request.post("/api/friends/dev/clock", {
+        data: { gameId, advanceMs: 0, freeze: true },
+      })
+    ).status(),
+  ).toBe(200);
+}
 export async function withPrivateServer<T>(
   run: (url: string) => Promise<T>,
 ): Promise<T> {

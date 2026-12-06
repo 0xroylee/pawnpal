@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   advanceClock,
   createInvite,
+  freezeClock,
   gamePost,
   gameView,
   joinInvite,
@@ -22,6 +23,7 @@ test("both phones show a silent countdown for the player to move", async ({
       const phones = await twoPhones(browser, url, viewport);
       try {
         const host = await createInvite(phones.host.request);
+        await freezeClock(phones.host.request, host.gameId);
         const guest = await joinInvite(phones.guest.request, host.code);
         for (const [context, player] of [
           [phones.host, host],
@@ -58,8 +60,68 @@ test("both phones show a silent countdown for the player to move", async ({
           await expect(page.locator(".pp-friend-clock:visible")).toHaveCount(0);
           await expect(page.getByText(/^0:\d\d$/)).toHaveCount(0);
         }
-        await advanceClock(phones.host.request, host.gameId, 155_000);
+        const checkRemaining = async (remaining: number) => {
+          const view = await gameView(phones.host.request, host);
+          expect(view.status).toBe("playing");
+          expect(typeof view.deadlineAt).toBe("number");
+          expect(view.deadlineAt! - view.serverTime).toBe(remaining);
+        };
+        const armClockObservers = async () => {
+          await Promise.all(
+            [hostPage, guestPage].map((page) =>
+              page.evaluate(() => {
+                const state = window as unknown as {
+                  firstClockText?: string;
+                  clockObserver?: MutationObserver;
+                };
+                state.clockObserver?.disconnect();
+                state.firstClockText = undefined;
+                const capture = () => {
+                  if (state.firstClockText !== undefined) return;
+                  for (const element of document.querySelectorAll(
+                    ".pp-friend-clock__time",
+                  )) {
+                    // Ignore hidden duplicates, including the portrait top-bar clock.
+                    const visible = element.checkVisibility
+                      ? element.checkVisibility({ visibilityProperty: true })
+                      : element.getClientRects().length > 0 &&
+                        getComputedStyle(element).visibility !== "hidden";
+                    if (!visible) continue;
+                    const text = element.textContent;
+                    if (text && /^\d+:\d\d$/.test(text)) {
+                      state.firstClockText = text;
+                      break;
+                    }
+                  }
+                };
+                state.clockObserver = new MutationObserver(capture);
+                state.clockObserver.observe(document, {
+                  childList: true,
+                  subtree: true,
+                  characterData: true,
+                });
+                capture();
+              }),
+            ),
+          );
+        };
+        await checkRemaining(180_000);
+        await armClockObservers();
+        await advanceClock(phones.host.request, host.gameId, 155_500);
+        await checkRemaining(24_500);
+        // At 24.5 s, the first frame shows 0:25 (0:24 if over half a second late);
+        // criterion 12’s 25 s ring is shown as 0:25.
         const checkClock = async (hostTurn: boolean) => {
+          for (const page of [hostPage, guestPage])
+            await expect
+              .poll(() =>
+                page.evaluate(
+                  () =>
+                    (window as unknown as { firstClockText?: string })
+                      .firstClockText,
+                ),
+              )
+              .toMatch(/^(0:24|0:25)$/);
           for (const [page, isOwn] of [
             [hostPage, hostTurn],
             [guestPage, !hostTurn],
@@ -67,23 +129,6 @@ test("both phones show a silent countdown for the player to move", async ({
             const ring = page.locator(".pp-friend-clock__ring:visible");
             const clock = page.locator(".pp-friend-clock:visible");
             await expect(clock).toHaveCount(1);
-            const time = clock.locator(".pp-friend-clock__time");
-            await expect(time).toHaveText(/^0:\d\d$/);
-            await expect
-              .poll(async () => {
-                const sample = await gameView(phones.host.request, host);
-                const value = await time.textContent();
-                const seconds = Number(value?.split(":")[1]);
-                const remaining = Math.ceil(
-                  (sample.deadlineAt! - sample.serverTime) / 1000,
-                );
-                return (
-                  seconds > 0 &&
-                  seconds <= 25 &&
-                  Math.abs(seconds - remaining) <= 3
-                );
-              })
-              .toBe(true);
             const ringBox = (await ring.boundingBox())!;
             expect(ringBox).not.toBeNull();
             const container =
@@ -218,7 +263,10 @@ test("both phones show a silent countdown for the player to move", async ({
               { oscillator: 0, audio: 0 },
             ),
           );
-        await advanceClock(phones.host.request, host.gameId, 155_000);
+        await checkRemaining(180_000);
+        await armClockObservers();
+        await advanceClock(phones.host.request, host.gameId, 155_500);
+        await checkRemaining(24_500);
         await checkClock(false);
       } finally {
         await phones.close();
@@ -290,11 +338,19 @@ test("dev hooks reject invalid request bodies", async ({ request }) => {
   for (const data of [
     { gameId: host.gameId, advanceMs: 10, extra: true },
     { gameId: host.gameId, advanceMs: "10" },
+    { gameId: host.gameId, advanceMs: 0, freeze: "yes" },
   ]) {
     expect(
       (await request.post("/api/friends/dev/clock", { data })).status(),
     ).toBe(400);
   }
+  expect(
+    (
+      await request.post("/api/friends/dev/clock", {
+        data: { gameId: "unknown-game", advanceMs: 0, freeze: true },
+      })
+    ).status(),
+  ).toBe(404);
   expect(
     (
       await request.post("/api/friends/dev/clock", {
@@ -310,6 +366,21 @@ test("dev hooks reject invalid request bodies", async ({ request }) => {
       })
     ).status(),
   ).toBe(400);
+});
+
+test("a frozen dev clock advances only when requested", async ({ request }) => {
+  const host = await createInvite(request);
+  await freezeClock(request, host.gameId);
+  await joinInvite(request, host.code);
+  const first = await gameView(request, host);
+  // Wait in real time to prove the game clock stays frozen.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await freezeClock(request, host.gameId);
+  const second = await gameView(request, host);
+  expect(second.serverTime).toBe(first.serverTime);
+  await advanceClock(request, host.gameId, 5_000);
+  const advanced = await gameView(request, host);
+  expect(advanced.serverTime).toBe(first.serverTime + 5_000);
 });
 
 test("the clock grants the grace period and settles only after checks", async ({
