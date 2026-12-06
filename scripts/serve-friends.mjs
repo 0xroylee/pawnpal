@@ -102,7 +102,9 @@ try {
 }
 
 const offsets = new Map();
-const now = (gameId) => Date.now() + (offsets.get(gameId) ?? 0);
+const frozen = new Map();
+const now = (gameId) =>
+  frozen.get(gameId) ?? Date.now() + (offsets.get(gameId) ?? 0);
 const store = memoryStore(now);
 const salt = randomBytes(32);
 let nextCode;
@@ -112,6 +114,7 @@ const clockSchema = z
     gameId: z.string().optional(),
     code: z.string().optional(),
     advanceMs: z.number().finite(),
+    freeze: z.boolean().optional(),
   })
   .strict()
   .refine((body) => body.gameId !== undefined || body.code !== undefined);
@@ -127,7 +130,10 @@ app.post("/api/friends/dev/clock", async (c) => {
   const gameId = body.gameId ?? (await store.byCode(body.code))?.gameId;
   if (!gameId || !(await store.get(gameId)))
     return c.json({ error: "Not found" }, 404);
-  offsets.set(gameId, (offsets.get(gameId) ?? 0) + body.advanceMs);
+  if (body.freeze && !frozen.has(gameId)) frozen.set(gameId, now(gameId));
+  if (frozen.has(gameId))
+    frozen.set(gameId, frozen.get(gameId) + body.advanceMs);
+  else offsets.set(gameId, (offsets.get(gameId) ?? 0) + body.advanceMs);
   return c.json({ ok: true });
 });
 app.post("/api/friends/dev/next-code", async (c) => {

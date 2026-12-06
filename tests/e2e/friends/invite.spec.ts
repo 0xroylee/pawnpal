@@ -49,6 +49,9 @@ for (const sharing of [true, false]) {
             host.getByRole("heading", { name: "Grown-ups only" }),
           ).toBeVisible();
           await expect(host.locator("input")).toHaveCount(0);
+          await expect(host.locator(".pp-friend-gate__question")).toHaveText(
+            /^[6-9] × [6-9] = \?$/,
+          );
           const question = (await host
             .locator(".pp-friend-gate__question")
             .textContent())!;
@@ -218,6 +221,9 @@ test("Back retires a pending invite creation", async ({ browser }) => {
       await page.getByRole("button", { name: "Play a friend" }).click();
       await page.getByRole("button", { name: "Fox", exact: true }).click();
       await page.getByRole("button", { name: "Invite a friend" }).click();
+      await expect(page.locator(".pp-friend-gate__question")).toHaveText(
+        /^[6-9] × [6-9] = \?$/,
+      );
       const question = (await page
         .locator(".pp-friend-gate__question")
         .textContent())!;
@@ -255,6 +261,9 @@ test("an offline create explains the failure and allows a retry", async ({
       await page.getByRole("button", { name: "Play a friend" }).click();
       await page.getByRole("button", { name: "Fox", exact: true }).click();
       await page.getByRole("button", { name: "Invite a friend" }).click();
+      await expect(page.locator(".pp-friend-gate__question")).toHaveText(
+        /^[6-9] × [6-9] = \?$/,
+      );
       const question = (await page
         .locator(".pp-friend-gate__question")
         .textContent())!;
@@ -289,6 +298,9 @@ test("an expired waiting invite cannot be shared and returns to the picker", asy
       await page.getByRole("button", { name: "Play a friend" }).click();
       await page.getByRole("button", { name: "Fox", exact: true }).click();
       await page.getByRole("button", { name: "Invite a friend" }).click();
+      await expect(page.locator(".pp-friend-gate__question")).toHaveText(
+        /^[6-9] × [6-9] = \?$/,
+      );
       const question = (await page
         .locator(".pp-friend-gate__question")
         .textContent())!;

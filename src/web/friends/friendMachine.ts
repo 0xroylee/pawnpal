@@ -25,7 +25,20 @@ type Link =
   | { kind: "stream" }
   | ({ kind: "recovering" } & Request)
   | { kind: "retryWait"; retryAt: number }
-  | { kind: "gone" };
+  | { kind: "goneWithView" };
+type Clock =
+  | { kind: "off" }
+  | { kind: "running"; deadline: number; retryAt: number }
+  | ({ kind: "checking"; deadline: number } & Request);
+type DrawOffer =
+  | { kind: "idle" }
+  | { kind: "offered" }
+  | { kind: "received" }
+  | (Request & { kind: "offering" | "answering"; round: number; ply: number });
+type Resign =
+  | { kind: "idle" }
+  | { kind: "giveUpConfirm" }
+  | (Request & { kind: "resignPending"; round: number });
 type Game = {
   kind: "game";
   creds: Credentials;
@@ -34,6 +47,9 @@ type Game = {
   link: Link;
   contactAt: number;
   move: Move;
+  clock: Clock;
+  draw: DrawOffer;
+  resign: Resign;
   cancel?: Request;
   error?: FriendsError;
 };
@@ -88,6 +104,22 @@ export type Effect =
   | {
       kind: "request";
       req: number;
+      request: "resign";
+      creds: Credentials;
+      round: number;
+    }
+  | {
+      kind: "request";
+      req: number;
+      request: "draw";
+      creds: Credentials;
+      round: number;
+      ply: number;
+      action: "offer" | "accept" | "decline";
+    }
+  | {
+      kind: "request";
+      req: number;
       request: "move";
       creds: Credentials;
       round: number;
@@ -112,6 +144,10 @@ export type Event =
   | { type: "user:join"; now: number }
   | { type: "user:cancel"; now: number }
   | { type: "user:move"; uci: string; now: number }
+  | { type: "user:draw"; action: "offer" | "accept" | "decline"; now: number }
+  | { type: "user:giveUp" }
+  | { type: "user:keepPlaying" }
+  | { type: "user:resign"; now: number }
   | { type: "user:back" }
   | { type: "user:home" }
   | { type: "response"; req: number; now: number; result: Response }
@@ -171,6 +207,9 @@ export function initial(
         link: { kind: "recovering", req: 1, contactBy: now + 5000 },
         contactAt: now,
         move: { kind: "idle" },
+        clock: { kind: "off" },
+        draw: { kind: "idle" },
+        resign: { kind: "idle" },
       };
   }
   return {
@@ -213,6 +252,9 @@ function begin(
         link: { kind: "stream" },
         contactAt: now,
         move: { kind: "idle" },
+        clock: clockSample(view, now),
+        draw: drawSample(view),
+        resign: { kind: "idle" },
       },
     },
     effects: [
@@ -223,11 +265,43 @@ function begin(
     ],
   };
 }
+function drawSample(view: GameView): DrawOffer {
+  if (view.status !== "playing" || !view.drawOffer) return { kind: "idle" };
+  if (view.drawOffer.by === view.you) return { kind: "offered" };
+  return view.turn === view.you ? { kind: "received" } : { kind: "idle" };
+}
+function nextDraw(current: DrawOffer, view: GameView): DrawOffer {
+  if (
+    (current.kind === "offering" || current.kind === "answering") &&
+    view.status === "playing" &&
+    view.round === current.round &&
+    view.moves.length === current.ply
+  ) {
+    if (current.kind === "offering" && !view.drawOffer) return current;
+    if (
+      current.kind === "answering" &&
+      view.drawOffer &&
+      view.drawOffer.by !== view.you
+    )
+      return current;
+  }
+  return drawSample(view);
+}
+function clockSample(view: GameView, now: number): Clock {
+  if (view.status !== "playing" || view.deadlineAt === undefined)
+    return { kind: "off" };
+  const deadline = now + view.deadlineAt - view.serverTime;
+  return { kind: "running", deadline, retryAt: deadline + 2000 };
+}
 function accept(m: Machine, game: Game, view: GameView, now: number): Result {
   const overdue = (move: Move) =>
     Boolean(
       (game.cancel && now >= game.cancel.contactBy) ||
       (game.link.kind === "recovering" && now >= game.link.contactBy) ||
+      (game.clock.kind === "checking" && now >= game.clock.contactBy) ||
+      ((game.draw.kind === "offering" || game.draw.kind === "answering") &&
+        now >= game.draw.contactBy) ||
+      (game.resign.kind === "resignPending" && now >= game.resign.contactBy) ||
       (move.kind === "pending" && now >= move.contactBy),
     );
   const previous = game.view;
@@ -280,6 +354,22 @@ function accept(m: Machine, game: Game, view: GameView, now: number): Result {
         ...game,
         creds,
         view,
+        draw: nextDraw(game.draw, view),
+        resign:
+          view.status !== "playing" ||
+          (previous && view.round !== previous.round)
+            ? { kind: "idle" }
+            : game.resign,
+        clock:
+          game.clock.kind === "checking" &&
+          view.status === "playing" &&
+          previous?.deadlineAt === view.deadlineAt &&
+          previous?.round === view.round
+            ? {
+                ...game.clock,
+                deadline: now + view.deadlineAt! - view.serverTime,
+              }
+            : clockSample(view, now),
         move,
         cancel: view.status === "waiting" ? game.cancel : undefined,
         contactAt: now,
@@ -334,6 +424,11 @@ function requests(state: State): number[] {
     ...(state.link.kind === "recovering" ? [state.link.req] : []),
     ...(state.move.kind === "pending" ? [state.move.req] : []),
     ...(state.cancel ? [state.cancel.req] : []),
+    ...(state.clock.kind === "checking" ? [state.clock.req] : []),
+    ...(state.draw.kind === "offering" || state.draw.kind === "answering"
+      ? [state.draw.req]
+      : []),
+    ...(state.resign.kind === "resignPending" ? [state.resign.req] : []),
   ];
 }
 
@@ -380,6 +475,7 @@ function transition(m: Machine, event: Event): Result {
   }
   if (event.type === "user:home") return clear(m, true);
   if (event.type === "user:back") {
+    if (state.kind === "game") return clear(m, true);
     const animal = "animal" in state ? state.animal : undefined;
     return {
       m: { ...m, state: { kind: "start", animal }, reconnecting: false },
@@ -463,7 +559,7 @@ function transition(m: Machine, event: Event): Result {
     state.creds.code &&
     (!state.cancel || event.now >= state.cancel.contactBy)
   ) {
-    if (state.link.kind === "gone") return clear(m, false);
+    if (state.link.kind === "goneWithView") return clear(m, false);
     const request = held(m, event.now);
     return issue(
       m,
@@ -478,12 +574,98 @@ function transition(m: Machine, event: Event): Result {
       event.now,
     );
   }
+  if (state.kind === "game" && state.view?.status === "playing") {
+    if (
+      event.type === "user:giveUp" &&
+      state.resign.kind === "idle" &&
+      state.link.kind !== "goneWithView"
+    )
+      return {
+        m: { ...m, state: { ...state, resign: { kind: "giveUpConfirm" } } },
+        effects: [],
+      };
+    if (event.type === "user:keepPlaying" && state.resign.kind !== "idle")
+      return {
+        m: {
+          ...m,
+          state: { ...state, resign: { kind: "idle" } },
+          reconnecting: false,
+        },
+        effects: [],
+      };
+    if (
+      event.type === "user:resign" &&
+      state.link.kind !== "goneWithView" &&
+      state.resign.kind === "giveUpConfirm"
+    ) {
+      const request = held(m, event.now);
+      return issue(
+        m,
+        {
+          ...state,
+          resign: {
+            kind: "resignPending",
+            round: state.view.round,
+            ...request,
+          },
+        },
+        {
+          kind: "request",
+          request: "resign",
+          creds: state.creds,
+          round: state.view.round,
+          req: request.req,
+        },
+        event.now,
+      );
+    }
+  }
+  if (
+    event.type === "user:draw" &&
+    state.kind === "game" &&
+    state.view?.status === "playing" &&
+    state.link.kind !== "goneWithView" &&
+    state.resign.kind === "idle" &&
+    state.move.kind === "idle" &&
+    ((event.action === "offer" &&
+      state.draw.kind === "idle" &&
+      state.view.canOfferDraw) ||
+      (event.action !== "offer" && state.draw.kind === "received"))
+  ) {
+    const request = held(m, event.now);
+    const { round, moves } = state.view;
+    return issue(
+      m,
+      {
+        ...state,
+        error: undefined,
+        draw: {
+          kind: event.action === "offer" ? "offering" : "answering",
+          round,
+          ply: moves.length,
+          ...request,
+        },
+      },
+      {
+        kind: "request",
+        request: "draw",
+        req: request.req,
+        creds: state.creds,
+        round,
+        ply: moves.length,
+        action: event.action,
+      },
+      event.now,
+    );
+  }
   if (
     event.type === "user:move" &&
     state.kind === "game" &&
     state.view &&
-    state.link.kind !== "gone" &&
+    state.link.kind !== "goneWithView" &&
+    state.resign.kind === "idle" &&
     state.move.kind === "idle" &&
+    state.draw.kind !== "offering" &&
     state.view.status === "playing" &&
     state.view.you === state.view.turn
   ) {
@@ -509,7 +691,7 @@ function transition(m: Machine, event: Event): Result {
     };
     return issue(
       m,
-      { ...state, move },
+      { ...state, move, error: undefined },
       {
         kind: "request",
         request: "move",
@@ -536,7 +718,7 @@ function transition(m: Machine, event: Event): Result {
     event.type === "stream:view" &&
     state.kind === "game" &&
     state.session === event.session &&
-    state.link.kind !== "gone"
+    state.link.kind !== "goneWithView"
   )
     return accept(m, state, event.view, event.now);
   if (event.type === "tick") {
@@ -546,8 +728,15 @@ function transition(m: Machine, event: Event): Result {
       if (state.link.kind === "recovering")
         deadlines.push(state.link.contactBy);
       if (state.cancel) deadlines.push(state.cancel.contactBy);
+      if (state.clock.kind === "checking")
+        deadlines.push(state.clock.contactBy);
+      if (state.draw.kind === "offering" || state.draw.kind === "answering")
+        deadlines.push(state.draw.contactBy);
+      if (state.resign.kind === "resignPending")
+        deadlines.push(state.resign.contactBy);
       if (state.move.kind === "pending") deadlines.push(state.move.contactBy);
-      if (state.link.kind !== "gone") deadlines.push(state.contactAt + 5000);
+      if (state.link.kind !== "goneWithView")
+        deadlines.push(state.contactAt + 5000);
       if (state.link.kind === "retryWait" && event.now >= state.link.retryAt)
         return recover(
           { ...m, reconnecting: event.now >= state.contactAt + 5000 },
@@ -575,6 +764,31 @@ function transition(m: Machine, event: Event): Result {
             },
           ],
         };
+      }
+      if (
+        state.clock.kind === "running" &&
+        state.link.kind !== "goneWithView" &&
+        event.now > state.clock.retryAt
+      ) {
+        const request = held(m, event.now);
+        return issue(
+          m,
+          {
+            ...state,
+            clock: {
+              kind: "checking",
+              deadline: state.clock.deadline,
+              ...request,
+            },
+          },
+          {
+            kind: "request",
+            request: "state",
+            req: request.req,
+            creds: state.creds,
+          },
+          event.now,
+        );
       }
     }
     return {
@@ -664,6 +878,65 @@ function transition(m: Machine, event: Event): Result {
       };
   }
   if (state.kind === "game") {
+    if (
+      state.resign.kind === "resignPending" &&
+      state.resign.req === event.req
+    ) {
+      const game = { ...state, resign: { kind: "giveUpConfirm" } as Resign };
+      if (result.kind === "view")
+        return accept(m, game, result.view, event.now);
+      if (result.kind === "error")
+        return result.error.view
+          ? accept(m, game, result.error.view, event.now)
+          : {
+              m: { ...m, now: event.now, state: game, reconnecting: false },
+              effects: [],
+            };
+    }
+    if (
+      (state.draw.kind === "offering" || state.draw.kind === "answering") &&
+      state.draw.req === event.req
+    ) {
+      const draw: DrawOffer = state.view
+        ? drawSample(state.view)
+        : { kind: "idle" };
+      const game = {
+        ...state,
+        draw,
+        error: result.kind === "error" ? result.error : undefined,
+      };
+      if (result.kind === "view")
+        return accept(m, game, result.view, event.now);
+      if (result.kind === "error")
+        return result.error.view
+          ? accept(m, game, result.error.view, event.now)
+          : {
+              m: { ...m, now: event.now, state: game, reconnecting: false },
+              effects: [],
+            };
+    }
+    if (state.clock.kind === "checking" && state.clock.req === event.req) {
+      const clock: Clock = {
+        kind: "running",
+        deadline: state.clock.deadline,
+        retryAt: event.now + 2000,
+      };
+      const game = { ...state, clock };
+      if (result.kind === "view") {
+        const accepted = accept(m, game, result.view, event.now);
+        if (
+          accepted.m.state.kind === "game" &&
+          accepted.m.state.clock.kind === "running"
+        )
+          accepted.m.state.clock.retryAt = Math.max(
+            accepted.m.state.clock.retryAt,
+            event.now + 2000,
+          );
+        return accepted;
+      }
+      if (result.kind === "error")
+        return { m: { ...m, now: event.now, state: game }, effects: [] };
+    }
     if (state.cancel?.req === event.req) {
       if (
         result.kind === "cancelled" ||
@@ -701,8 +974,14 @@ function transition(m: Machine, event: Event): Result {
               reconnecting: false,
               state: {
                 ...state,
-                link: { kind: "gone" },
+                link: { kind: "goneWithView" },
                 move: { kind: "terminal" },
+                clock: { kind: "off" },
+                draw: { kind: "idle" },
+                resign: { kind: "idle" },
+                cancel:
+                  state.view.status === "waiting" ? state.cancel : undefined,
+                error: undefined,
               },
             },
             effects: [{ kind: "closeStream" }],
@@ -759,6 +1038,7 @@ export type Screen =
       reconnecting: boolean;
     }
   | { kind: "entryError"; error: FriendsError }
+  | { kind: "result"; view: GameView }
   | {
       kind: "waiting";
       code: string;
@@ -773,6 +1053,9 @@ export type Screen =
       gone: boolean;
       reconnecting: boolean;
       error?: FriendsError;
+      clock?: { side: GameView["turn"]; remaining: number };
+      draw: DrawOffer["kind"];
+      resign: Resign["kind"];
     };
 export function screen(m: Machine): Screen {
   const s = m.state;
@@ -809,11 +1092,13 @@ export function screen(m: Machine): Screen {
       return { kind: "entryError", error: s.error };
     case "game":
       if (!s.view) return { kind: "loading", reconnecting: m.reconnecting };
+      if (s.view.status === "over" && s.view.result)
+        return { kind: "result", view: s.view };
       if (s.view.status === "waiting" && s.creds.code)
         return {
           kind: "waiting",
           code: s.creds.code,
-          gone: s.link.kind === "gone",
+          gone: s.link.kind === "goneWithView",
           error: s.error,
           reconnecting: m.reconnecting,
         };
@@ -822,9 +1107,20 @@ export function screen(m: Machine): Screen {
         view: s.view,
         optimisticFen:
           s.move.kind === "pending" ? s.move.optimisticFen : undefined,
-        gone: s.link.kind === "gone",
+        gone: s.link.kind === "goneWithView",
         reconnecting: m.reconnecting,
         error: s.error,
+        draw: s.draw.kind,
+        resign: s.resign.kind,
+        clock:
+          s.clock.kind !== "off" &&
+          s.view.status === "playing" &&
+          s.clock.deadline - m.now <= 30000
+            ? {
+                side: s.view.turn,
+                remaining: Math.max(0, s.clock.deadline - m.now),
+              }
+            : undefined,
       };
   }
 }
