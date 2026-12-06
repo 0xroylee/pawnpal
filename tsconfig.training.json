@@ -8,6 +8,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["training/**/*.ts", "src/**/*.ts"],
+  "include": ["training/**/*.ts", "src/**/*.ts", "api/**/*.ts"],
   "exclude": ["**/*.test.ts", "src/web/**/*.tsx"]
 }
