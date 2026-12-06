@@ -4,7 +4,13 @@ import { join, resolve } from "node:path";
 import { expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import { run } from "./cli.ts";
-import { allowedHost, isPrivateClient, lanAddresses } from "./network.ts";
+import { openLibrary } from "./db/library.ts";
+import {
+  allowedHost,
+  isPrivateClient,
+  lanAddresses,
+  lanUrls,
+} from "./network.ts";
 
 it("accepts only local and private clients and this machine's hosts on the listening port", async () => {
   for (const ip of [
@@ -48,10 +54,13 @@ it("accepts only local and private clients and this machine's hosts on the liste
     }),
   ).toEqual(["10.0.0.2"]);
 
+  const home = mkdtempSync(join(tmpdir(), "pawnpal-network-app-"));
+  const library = openLibrary({ home });
   const app = createApp({
     dev: false,
     staticDir: resolve("tests/fixtures/site"),
     version: "test",
+    library,
     apiDependencies: {
       network: {
         current: () => ({
@@ -94,6 +103,30 @@ it("accepts only local and private clients and this machine's hosts on the liste
       )
     ).status,
   ).toBe(200);
+  try {
+    for (const [address, showBanner] of [
+      ["127.0.0.1", true],
+      ["192.168.0.10", false],
+    ] as const) {
+      const response = await app.request(
+        "/api/network",
+        { headers: { Host: "localhost:4747" } },
+        socket(address),
+      );
+      expect(await response.json()).toEqual({
+        showBanner,
+        devices: showBanner
+          ? lanUrls(4747).map((url) => ({
+              url,
+              qr: expect.stringMatching(/^data:image\/png;base64,/),
+            }))
+          : [],
+      });
+    }
+  } finally {
+    library.close();
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 
 it("rebinds on the same port and requires a separate authenticated browser", async () => {
@@ -139,6 +172,12 @@ it("rebinds on the same port and requires a separate authenticated browser", asy
       expect((await request(network)).status).toBe(401);
       expect(await (await request("network")).json()).toEqual({
         showBanner: enabled,
+        devices: enabled
+          ? lanUrls(server!.port).map((url) => ({
+              url,
+              qr: expect.stringMatching(/^data:image\/png;base64,/),
+            }))
+          : [],
       });
     }
   } finally {

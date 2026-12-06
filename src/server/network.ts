@@ -2,6 +2,7 @@ import { isIP } from "node:net";
 import { networkInterfaces } from "node:os";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import type { Context } from "hono";
+import { toDataURL } from "qrcode";
 
 export type NetworkState = {
   enabled: boolean;
@@ -100,4 +101,13 @@ export function requestAllowed(context: Context, state: NetworkState) {
 
 export function lanUrls(port: number) {
   return lanAddresses().map((address) => `http://${address}:${port}`);
+}
+
+export function lanDevices(port: number) {
+  return Promise.all(
+    lanUrls(port).map(async (url) => ({
+      url,
+      qr: await toDataURL(url, { width: 160, margin: 3 }),
+    })),
+  );
 }

@@ -280,7 +280,10 @@ function AppContent() {
   const [profile, setProfile] = useState<Profile>();
   const [needsSetup, setNeedsSetup] = useState(false);
   const [brain, setBrain] = useState<BrainStatus>();
-  const [networkOn, setNetworkOn] = useState(false);
+  const [network, setNetwork] = useState<{
+    showBanner: boolean;
+    devices: { url: string; qr: string }[];
+  }>({ showBanner: false, devices: [] });
   const [review, setReview] = useState<{
     state: GameState;
     stars?: number | null;
@@ -454,8 +457,8 @@ function AppContent() {
       })
       .catch(() => undefined);
     void localNetwork()
-      .then(({ showBanner }) => {
-        if (!cancelled) setNetworkOn(showBanner);
+      .then((status) => {
+        if (!cancelled) setNetwork(status);
       })
       .catch(() => undefined);
     return () => {
@@ -523,7 +526,7 @@ function AppContent() {
       .then(setBrain)
       .catch(() => undefined);
     void localNetwork()
-      .then(({ showBanner }) => setNetworkOn(showBanner))
+      .then(setNetwork)
       .catch(() => undefined);
   };
   const answerSuggestion = (response: "accepted" | "declined") => {
@@ -794,7 +797,8 @@ function AppContent() {
           onSelect={selectProfile}
           onCreate={() => setMenu("parent")}
           onParent={() => setMenu("parent")}
-          networkOn={networkOn}
+          networkOn={network.showBanner}
+          networkDevices={network.devices}
           onAbout={() => setMenu("about")}
           onGuest={selectGuest}
         />

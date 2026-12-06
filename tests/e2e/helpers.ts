@@ -216,17 +216,30 @@ export async function openMissedFork(page: Page) {
 
 // Starts a server of its own on a free port, or on `port` when a restarted
 // server must keep its address.
-export async function startServer(home: string, port = "0") {
+export async function startServer(
+  home: string,
+  portOrOptions: string | { args?: string[]; env?: NodeJS.ProcessEnv } = "0",
+  extra: { args?: string[]; env?: NodeJS.ProcessEnv } = {},
+) {
+  const port = typeof portOrOptions === "string" ? portOrOptions : "0";
+  const options = typeof portOrOptions === "string" ? extra : portOrOptions;
   const child = spawn(
     process.execPath,
-    ["bin/pawnpal.js", "--no-open", "--port", port],
+    ["bin/pawnpal.js", "--no-open", "--port", port, ...(options.args ?? [])],
     {
-      env: { ...process.env, PAWNPAL_HOME: home, PAWNPAL_DEV: "1" },
+      env: {
+        ...process.env,
+        PAWNPAL_HOME: home,
+        PAWNPAL_DEV: "1",
+        ...options.env,
+      },
     },
   );
   let diagnostics = "";
+  let combined = "";
   child.stderr.setEncoding("utf8").on("data", (data: string) => {
     diagnostics += data;
+    combined += data;
   });
   try {
     const url = await new Promise<string>((resolve, reject) => {
@@ -245,6 +258,7 @@ export async function startServer(home: string, port = "0") {
       });
       child.stdout.setEncoding("utf8").on("data", (data: string) => {
         stdout += data;
+        combined += data;
         const announced =
           /pawnpal is running at (http:\/\/127\.0\.0\.1:\d+)/.exec(stdout)?.[1];
         if (announced) {
@@ -253,7 +267,7 @@ export async function startServer(home: string, port = "0") {
         }
       });
     });
-    return { child, url };
+    return { child, url, output: () => combined };
   } catch (error) {
     await stopServer(child, "SIGKILL");
     throw error;

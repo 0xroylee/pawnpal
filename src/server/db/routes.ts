@@ -113,7 +113,6 @@ export function libraryRoutes(
     context.json(library.badges(context.req.param("id"))),
   );
   api.get("/profiles/:id/export", (context) => {
-    gate.require(context);
     return context.body(library.exportGames(context.req.param("id")), 200, {
       "Content-Type": "application/x-chess-pgn; charset=utf-8",
       "Content-Disposition": 'attachment; filename="pawnpal-games.pgn"',

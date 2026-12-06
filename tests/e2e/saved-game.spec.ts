@@ -1,7 +1,8 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { Chess } from "chess.js";
 import { gradeMove } from "../../src/web/coach/grade.js";
 import {
   buildContext,
@@ -75,15 +76,14 @@ test("resumes the saved board after a server crash and exports the finished game
         activeGameId: expect.any(String),
       }),
     ]);
+    const firstGameId = profiles[0].activeGameId;
     const before = JSON.parse(
       (await page.getByTestId("debug-game-record").textContent())!,
     );
     await expect
       .poll(async () => {
         const saved = await (
-          await page.request.get(
-            `${root}/api/games/${profiles[0].activeGameId}`,
-          )
+          await page.request.get(`${root}/api/games/${firstGameId}`)
         ).json();
         return {
           pgn: saved.pgn,
@@ -140,6 +140,98 @@ test("resumes the saved board after a server crash and exports the finished game
       page.getByRole("heading", { name: "Your badges" }),
     ).toBeVisible();
     await expect(page.getByText("First game", { exact: true })).toBeVisible();
+    await expect
+      .poll(
+        async () =>
+          (
+            await (
+              await page.request.get(`${root}/api/games/${firstGameId}`)
+            ).json()
+          ).status,
+      )
+      .toBe("finished");
+    const currentProfiles = await (
+      await page.request.get(`${root}/api/profiles`)
+    ).json();
+    const currentProfile = currentProfiles.find(
+      (profile: { id: string }) => profile.id === profiles[0].id,
+    );
+    expect(currentProfile).toBeDefined();
+    const secondState = gameReducer(initialGame(), {
+      type: "NEW_GAME",
+      kidColor: "b",
+    });
+    const created = await page.request.post(`${root}/api/games`, {
+      data: {
+        profileId: currentProfile.id,
+        state: secondState,
+        ...(currentProfile.activeGameId
+          ? { replaceActiveGameId: currentProfile.activeGameId }
+          : {}),
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const secondGame = await created.json();
+    expect(
+      (
+        await page.request.post(`${root}/api/games/${secondGame.id}/finish`, {
+          data: {
+            revision: secondGame.revision,
+            state: gameReducer(secondGame.state, { type: "RESIGN" }),
+          },
+        })
+      ).ok(),
+    ).toBe(true);
+    const exportLink = page.getByRole("link", { name: "Download PGN" });
+    const exportPath = await exportLink.getAttribute("href");
+    expect(exportPath).toBe(`/api/profiles/${profiles[0].id}/export`);
+    const historyDownload = page.waitForEvent("download");
+    await exportLink.click();
+    const downloaded = await historyDownload;
+    expect(downloaded.suggestedFilename()).toBe("pawnpal-games.pgn");
+    expect(await downloaded.failure()).toBeNull();
+    const fresh = await page.context().browser()!.newContext();
+    try {
+      expect(await fresh.cookies()).toEqual([]);
+      const response = await fresh.request.get(`${root}${exportPath}`);
+      expect(response.ok()).toBe(true);
+      const freshPage = await fresh.newPage();
+      await freshPage.goto(root);
+      await freshPage
+        .getByRole("button", { name: "Mina", exact: true })
+        .click();
+      await freshPage.getByRole("button", { name: "Game history" }).click();
+      expect(await fresh.cookies()).toEqual([]);
+      const freshDownload = freshPage.waitForEvent("download");
+      await freshPage.getByRole("link", { name: "Download PGN" }).click();
+      const file = await freshDownload;
+      expect(file.suggestedFilename()).toBe("pawnpal-games.pgn");
+      expect(await file.failure()).toBeNull();
+      const games = (await readFile((await file.path())!, "utf8"))
+        .trim()
+        .split(/(?=^\[Event )/m)
+        .filter(Boolean);
+      const savedGame = await (
+        await page.request.get(`${root}/api/games/${firstGameId}`)
+      ).json();
+      expect(savedGame.kidColor).toBe("w");
+      expect(games).toHaveLength(2);
+      const kidHeaders = new Set<string>();
+      for (const pgn of games) {
+        const board = new Chess();
+        board.loadPgn(pgn);
+        const avatar = profiles[0].avatar;
+        const animal = avatar[0].toUpperCase() + avatar.slice(1);
+        const kidHeader =
+          board.getHeaders().White === animal ? "White" : "Black";
+        expect(board.getHeaders()[kidHeader]).toBe(animal);
+        expect(board.getHeaders()[kidHeader]).not.toBe(profiles[0].name);
+        kidHeaders.add(kidHeader);
+      }
+      expect(kidHeaders).toEqual(new Set(["White", "Black"]));
+    } finally {
+      await fresh.close();
+    }
     await page.getByRole("button", { name: "Review game" }).click();
     await expect(
       page.getByRole("heading", { name: "Game review" }),

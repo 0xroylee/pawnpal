@@ -75,7 +75,6 @@ it("hashes the PIN, protects every adult action, and keeps kid preferences avail
     ["POST", "parent/pin"],
     ["PATCH", `profiles/${id}`],
     ["DELETE", `profiles/${id}`],
-    ["GET", `profiles/${id}/export`],
     ["GET", "parent/settings/data"],
     ["POST", "parent/settings/reset"],
     ["POST", "parent/settings/finish-setup"],

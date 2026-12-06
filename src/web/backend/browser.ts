@@ -57,7 +57,7 @@ export const browserBackend: Backend = {
     status: async () => ({ enabled: false, paused: false, timeoutMs: 3000 }),
     phrase: unavailable,
   },
-  network: async () => ({ showBanner: false }),
+  network: async () => ({ showBanner: false, devices: [] }),
   friends: friendsClient,
   capabilities: { profiles: false, friends: true },
 };
