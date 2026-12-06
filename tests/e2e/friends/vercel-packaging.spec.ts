@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
-import { dirname, matchesGlob, relative, resolve } from "node:path";
+import { dirname, posix, relative, resolve, sep } from "node:path";
 import { expect, test } from "@playwright/test";
 
 const root = process.cwd();
@@ -23,7 +23,9 @@ function relativeImports(entry: string): string[] {
   }
 
   visit(entry);
-  return [...visited].map((path) => relative(root, path)).sort();
+  return [...visited]
+    .map((path) => relative(root, path).split(sep).join("/"))
+    .sort();
 }
 
 test("Vercel includes the friends function's relative imports", () => {
@@ -34,7 +36,8 @@ test("Vercel includes the friends function's relative imports", () => {
   };
   const glob = config.functions["api/friends.ts"].includeFiles;
   const missing = relativeImports("api/friends.ts").filter(
-    (file) => !file.startsWith("api/") && (!glob || !matchesGlob(file, glob)),
+    (file) =>
+      !file.startsWith("api/") && (!glob || !posix.matchesGlob(file, glob)),
   );
   expect(missing).toEqual([]);
 });
