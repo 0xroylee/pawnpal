@@ -17,7 +17,7 @@ Each feature a kid or parent can see, with the spec that defines it and the code
 | [Play on a tablet or phone](#play-on-a-tablet-or-phone)                             | Both   | [11](../specs/11-tablet-mode.md)                       |
 | [Install from npm](#install-from-npm)                             | Parent | [12](../specs/12-release.md)                           |
 | [Try Pawnpal on the website](#try-pawnpal-on-the-website)         | Both   | [14](../specs/14-hosted-site.md)                       |
-| [Play a friend online](#play-a-friend-online)                     | Both   | [16](../specs/16-play-a-friend-online.md)               |
+| [Play a friend online](#play-a-friend-online)                     | Kid   | [16](../specs/16-play-a-friend-online.md)               |
 | [Pip voice model training](#pip-voice-model-training)             | Maintainers | [13](../specs/13-train-coach-model.md)            |
 
 ## Start the app and play a game
@@ -123,7 +123,7 @@ Pip has five moods. Each computer game ends with 0 to 3 stars and sometimes a ba
 
 The parent starts with `--lan` and the tablet scans a QR code (spec 15). The tablet runs its own engine against the same profiles.
 
-- Server: `src/server/network.ts` (`requestAllowed`, `lanUrls`), network routes in `src/server/parent/routes.ts` (moved by spec 15; do not extend the parent routes)
+- Server: `src/server/network.ts` (`requestAllowed`, `lanUrls`), `GET /api/network` and the Wi-Fi switch `PUT /api/parent/settings/network` in `src/server/parent/routes.ts` (spec 15 keeps and changes `GET /api/network` and replaces the switch with `npx pawnpal --lan`; do not extend the parent routes)
 - Screen: `src/web/parent/NetworkSettings.tsx` (removed by spec 15; do not extend it)
 - Home screen install: `public/pawnpal.webmanifest`, `public/icons/`
 - Layout: the phone media queries in `src/web/styles/app.css`, the kid-row and quiet-strip classes in `src/web/screens/GameScreen.tsx`.
@@ -151,14 +151,14 @@ A parent reads the landing page and copies `npx pawnpal`. A kid plays the guest 
 
 ## Play a friend online
 
-[Spec 16](../specs/16-play-a-friend-online.md) defines hosted friend play after a grown-up checks the invite; it is not in the installed app. The paths below follow its build sketch and test plan; check the tree for what exists.
+Two kids use the hosted site to share an invite, play, rematch and privately review their own moves. [Spec 16](../specs/16-play-a-friend-online.md) defines it, including the grown-up check before an invite; it is not in the installed app.
 
 - Shared types: `src/shared/friends/types.ts`
 - Relay: `src/server/friends/` (`friendGame.ts`, `routes.ts`, `schemas.ts`, `store.ts`, `memoryStore.ts`, `upstashStore.ts`, `fault.ts`)
 - Hosting: `api/friends.ts` and the functions block and rewrite in `vercel.json`
-- Client and screens: `src/web/friends/`, `FriendStartScreen`, `GrownUpCheck`, `ShareInvite`, `JoinScreen`, the friend strip in `GameScreen`, and `FriendResultScreen`; the site backend friend capability
-- Test server and projects: `scripts/serve-friends.mjs`, `friends` and `friends-webkit` in `playwright.config.ts`
-- Tests: `tests/e2e/friends/` (`start.spec.ts`, `invite.spec.ts`, `join.spec.ts`, `join-code.spec.ts`, `rate-limit.spec.ts`, `play.spec.ts`, `clock.spec.ts`, `draw.spec.ts`, `result.spec.ts`, `rematch.spec.ts`, `resume.spec.ts`, `review.spec.ts`, `friend-layout.spec.ts`, `installed-server.spec.ts`, `helpers.ts`); privacy check in `tests/e2e/site/landing.spec.ts`
+- Phone flow and private analysis: `src/web/friends/` (`friendMachine.ts`, `useFriendGame.ts`, `client.ts`, `useFriendAnalysis.ts`, `FriendStartScreen`, `GrownUpCheck`, `ShareInvite`, `JoinScreen`, `FriendJoinScreen`, `FriendGameScreen`, `FriendClock`, `FriendResultScreen`, `FriendReviewScreen`), and the friend entry in `src/web/App.tsx`
+- Local relay for development and tests: `scripts/serve-friends.mjs`
+- Tests: the `friends` and `friends-webkit` projects in `playwright.config.ts`, `tests/e2e/friends/`; friend privacy text in `tests/e2e/site/landing.spec.ts`
 
 ## Pip voice model training
 
@@ -167,3 +167,4 @@ Maintainers measure base models and fine-tune `pawnpal-pip`. None of it ships in
 - Pipeline: `training/baseline.ts`, `baseline-cases.ts`, `run-baseline.mjs`, runs written to `training/runs/`
 - Shared rules: the same prompt builder and validator as rephrasing
 - Tests: `tests/integration/model-baseline.test.ts`
+

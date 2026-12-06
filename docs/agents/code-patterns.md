@@ -24,7 +24,7 @@ The house style, taken from the code as it stands. When this file and the code d
 - There is no `any`. Take `unknown` and narrow it, or write a type guard like `isDifficulty(value): value is Difficulty`.
 - Actions and events are discriminated unions on `type`, as in `GameAction` and `CoachEvent`.
 - Lookup tables use `as const satisfies Record<Key, MessageKey>`, so a missing entry fails typecheck.
-- Shared shapes live in `src/shared/**/types.ts`. Zod schemas for installed-app HTTP bodies live in `src/server/db/schemas.ts`. Friend routes use `src/server/friends/schemas.ts` (spec 16).
+- Shared shapes live in `src/shared/**/types.ts`. Shared zod schemas for installed-app HTTP bodies live in `src/server/db/schemas.ts`; the legacy parent routes still define small inline PIN, reset and Wi-Fi schemas, which spec 15 removes. Friend routes use `src/server/friends/schemas.ts` (spec 16).
 
 ## Functions and state
 
@@ -53,7 +53,7 @@ The house style, taken from the code as it stands. When this file and the code d
 - `createApp` in `src/server/app.ts` builds the Hono app and mounts the API under `/api`. Routes are grouped by area in `db/routes.ts` and `parent/routes.ts`.
 - Read bodies with `jsonBody(context, schema)`. It rejects a non-JSON content type or a body that fails the schema with a 400.
 - Protected parent routes check `ParentGate`. Status and unlock are legacy bootstrap exceptions, as is first PIN setup when no PIN exists. Spec 15 removes the parent routes and gate; until then, do not extend them.
-- For friend work, follow [spec 16](../specs/16-play-a-friend-online.md) and `src/server/friends/` first. Its relay routes use `schemas.ts` and `FriendFault`, and pass injected `now` and `random` dependencies to the game logic. Spec 16 defines memory and Upstash stores for the store seam; check the tree for what exists.
+- For friend work, follow [spec 16](../specs/16-play-a-friend-online.md) and `src/server/friends/` first. Its relay routes use `schemas.ts` and `FriendFault`, and pass injected `now` and `random` dependencies to the game logic. The store seam has a memory store and an Upstash store.
 - Installed-app SQL lives in `Library` (`db/library.ts`) and in numbered migrations under `db/migrations/`. Use `transaction()` from `db/migrate.ts` for multi-statement writes. Installed-app storage uses `node:sqlite`.
 - Installed-app route modules take their dependencies (`fetch`, `now`, `network`) as an optional argument, so tests can call `app.request()` without a real network. Friend relay routes require a dependency seam for the store, time and randomness. LLM tests use the in-process server in `llm/mockOpenAi.ts`.
 

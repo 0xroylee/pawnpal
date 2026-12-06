@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Chess, type PieceSymbol, type Square } from "chess.js";
 import { Bot, Flag, House, UserRound, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../ui/Button.js";
@@ -59,6 +59,10 @@ function opponentMoveAnnouncement(state: GameState): string | null {
     piece: t(pieceMessageKeys[piece]),
     square: move.to,
   });
+}
+
+export function GameLayout({ children }: { children: ReactNode }) {
+  return <div className="pp-game__layout">{children}</div>;
 }
 
 export function GameScreen({
@@ -315,7 +319,7 @@ export function GameScreen({
             </div>
           )}
 
-          <div className="pp-game__layout">
+          <GameLayout>
             <section className="pp-game__board-column">
               {opponent("board")}
               <Board
@@ -398,7 +402,7 @@ export function GameScreen({
               )}
               <MoveList moves={state.history} />
             </aside>
-          </div>
+          </GameLayout>
         </>
       )}
       <p className="pp-game__live" aria-live="polite">

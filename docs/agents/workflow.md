@@ -57,7 +57,7 @@ For Pip's lines, follow [Pip's voice](../pip-voice.md) and keep the facts identi
 
 ### Add an API route
 
-For friend work, follow [spec 16](../specs/16-play-a-friend-online.md) and `src/server/friends/` first. Spec 16 defines relay routes using `schemas.ts`, `FriendFault` and a store seam with memory and Upstash stores; check the tree for what exists. Spec 16 defines `Backend.friends`: the installed HTTP adapter rejects its calls and the site backend implements them.
+For friend work, follow [spec 16](../specs/16-play-a-friend-online.md) and `src/server/friends/` first. The relay routes use `schemas.ts`, `FriendFault` and a store seam with memory and Upstash stores. Spec 16 defines `Backend.friends`: the installed HTTP adapter rejects its calls and the site backend implements them.
 
 For installed-app routes:
 

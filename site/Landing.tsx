@@ -19,6 +19,8 @@ const privacy: MessageKey[] = [
   "site.privacy.demo",
   "site.privacy.app",
   "site.privacy.host",
+  "site.privacy.friends",
+  "site.privacy.friendsKeeps",
 ];
 const licenses: Array<{ href: string; label: MessageKey }> = [
   { href: "/licenses/LICENSE.txt", label: "site.credits.license" },

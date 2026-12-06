@@ -18,7 +18,7 @@ Browser (computer or tablet)                  Node server (npx pawnpal)
 
 A tablet runs its own engine, so the server stays small and never analyses positions. API keys stay on the server, and the browser never calls the LLM directly. The installed app's only outbound call goes to the LLM endpoint the grown-up configured.
 
-Spec 16 defines the same-origin friend relay, its Upstash store and the hosted Vercel function. Its build sketch names `src/server/friends/`, `api/` and `src/web/friends/`; check the tree for what exists.
+Spec 16 defines the same-origin friend relay, its Upstash store and the hosted Vercel function. The relay is in `src/server/friends/`, the Vercel function in `api/friends.ts`, and the phone flow in `src/web/friends/`.
 The relay's game record holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, and is deleted within an hour of the game's end or after 24 hours for an unused invite. It holds no raw IP address. Spec 16 also permits the invite code index and rate-limit counters as separate keys; see its storage rules. The relay never receives a name, account, game history, analysis, grade or telemetry. The installed app never calls it.
 
 Code in `src/shared/` runs on both sides. It holds the game record, review moments, rewards, the `CoachFact` types, the prompt builder and the rephrase validator. The training pipeline in `training/` imports the same prompt builder and validator, so a fine-tuned model is judged by the rules the app uses at runtime.
@@ -54,7 +54,7 @@ The eight levels live in `engine/levels.ts`. Below Stockfish's 1320 floor, `choo
 
 ## Storage and settings
 
-The installed app server stores its data in SQLite through the built-in `node:sqlite`, so the package has no native modules. `Library` in `db/library.ts` holds the SQL. Schema changes are numbered files in `db/migrations/`, applied in order at startup. Request and response shapes are zod schemas in `db/schemas.ts`. Errors that should reach the client are `LibraryFault` with an HTTP status. Friend records live in the relay's store (spec 16).
+The installed app server stores its data in SQLite through the built-in `node:sqlite`, so the package has no native modules. `Library` in `db/library.ts` holds the SQL. Schema changes are numbered files in `db/migrations/`, applied in order at startup. Shared request and response shapes are zod schemas in `db/schemas.ts`; the legacy parent routes still define small inline PIN, reset and Wi-Fi schemas, which spec 15 removes. Errors that should reach the client are `LibraryFault` with an HTTP status. Friend records live in the relay's store (spec 16).
 
 `ParentGate` protects parent settings routes with the PIN. Status and unlock are legacy bootstrap exceptions, as is first PIN setup when no PIN exists. Spec 15 removes the parent routes and gate; they remain in the code until its build lands, and new work must not extend them. The server listens on `127.0.0.1` by default. Network mode is opt-in, and `requestAllowed` limits it to private addresses.
 

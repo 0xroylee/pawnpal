@@ -1,4 +1,5 @@
 import type { Backend } from "./types.js";
+import { friendsClient } from "../friends/client.js";
 
 function unavailable(): Promise<never> {
   return Promise.reject(
@@ -57,5 +58,6 @@ export const browserBackend: Backend = {
     phrase: unavailable,
   },
   network: async () => ({ showBanner: false }),
-  capabilities: { profiles: false },
+  friends: friendsClient,
+  capabilities: { profiles: false, friends: true },
 };

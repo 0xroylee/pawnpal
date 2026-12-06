@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { playMove } from "../helpers.js";
 import {
   advanceClock,
   checkmateMoves,
@@ -11,7 +12,197 @@ import {
   resign,
   ruleDrawMoves,
   seedMoves,
+  friendSizes,
+  twoPhones,
+  withPrivateServer,
 } from "./helpers.js";
+
+for (const outcome of ["accept", "decline", "move"] as const) {
+  test(`draw offer ${outcome} on both phones`, async ({
+    browser,
+  }, testInfo) => {
+    for (const viewport of friendSizes(testInfo)) {
+      await withPrivateServer(async (url) => {
+        const phones = await twoPhones(browser, url, viewport);
+        try {
+          const host = await createInvite(phones.host.request);
+          const guest = await joinInvite(phones.guest.request, host.code);
+          for (const [context, player] of [
+            [phones.host, host],
+            [phones.guest, guest],
+          ] as const)
+            await context.addInitScript(
+              ({ gameId, secret }) =>
+                localStorage.setItem(
+                  `pawnpal.friend.${gameId}`,
+                  JSON.stringify({ secret, round: 1, analyses: {} }),
+                ),
+              player,
+            );
+          const hostPage = await phones.host.newPage();
+          const guestPage = await phones.guest.newPage();
+          await Promise.all([
+            hostPage.goto(`/play/?game=${host.gameId}`),
+            guestPage.goto(`/play/?game=${host.gameId}`),
+          ]);
+          await expect(hostPage.getByText("Your move!")).toBeVisible();
+          await expect(guestPage.getByText("Fox is thinking...")).toBeVisible();
+          await hostPage
+            .getByRole("button", { name: "½ Offer a draw" })
+            .click();
+          await expect(
+            hostPage.getByRole("button", { name: "Draw offered" }),
+          ).toBeDisabled();
+          await expect(guestPage.getByText("Fox offers a draw")).toHaveCount(0);
+          await playMove(hostPage, "e2e4");
+          await expect(
+            hostPage.getByRole("button", { name: "Draw offered" }),
+          ).toBeDisabled();
+          await expect(guestPage.getByText("Fox offers a draw")).toBeVisible();
+          const offerStyle = await guestPage
+            .locator(".pp-friend-offer")
+            .evaluate((card) => {
+              const token = document.createElement("span");
+              token.style.backgroundColor = "var(--pp-sun-soft)";
+              card.append(token);
+              const result = {
+                background: getComputedStyle(card).backgroundColor,
+                sun: getComputedStyle(token).backgroundColor,
+                shadow: getComputedStyle(card).boxShadow,
+                weight: getComputedStyle(
+                  card.querySelector(".pp-friend-offer__title")!,
+                ).fontWeight,
+              };
+              token.remove();
+              return result;
+            });
+          expect(offerStyle.background).toBe(offerStyle.sun);
+          expect(offerStyle.shadow).toBe("none");
+          expect(Number(offerStyle.weight)).toBeGreaterThanOrEqual(900);
+          if (outcome === "accept") {
+            await guestPage
+              .getByRole("button", { name: "Yes, it's a draw" })
+              .click();
+            for (const page of [hostPage, guestPage]) {
+              await expect(
+                page.getByRole("heading", { name: "It's a draw" }),
+              ).toBeVisible();
+              await expect(
+                page.getByText("You both agreed. Good playing, both of you!"),
+              ).toBeVisible();
+            }
+          } else {
+            if (outcome === "decline") {
+              await guestPage
+                .getByRole("button", { name: "Keep playing" })
+                .click();
+              await expect(guestPage.getByText("Your move!")).toBeVisible();
+            }
+            await playMove(guestPage, "e7e5");
+            await expect(hostPage.getByText("Your move!")).toBeVisible();
+            await expect(
+              hostPage.getByRole("button", { name: "½ Offer a draw" }),
+            ).toBeDisabled();
+            await expect(guestPage.getByText("Fox offers a draw")).toHaveCount(
+              0,
+            );
+            expect(
+              (await gameView(phones.host.request, host)).drawOffer,
+            ).toBeUndefined();
+          }
+        } finally {
+          await phones.close();
+        }
+      });
+    }
+  });
+}
+
+test("a pending offer blocks moves until recorded, and a failed offer permits retry", async ({
+  browser,
+}, testInfo) => {
+  for (const viewport of friendSizes(testInfo)) {
+    for (const fail of [false, true]) {
+      await withPrivateServer(async (url) => {
+        const phones = await twoPhones(browser, url, viewport);
+        let release = () => {};
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        let observed = () => {};
+        const received = new Promise<void>((resolve) => {
+          observed = resolve;
+        });
+        try {
+          const host = await createInvite(phones.host.request);
+          const guest = await joinInvite(phones.guest.request, host.code);
+          for (const [context, player] of [
+            [phones.host, host],
+            [phones.guest, guest],
+          ] as const)
+            await context.addInitScript(({ gameId, secret }) => {
+              localStorage.setItem(
+                `pawnpal.friend.${gameId}`,
+                JSON.stringify({ secret, round: 1, analyses: {} }),
+              );
+            }, player);
+          const hostPage = await phones.host.newPage();
+          const guestPage = await phones.guest.newPage();
+          await hostPage.route("**/api/friends/games/*/draw", async (route) => {
+            observed();
+            await gate;
+            await route.continue().catch(() => undefined);
+          });
+          await Promise.all([
+            hostPage.goto(`/play/?game=${host.gameId}`),
+            guestPage.goto(`/play/?game=${host.gameId}`),
+          ]);
+          await expect(hostPage.getByText("Your move!")).toBeVisible();
+          await hostPage
+            .getByRole("button", { name: "½ Offer a draw" })
+            .click();
+          await received;
+          await expect(
+            hostPage.getByRole("progressbar", { name: "½ Offer a draw" }),
+          ).toBeVisible();
+          await expect(
+            hostPage.getByRole("button", { name: "Draw offered" }),
+          ).toHaveCount(0);
+          await playMove(hostPage, "e2e4");
+          expect((await gameView(phones.guest.request, host)).moves).toEqual(
+            [],
+          );
+          if (fail) await phones.host.setOffline(true);
+          release();
+          if (fail) {
+            await expect(
+              hostPage.getByText("Something went wrong. Try again."),
+            ).toBeVisible();
+            await expect(hostPage.getByRole("progressbar")).toHaveCount(0);
+            await phones.host.setOffline(false);
+          } else {
+            await expect(
+              hostPage.getByRole("button", { name: "Draw offered" }),
+            ).toBeDisabled();
+          }
+          await playMove(hostPage, "e2e4");
+          await expect
+            .poll(
+              async () => (await gameView(phones.guest.request, host)).moves,
+            )
+            .toEqual(["e2e4"]);
+          if (!fail)
+            await expect(
+              guestPage.getByText("Fox offers a draw"),
+            ).toBeVisible();
+        } finally {
+          release();
+          await phones.close();
+        }
+      });
+    }
+  }
+});
 
 test("offers persist through the offerer's move and decline preserves the recipient's turn", async ({
   request,
