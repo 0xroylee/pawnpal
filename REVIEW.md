@@ -8,13 +8,14 @@ Any one of these sends the change back.
 
 - A coach message, grade, arrow or square that doesn't come from engine lines or a chess.js check. Trace one new message end to end, from the detector through the template to the bubble.
 - An LLM reply that can reach the kid without passing `validateRephrase`, or a new code path where the kid waits on the model before seeing the template text.
-- A new outbound request, or new data in the LLM request. The kid's name, games and database never leave the machine.
+- An outbound request other than to the LLM endpoint the grown-up configured in the installed app or the hosted site's same-origin friend relay, or new data in the LLM request or beyond what spec 16 permits in the relay. In the installed app, the kid's name, games and database never leave the machine. The friend relay holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, deleted within an hour of the game's end or after 24 hours for an unused invite. It never receives a name, account, game history, analysis, grade or telemetry.
 - A text field, free-form input, or paste target on a kid screen.
 - A user-facing string outside `src/web/i18n/en.json`, including `aria-label`, `title` and `alt`.
 - An async result that reaches the reducer without a `turnToken` or `gameToken` check.
-- A server route that reads a body without `jsonBody()` and a zod schema, or a parent route that skips `ParentGate`.
+- A server route, including a friend route (spec 16), that reads a body without `jsonBody()` and a zod schema. Until spec 15 removes the parent routes and `ParentGate`, a parent route that skips `ParentGate` is also a blocker; do not extend them.
 - A change under `design/assets/pieces/horsey/`, a hand-edited generated file, or a new dependency without updated `THIRD_PARTY_NOTICES`.
 - A test, fixture threshold or validator rule loosened to make the change pass.
+- A test that fabricates, alters or short-circuits a response with `page.route`. Use it only to delay a real request and pass it through unchanged.
 - A new unit test, or a behavior change with no e2e spec.
 
 ## Spec
@@ -37,18 +38,18 @@ Any one of these sends the change back.
 
 - The code matches its neighbors: named exports, `type` aliases, string unions instead of enums, no `any`, import extensions that match the folder.
 - Chess logic in `src/web/coach/` and `src/shared/` is pure and has no React. Time, randomness, `fetch` and the engine arrive as parameters.
-- Components don't call the engine or `fetch`. They go through hooks and clients in `src/web/game/` and `src/web/parent/`.
+- Components don't call the engine or `fetch`. They go through hooks and clients in `src/web/game/` and `src/web/parent/`. Spec 15 removes parent mode; until then, do not extend `src/web/parent/`.
 - CSS uses `var(--pp-*)` tokens and `pp-` class names. No raw hex values.
 - Errors use the domain classes (`LibraryFault`, `EngineError`, `GradingError`, `LlmError`, `ApiError`). Server errors carry an HTTP status.
 - Comments are rare in this codebase. A new one should explain a reason the code can't show.
 
-## Kid and parent experience
+## Kid and grown-up experience
 
 - Kid buttons are at least 72px (60px secondary); on phones 56px (48px secondary). Text at least 18px. The board stays at or above 512px on a 768 by 1024 tablet and fills the width on portrait phones.
 - Meaning doesn't depend on color alone. Arrows differ by dash, grades show an icon and a word.
-- Moves work by tap-tap and by drag. The screen works with the sound off and with read-aloud on.
+- Moves work by tap-tap and by drag. The screen works with the sound off and, in computer games, with read-aloud on. Friend play has no spoken lines (spec 16).
 - Icon buttons have an `aria-label` from `en.json`, and their icons are `aria-hidden`.
-- Parent screens stay behind the PIN and keep the plain parent style.
+- Spec 15 removes the parent area and PIN. New work must not add a parent screen, PIN gate or text field on a kid screen. Spec 16's number-pad invite check is the only grown-up check on a kid screen.
 
 ## Tests and checks
 

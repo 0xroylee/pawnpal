@@ -2,37 +2,38 @@
 
 Read this before you change anything in the repository. It says who Pawnpal is for, which rules don't bend, and how a change gets made. Details live in the linked files so this one stays short.
 
-| File                                                         | Read it when                                                        |
-| ------------------------------------------------------------ | ------------------------------------------------------------------- |
-| [DESIGN.md](DESIGN.md)                                       | You touch architecture, data flow, or anything a kid or parent sees |
-| [REVIEW.md](REVIEW.md)                                       | You review a change, including your own before you hand it back     |
-| [docs/agents/code-patterns.md](docs/agents/code-patterns.md) | You write or edit code                                              |
-| [docs/agents/feature-map.md](docs/agents/feature-map.md)     | You need the spec, code and tests behind a user feature             |
-| [docs/agents/workflow.md](docs/agents/workflow.md)           | You need the steps for a common change                              |
-| [docs/specs/00-overview.md](docs/specs/00-overview.md)       | You need product decisions, the glossary, or what is out of scope   |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                           | You need the full list of CI checks                                 |
-| [docs/specs/14-hosted-site.md](docs/specs/14-hosted-site.md) | You touch the landing page, the guest demo or `vercel.json`         |
+| File                                                                           | Read it when                                                        |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| [DESIGN.md](DESIGN.md)                                                         | You touch architecture, data flow, or anything a kid or parent sees |
+| [REVIEW.md](REVIEW.md)                                                         | You review a change, including your own before you hand it back     |
+| [docs/agents/code-patterns.md](docs/agents/code-patterns.md)                   | You write or edit code                                              |
+| [docs/agents/feature-map.md](docs/agents/feature-map.md)                       | You need the spec, code and tests behind a user feature             |
+| [docs/agents/workflow.md](docs/agents/workflow.md)                             | You need the steps for a common change                              |
+| [docs/specs/00-overview.md](docs/specs/00-overview.md)                         | You need product decisions, the glossary, or what is out of scope   |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                                             | You need the full list of CI checks                                 |
+| [docs/specs/14-hosted-site.md](docs/specs/14-hosted-site.md)                   | You touch the landing page, the guest demo or `vercel.json`         |
+| [docs/specs/16-play-a-friend-online.md](docs/specs/16-play-a-friend-online.md) | You touch friend play, the relay, `api/` or the invite flow         |
 
 ## Scope and audience
 
-Pawnpal is an offline chess coach for kids. `npx pawnpal` starts a local Node server and opens the browser. Stockfish plays the opponent and grades every kid move. Pip the Pawn explains mistakes using facts the engine confirmed. A local LLM can reword Pip's lines if a parent connects one.
+Pawnpal is a chess coach for kids. `npx pawnpal` starts an offline local Node server and opens the browser. Stockfish plays the opponent and grades every kid move. Pip the Pawn explains mistakes using facts the engine confirmed. A grown-up can connect an optional local model with `npx pawnpal coach` to reword Pip's lines. The hosted site also offers a guest demo and play with a friend online (specs 14 and 16).
 
-The app has two audiences, and they get different screens.
+Pawnpal has two audiences.
 
 - Kids, about 6 to 12 years old, who know how the pieces move and play at up to about 1200. They never type. Everything they touch is a button, a piece move or a picker.
-- Parents, who run one terminal command and follow a setup screen. Their settings sit behind a 4-digit PIN.
+- Parents, who run one terminal command. Their settings are terminal commands, with no parent screen or PIN (spec 15). The current code still has the screen, wizard and PIN until spec 15 lands; do not extend them.
 
 This guide is for coding agents and the people who review their work, and it covers the whole repository. For the slice it describes, a spec in `docs/specs/` overrides this guide. If the two disagree, follow the spec and point out the conflict in your summary.
 
-Version 1 leaves out teaching the rules, online play, accounts, puzzles, pins and skewers, clocks, languages other than English, free-form questions to the coach, and native apps. The overview spec has the full list. Don't build toward any of them without asking.
+Version 1 leaves out teaching the rules, accounts and sync between computers, puzzles, pins and skewers, clocks, languages other than English, free-form questions to the coach, and native apps. The parent area and PIN are removed (spec 15). Playing a friend online from the hosted site is in scope (spec 16). The overview spec has the full list. Don't build toward any of the excluded features without asking.
 
 ## Principles
 
 These come from the overview spec. A change that breaks one is wrong even when the tests pass.
 
 1. Stockfish is the only source of chess truth. Every coach claim traces back to engine output or a chess.js rule check. The LLM rewords facts. It never calculates.
-2. It works offline on modest hardware. After install it needs no GPU, LLM, account or internet connection.
-3. Data stays private. There is no telemetry and no account. The one outbound call goes to the LLM endpoint the parent configured, and it never carries the kid's name, games or database.
+2. It works offline on modest hardware. After install it needs no GPU, LLM, account or internet connection. Playing a friend online needs the internet and lives on the hosted site, not in the installed app (spec 16).
+3. Data stays private. There is no telemetry and no account. The installed app's only outbound call goes to the LLM endpoint the grown-up configured, and sends nothing about the kid beyond chess facts. Profiles hold no name. A hosted friend game talks to the same-origin friend relay, which holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata. It deletes them within an hour of the game's end, or after 24 hours for an unused invite. It never receives a name, account, game history, analysis, grade or telemetry (spec 16).
 4. Kids can't type free text.
 5. Pip is a quiet coach. Pip speaks on mistakes and blunders, praises a great move now and then, and stays silent about small inaccuracies.
 6. The built-in templates always work. The LLM can fail, time out or be switched off, and the kid still sees the same facts.
@@ -58,13 +59,14 @@ Use American English Bella (`af_bella`) from `hexgrad/Kokoro-82M` v1.0 at revisi
 - Changing the `CoachFact` shape or `COACH_FACT_SCHEMA_VERSION`. Trained models record the schema version they learned.
 - Changing grade thresholds, detector rules, level tables, or anything else that moves calibration results.
 - Changing what the server sends to the LLM endpoint.
+- For spec 16's build only, the owner approved `api/`, the `vercel.json` functions change, the Upstash store and rate-limit salt as Vercel environment variables, `scripts/serve-friends.mjs` dev clock and next-code hooks, and the `/api/friends` routes. Ask about any other change to `api/`, `vercel.json`, the store, the environment variables, or what the relay stores or receives.
 - Editing CI workflows, the release checklist, CLI flags, or the `files` list in `package.json`.
 - Committing, pushing, tagging or publishing.
 
 ### Never
 
 - Let the LLM, or any code other than Stockfish and chess.js, decide a grade, fact, move or square.
-- Add telemetry, analytics, remote fonts, CDNs, or any other network call.
+- Add telemetry, analytics, remote fonts, CDNs, or any other network call except to the LLM endpoint the grown-up configured in the installed app or the hosted site's same-origin friend relay (spec 16).
 - Add a text field to a kid screen.
 - Edit anything under `design/assets/pieces/horsey/`. Those files ship byte-for-byte under CC BY-NC-SA 4.0.
 - Hand-edit generated files: `design/tokens.json`, `design/assets/pip/`, `design/assets/pieces/pawnpal/`, `public/engine/`, `dist/`, `bun.lock`. Run the script that writes them.
@@ -79,7 +81,7 @@ We don't write simple unit tests. We test the real production app end to end.
 - Prove every change with a Playwright spec in `tests/e2e/`. Specs run the production build (`bun run build`) served by the real CLI server, `bin/pawnpal.js`, in a real browser: Chrome, plus WebKit for the `tablet` project. The `site` project runs the static site build against `scripts/serve-site.mjs` instead, as spec 14 describes.
 - Don't add `*.test.ts` or `*.test.tsx` files, and don't add cases to the existing ones. That covers components, hooks, CSS rules and helpers.
 - The existing Vitest suites stay and run in CI, including the i18n scan and the coach fixture suites. When a change breaks one, update it to the new behavior without loosening it.
-- Reach a state the way a kid or parent would, or through the setup hooks the server turns on with `PAWNPAL_DEV=1`: the HTTP API, `?fen=` through `openDevFen`, and the replay analyst with recorded engine lines. Don't stub Pawnpal's own API with `page.route`, and don't add test-only code paths to `src/`.
+- Reach a state the way a kid or parent would, or through the setup hooks the server turns on with `PAWNPAL_DEV=1`: the HTTP API, `?fen=` through `openDevFen`, and the replay analyst with recorded engine lines. Use `page.route` only to delay a real request and pass it through unchanged. Never fabricate, alter or short-circuit a response, and don't add test-only code paths to `src/`.
 - For coach logic, record the position in `tests/fixtures/coach/` and replay it in a spec. The fixture suites check the new record too.
 - Keep specs deterministic. Pick positions where the computer's reply is forced, or don't depend on the reply.
 - Check layout in the browser. Measure element boxes at 1280x800 and 768x1024 instead of asserting CSS text.

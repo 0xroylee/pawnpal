@@ -33,7 +33,7 @@ The house style, taken from the code as it stands. When this file and the code d
 - Reducers own transitions. `gameReducer` and `coachReducer` switch on `action.type`, return new objects, and return the old `state` for input they reject, such as an invalid FEN.
 - Async replies carry the `turnToken` or `gameToken` from when they started, and the reducer drops stale ones.
 - Stateful helpers are factory functions that return closures: `createAnalysisPipeline`, `createEngines`, `createGameSaver`, `createSounds`, `createVariantPicker`.
-- Classes appear where there is a lifecycle or a contract: `EngineClient`, the `EngineTransport` implementations, `CoachBrain`, `ParentGate`, `Library`, and errors. They keep state in `#private` fields.
+- Classes appear where there is a lifecycle or a contract: `EngineClient`, the `EngineTransport` implementations, `CoachBrain`, `ParentGate` (removed by spec 15; do not extend it), `Library`, and errors. They keep state in `#private` fields.
 - Each area has its own error class extending `Error`: `GradingError`, `EngineError`, `LlmError`, `ApiError`, `LibraryFault`. The server throws `new LibraryFault(status, message)` and `api.onError` turns it into a response.
 - Leave out an optional field instead of setting it to `undefined`. The reducer spreads it in conditionally: `...(level === undefined ? {} : { level })`.
 
@@ -52,7 +52,8 @@ The house style, taken from the code as it stands. When this file and the code d
 
 - `createApp` in `src/server/app.ts` builds the Hono app and mounts the API under `/api`. Routes are grouped by area in `db/routes.ts` and `parent/routes.ts`.
 - Read bodies with `jsonBody(context, schema)`. It rejects a non-JSON content type or a body that fails the schema with a 400.
-- Parent routes check `ParentGate` before doing anything.
+- Parent routes check `ParentGate` before doing anything; spec 15 removes both, they remain until its build lands, and new routes do not use them.
+- The planned friend relay (spec 16) is a separate module under `src/server/friends/` with its own routes and injected `now` and `random` dependencies.
 - SQL lives in `Library` (`db/library.ts`) and in numbered migrations under `db/migrations/`. Use `transaction()` from `db/migrate.ts` for multi-statement writes. Storage is `node:sqlite` only.
 - Route modules take their dependencies (`fetch`, `now`, `network`) as an optional argument, so tests can call `app.request()` without a real network. LLM tests use the in-process server in `llm/mockOpenAi.ts`.
 
