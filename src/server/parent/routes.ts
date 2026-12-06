@@ -1,5 +1,5 @@
-import type { Hono, Context } from "hono";
-import { z, type ZodType } from "zod";
+import type { Hono } from "hono";
+import { z } from "zod";
 import { LibraryFault } from "../db/fault.ts";
 import type { Library } from "../db/library.ts";
 import { llmSettingsSchema, rephraseSchema } from "../db/schemas.ts";
@@ -7,20 +7,9 @@ import type { CoachBrain } from "../llm/brain.ts";
 import type { ParentGate } from "./gate.ts";
 import { toDataURL } from "qrcode";
 import { isLocalRequest, lanUrls, type NetworkMode } from "../network.ts";
+import { jsonBody } from "./jsonBody.ts";
 
-export async function jsonBody<T>(
-  context: Context,
-  schema: ZodType<T>,
-): Promise<T> {
-  if (
-    context.req.header("Content-Type")?.split(";")[0]?.trim().toLowerCase() !==
-    "application/json"
-  )
-    throw new LibraryFault(400, "Expected a JSON request");
-  const result = schema.safeParse(await context.req.json().catch(() => null));
-  if (!result.success) throw new LibraryFault(400, "Invalid request");
-  return result.data;
-}
+export { jsonBody } from "./jsonBody.ts";
 
 const pin = z.string().regex(/^\d{4}$/);
 const pinPair = z
