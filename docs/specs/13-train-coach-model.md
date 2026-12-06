@@ -20,7 +20,7 @@ Fine-tune a small "Pip voice" model (`pawnpal-pip`, 1.7B–4B). It rewrites engi
   6. `06-finetune.py`: use `mlx-lm` LoRA on Apple Silicon. Suggested base models are Qwen3 1.7B (small tier) and 4B. Re-check model suggestions before the pilot. Disable thinking in the chat template. Use LoRA rank 16, alpha 32, attention and MLP modules, and learning rate 1e-4. Train for 2–3 epochs with masked prompt tokens. Stop early on validation loss. Target 10k–20k examples after filtering. Run a 500-example pilot end to end before scaling.
   7. `07-export.py`: fuse the adapter, convert it with llama.cpp to GGUF, quantize to Q4_K_M and Q8_0, create an Ollama Modelfile and run `ollama create pawnpal-pip:<size>`.
   8. `08-evaluate.ts`: compare the base model, trained Q4 and Q8 models, and teacher on the test split and gold set. Measure validator pass rate, wording-rule pass rate, median and p95 latency, output length, variety (distinct-n), and blind human preference on 50 pairs. Write results to `docs/llm-models.md`.
-  9. `09-publish.md`: checklist for Hugging Face (GGUF, adapter and model card with data provenance and licenses) and the Ollama registry. Spec 09's `recommended-models.json` lists `pawnpal-pip` first only for tiers that pass the gates.
+  9. `09-publish.md`: checklist for Hugging Face (GGUF, adapter and model card with data provenance and licenses) and the Ollama registry. The `recommended-models.json` that `pawnpal coach` reads (spec 15) lists `pawnpal-pip` first only for tiers that pass the gates.
 
 ## Out of scope
 
@@ -63,5 +63,5 @@ Lichess PGN → positions + facts → prompts → teacher candidates → filtere
 
 - Is a cloud teacher worth using given its terms?
 - Should there be one model per age band?
-- Should spec 09 probe installed Ollama models for `pawnpal-pip`? Edit spec 09 when spec 13 lands.
+- Should `pawnpal coach` (spec 15) prefer an installed `pawnpal-pip` model? Edit spec 15 when spec 13 lands.
 - Should `docs/pip-voice.md` land earlier?
