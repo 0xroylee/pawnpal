@@ -17,6 +17,7 @@ Each feature a kid or parent can see, with the spec that defines it and the code
 | [Play on a tablet or phone](#play-on-a-tablet-or-phone)                             | Both   | [11](../specs/11-tablet-mode.md)                       |
 | [Install from npm](#install-from-npm)                             | Parent | [12](../specs/12-release.md)                           |
 | [Try Pawnpal on the website](#try-pawnpal-on-the-website)         | Both   | [14](../specs/14-hosted-site.md)                       |
+| [Play a friend online](#play-a-friend-online) | Kid | [16](../specs/16-play-a-friend-online.md) |
 | [Pip voice model training](#pip-voice-model-training)             | Maintainers | [13](../specs/13-train-coach-model.md)            |
 
 ## Start the app and play a game
@@ -155,3 +156,12 @@ Maintainers measure base models and fine-tune `pawnpal-pip`. None of it ships in
 - Pipeline: `training/baseline.ts`, `baseline-cases.ts`, `run-baseline.mjs`, runs written to `training/runs/`
 - Shared rules: the same prompt builder and validator as rephrasing
 - Tests: `tests/integration/model-baseline.test.ts`
+
+## Play a friend online
+
+Two kids use the hosted site to share an invite, play, rematch and privately review their own moves.
+
+- Relay: `src/server/friends/`, `api/friends.ts`
+- Phone flow and private analysis: `src/web/friends/`, friend entry in `src/web/App.tsx`
+- Local relay for development and tests: `scripts/serve-friends.mjs`
+- Tests: the `friends` project in `playwright.config.ts`, `tests/e2e/friends/`
