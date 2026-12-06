@@ -38,7 +38,7 @@ Any one of these sends the change back.
 
 - The code matches its neighbors: named exports, `type` aliases, string unions instead of enums, no `any`, import extensions that match the folder.
 - Chess logic in `src/web/coach/` and `src/shared/` is pure and has no React. Time, randomness, `fetch` and the engine arrive as parameters.
-- Components don't call the engine or `fetch`. Computer play goes through hooks and clients in `src/web/game/` and `src/web/parent/`. Spec 16 adds a friend-play hook and client in `src/web/friends/`. Spec 15 removes parent mode; until then, do not extend `src/web/parent/`.
+- Components don't call the engine or `fetch`. Computer play goes through hooks and clients in `src/web/game/` and `src/web/parent/`. Spec 16 defines a friend-play hook and client in `src/web/friends/`; check the tree for what exists. Spec 15 removes parent mode; until then, do not extend `src/web/parent/`.
 - CSS uses `var(--pp-*)` tokens and `pp-` class names. No raw hex values.
 - Errors use the domain classes (`LibraryFault`, `EngineError`, `GradingError`, `LlmError`, `ApiError`). Server errors carry an HTTP status.
 - Comments are rare in this codebase. A new one should explain a reason the code can't show.

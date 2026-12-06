@@ -16,7 +16,7 @@ Read this before you change anything in the repository. It says who Pawnpal is f
 
 ## Scope and audience
 
-Pawnpal is a chess coach for kids. `npx pawnpal` starts an offline local Node server and opens the browser. Stockfish plays the opponent and grades every kid move. Pip the Pawn explains mistakes using facts the engine confirmed. A grown-up can connect an optional local model to reword Pip's lines. The `npx pawnpal coach` command arrives with spec 15. The hosted site offers a guest demo; friend play arrives with spec 16's build.
+Pawnpal is a chess coach for kids. `npx pawnpal` starts an offline local Node server and opens the browser. Stockfish plays the opponent and grades every kid move. Pip the Pawn explains mistakes using facts the engine confirmed. A grown-up can connect an optional local model to reword Pip's lines. The `npx pawnpal coach` command arrives with spec 15. The hosted site offers a guest demo and play with a friend online (specs 14 and 16).
 
 Pawnpal has two audiences.
 
