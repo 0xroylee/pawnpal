@@ -67,7 +67,7 @@ In computer games, after a mistake or blunder Pip says what went wrong in one or
 
 ## Try again and Show me
 
-After a mistake the kid can take the move back and look again, keep the move, or ask Pip to show the better one. The answer appears after a second miss or on Show me.
+In computer games, after a mistake the kid can take the move back and look again, keep the move, or ask Pip to show the better one. The answer appears after a second miss or on Show me. Friend play has no Try again (spec 16).
 
 - State: `TRY_AGAIN`, `SHOW_ME`, `KEEP_MOVE` and `REVEAL_OK` in `src/web/game/reducer.ts`, nudge and reveal modes in `src/web/coach/coachState.ts`
 - Buttons: retry actions in `src/web/screens/CoachBubble.tsx`

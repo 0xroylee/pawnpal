@@ -8,7 +8,7 @@ Any one of these sends the change back.
 
 - A coach message, grade, arrow or square that doesn't come from engine lines or a chess.js check. Trace one new message end to end, from the detector through the template to the bubble.
 - An LLM reply that can reach the kid without passing `validateRephrase`, or a new code path where the kid waits on the model before seeing the template text.
-- An outbound request other than to the LLM endpoint the grown-up configured in the installed app, the hosted site's same-origin friend relay, or the relay's server-side HTTPS call to its Upstash store, or new data in the LLM request or beyond what spec 16 permits in the relay. Browsers never call Upstash. In the installed app, the kid's name, games and database never leave the machine. The friend relay holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, deleted within an hour of the game's end or after 24 hours for an unused invite. It never receives a name, account, game history, analysis, grade or telemetry.
+- An outbound request other than to the LLM endpoint the grown-up configured in the installed app, the hosted site's same-origin friend relay, or the relay's server-side HTTPS call to its Upstash store, or new data in the LLM request or beyond what spec 16 permits in the relay. Browsers never call Upstash. In the installed app, the kid's name, games and database never leave the machine. The friend relay's game record holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, deleted within an hour of the game's end or after 24 hours for an unused invite. The record holds no raw IP address. Spec 16 also permits the invite code index and rate-limit counters as separate keys; see its storage rules. The relay never receives a name, account, game history, analysis, grade or telemetry.
 - A text field, free-form input, or paste target on a kid screen.
 - A user-facing string outside `src/web/i18n/en.json`, including `aria-label`, `title` and `alt`.
 - A computer-game async result that reaches the reducer without a `turnToken` or `gameToken` check. Friend clients must check the session token and snapshot version, and the round for analysis jobs (spec 16).
@@ -40,7 +40,7 @@ Any one of these sends the change back.
 - Chess logic in `src/web/coach/` and `src/shared/` is pure and has no React. Time, randomness, `fetch` and the engine arrive as parameters.
 - Components don't call the engine or `fetch`. Computer play goes through hooks and clients in `src/web/game/` and `src/web/parent/`. Spec 16 defines a friend-play hook and client in `src/web/friends/`; check the tree for what exists. Spec 15 removes parent mode; until then, do not extend `src/web/parent/`.
 - CSS uses `var(--pp-*)` tokens and `pp-` class names. No raw hex values.
-- Errors use the domain classes (`LibraryFault`, `EngineError`, `GradingError`, `LlmError`, `ApiError`). Server errors carry an HTTP status.
+- Errors use the domain classes (`LibraryFault`, `EngineError`, `GradingError`, `LlmError`, `ApiError`, `FriendFault`). Server errors carry an HTTP status.
 - Comments are rare in this codebase. A new one should explain a reason the code can't show.
 
 ## Kid and grown-up experience

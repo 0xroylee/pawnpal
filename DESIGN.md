@@ -19,7 +19,7 @@ Browser (computer or tablet)                  Node server (npx pawnpal)
 A tablet runs its own engine, so the server stays small and never analyses positions. API keys stay on the server, and the browser never calls the LLM directly. The installed app's only outbound call goes to the LLM endpoint the grown-up configured.
 
 Spec 16 defines the same-origin friend relay, its Upstash store and the hosted Vercel function. Its build sketch names `src/server/friends/`, `api/` and `src/web/friends/`; check the tree for what exists.
-The relay holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, and deletes them within an hour of the game's end or after 24 hours for an unused invite. It never receives a name, account, game history, analysis, grade or telemetry. The installed app never calls it.
+The relay's game record holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, and is deleted within an hour of the game's end or after 24 hours for an unused invite. It holds no raw IP address. Spec 16 also permits the invite code index and rate-limit counters as separate keys; see its storage rules. The relay never receives a name, account, game history, analysis, grade or telemetry. The installed app never calls it.
 
 Code in `src/shared/` runs on both sides. It holds the game record, review moments, rewards, the `CoachFact` types, the prompt builder and the rephrase validator. The training pipeline in `training/` imports the same prompt builder and validator, so a fine-tuned model is judged by the rules the app uses at runtime.
 

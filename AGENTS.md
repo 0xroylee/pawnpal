@@ -16,7 +16,7 @@ Read this before you change anything in the repository. It says who Pawnpal is f
 
 ## Scope and audience
 
-Pawnpal is a chess coach for kids. `npx pawnpal` starts an offline local Node server and opens the browser. Stockfish plays the opponent and grades every kid move. Pip the Pawn explains mistakes using facts the engine confirmed. A grown-up can connect an optional local model to reword Pip's lines. The `npx pawnpal coach` command arrives with spec 15. The hosted site offers a guest demo and play with a friend online (specs 14 and 16).
+Pawnpal is a chess coach for kids. `npx pawnpal` starts an offline local Node server and opens the browser. Stockfish plays the opponent and grades every kid move. Pip the Pawn explains mistakes using facts the engine confirmed. A grown-up can connect an optional local model to reword Pip's lines. The `npx pawnpal coach` command arrives with spec 15. The hosted site offers a guest demo (spec 14). Spec 16 defines playing a friend online from the hosted site.
 
 Pawnpal has two audiences.
 
@@ -33,7 +33,7 @@ These come from the overview spec. A change that breaks one is wrong even when t
 
 1. Stockfish is the only source of chess truth. Every coach claim traces back to engine output or a chess.js rule check. The LLM rewords facts. It never calculates.
 2. It works offline on modest hardware. After install it needs no GPU, LLM, account or internet connection. Playing a friend online needs the internet and lives on the hosted site, not in the installed app (spec 16).
-3. Data stays private. There is no telemetry and no account. The installed app's only outbound call goes to the LLM endpoint the grown-up configured, and sends nothing about the kid beyond chess facts. Profiles hold no name. A hosted friend game talks to the same-origin friend relay, which holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata. It deletes them within an hour of the game's end, or after 24 hours for an unused invite. It never receives a name, account, game history, analysis, grade or telemetry (spec 16).
+3. Data stays private. There is no telemetry and no account. The installed app's only outbound call goes to the LLM endpoint the grown-up configured, and sends nothing about the kid beyond chess facts. Profiles hold no name. These are spec 15 targets: until its build lands, profiles still store names and ages, and the coach prompt receives the age. No name leaves the machine. A hosted friend game talks to the same-origin friend relay. Its game record holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, and is deleted within an hour of the game's end or after 24 hours for an unused invite. Spec 16 lists the relay's other keys: the invite code index and one-minute rate-limit counters keyed by a salted address hash. The relay never receives a name, account, game history, analysis, grade or telemetry (spec 16).
 4. Kids can't type free text.
 5. Pip is a quiet coach. Pip speaks on mistakes and blunders, praises a great move now and then, and stays silent about small inaccuracies.
 6. The built-in templates always work. The LLM can fail, time out or be switched off, and the kid still sees the same facts.
@@ -59,7 +59,7 @@ Use American English Bella (`af_bella`) from `hexgrad/Kokoro-82M` v1.0 at revisi
 - Changing the `CoachFact` shape or `COACH_FACT_SCHEMA_VERSION`. Trained models record the schema version they learned.
 - Changing grade thresholds, detector rules, level tables, or anything else that moves calibration results.
 - Changing what the server sends to the LLM endpoint.
-- For spec 16's build only, the owner approved `api/`, the `vercel.json` functions change, building the Upstash store and reading `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `FRIENDS_RATE_SALT`, `scripts/serve-friends.mjs` dev clock and next-code hooks, and the `/api/friends` routes. The owner creates the Upstash database, sets the Vercel environment variables and deploys. Ask about any other change to `api/`, `vercel.json`, the store, the environment variables, or what the relay stores or receives.
+- For spec 16's build only, the owner approved `api/`, the `vercel.json` functions change, building the Upstash store and reading `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `FRIENDS_RATE_SALT`, with `KV_REST_API_URL` and `KV_REST_API_TOKEN` as Vercel Upstash integration fallbacks, `scripts/serve-friends.mjs` dev clock and next-code hooks, and the `/api/friends` routes. The owner creates the Upstash database, sets the Vercel environment variables and deploys. Ask about any other change to `api/`, `vercel.json`, the store, the environment variables, or what the relay stores or receives.
 - Editing CI workflows, the release checklist, CLI flags, or the `files` list in `package.json`.
 - Committing, pushing, tagging or publishing.
 
