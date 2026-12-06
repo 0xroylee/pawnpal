@@ -3,6 +3,10 @@
   "installCommand": "bun install --frozen-lockfile",
   "buildCommand": "bun run build:site",
   "outputDirectory": "site-dist",
+  "functions": { "api/friends.ts": { "maxDuration": 300 } },
+  "rewrites": [
+    { "source": "/api/friends/(.*)", "destination": "/api/friends" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
