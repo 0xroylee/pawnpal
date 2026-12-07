@@ -38,9 +38,7 @@ const gameQuery = `SELECT g.* FROM games g
 
 type ProfileRow = {
   id: string;
-  name: string;
   avatar: Profile["avatar"];
-  age: number | null;
   level: Difficulty;
   voice_on: number;
   sound_on: number;
@@ -62,15 +60,13 @@ type GameRow = {
   pgn: string;
   analysis_json: string;
 };
-type ProfileInput = Pick<ProfileSettings, "name" | "avatar"> &
-  Partial<ProfileSettings>;
+type ProfileInput = Pick<ProfileSettings, "avatar"> &
+  Partial<Pick<ProfileSettings, "level" | "voiceOn" | "soundOn">>;
 
 function profileFromRow(row: ProfileRow): Profile {
   return {
     id: row.id,
-    name: row.name,
     avatar: row.avatar,
-    age: row.age,
     level: row.level,
     voiceOn: Boolean(row.voice_on),
     soundOn: Boolean(row.sound_on),
@@ -198,52 +194,47 @@ export class Library {
   }
 
   createProfile(input: ProfileInput): Profile {
-    const id = randomUUID();
-    const timestamp = new Date().toISOString();
-    this.#db
-      .prepare(
-        `INSERT INTO profiles
-      (id, name, avatar, age, level, voice_on, sound_on, try_again_on, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        id,
-        input.name,
-        input.avatar,
-        input.age ?? null,
-        input.level ?? defaultDifficulty,
-        Number(input.voiceOn ?? true),
-        Number(input.soundOn ?? true),
-        Number(input.tryAgainOn ?? true),
-        timestamp,
-        timestamp,
-      );
-    return this.#profile(id);
-  }
-
-  updateProfile(id: string, patch: Partial<ProfileSettings>): Profile {
     return transaction(this.#db, () => {
-      const current = this.#profile(id);
-      const next = { ...current, ...patch };
+      if (this.playersWith(input.avatar).length)
+        throw new LibraryFault(409, "Animal already in use");
+      const id = randomUUID();
+      const timestamp = new Date().toISOString();
       this.#db
         .prepare(
-          `UPDATE profiles SET name = ?, avatar = ?, age = ?, level = ?,
-        voice_on = ?, sound_on = ?, try_again_on = ?, updated_at = ? WHERE id = ?`,
+          `INSERT INTO profiles
+        (id, avatar, level, voice_on, sound_on, try_again_on, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
-          next.name,
-          next.avatar,
-          next.age,
-          next.level,
+          id,
+          input.avatar,
+          input.level ?? defaultDifficulty,
+          Number(input.voiceOn ?? true),
+          Number(input.soundOn ?? true),
+          1,
+          timestamp,
+          timestamp,
+        );
+      return this.#profile(id);
+    });
+  }
+
+  updatePreferences(
+    id: string,
+    patch: Partial<Pick<ProfileSettings, "soundOn" | "voiceOn">>,
+  ): Profile {
+    return transaction(this.#db, () => {
+      const next = { ...this.#profile(id), ...patch };
+      this.#db
+        .prepare(
+          "UPDATE profiles SET voice_on = ?, sound_on = ?, updated_at = ? WHERE id = ?",
+        )
+        .run(
           Number(next.voiceOn),
           Number(next.soundOn),
-          Number(next.tryAgainOn),
           new Date().toISOString(),
           id,
         );
-      if (next.level !== current.level) {
-        this.#declineLevelSuggestion(id);
-      }
       return this.#profile(id);
     });
   }

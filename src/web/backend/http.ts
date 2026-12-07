@@ -52,11 +52,8 @@ export const httpBackend: Backend = {
   library: {
     listProfiles: () => request<Profile[]>("profiles"),
     createProfile: (profile) => request<Profile>("profiles", "POST", profile),
-    updateProfile: (id, patch) =>
-      request<Profile>(`profiles/${id}`, "PATCH", patch),
     preferences: (id, patch) =>
       request<Profile>(`profiles/${id}/preferences`, "PATCH", patch),
-    deleteProfile: (id) => request<void>(`profiles/${id}`, "DELETE"),
     startGame: (profileId, state, replaceActiveGameId) =>
       request<SavedGame>("games", "POST", {
         profileId,
@@ -86,7 +83,6 @@ export const httpBackend: Backend = {
     status: () => request<ParentStatus>("parent/status"),
     pin: (pin, confirm) => request("parent/pin", "POST", { pin, confirm }),
     unlock: (pin) => request("parent/unlock", "POST", { pin }),
-    finishSetup: () => request("parent/settings/finish-setup", "POST"),
     coach: () =>
       request<BrainSettings & { paused: boolean; hasApiKey: boolean }>(
         "parent/settings/coach",

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Chess } from "chess.js";
 import { gradeMove } from "../../src/web/coach/grade.js";
 import {
@@ -6,14 +9,36 @@ import {
 } from "../../src/web/coach/detectors/index.js";
 import { gameReducer, initialGame } from "../../src/web/game/reducer.js";
 import {
-  createProfile,
+  ensureProfile,
+  freshProfile,
+  startServer,
+  stopServer,
   expectNoSidewaysScroll,
   pickProfile,
-  uniqueName,
 } from "./helpers.js";
 import { loadDetectorFixture } from "./replay.js";
 import { expect, test, type Page } from "@playwright/test";
 import { expectReplyWithinFiveSeconds, startAs } from "./helpers.js";
+
+test.describe.configure({ mode: "serial" });
+
+const isolatedTest = test.extend<{ ownServer: string }>({
+  ownServer: async ({ browserName }, use) => {
+    void browserName;
+    const home = mkdtempSync(join(tmpdir(), "pawnpal-review-"));
+    let server: Awaited<ReturnType<typeof startServer>> | undefined;
+    try {
+      server = await startServer(home, { env: { PAWNPAL_NO_COI: "1" } });
+      await use(server.url);
+    } finally {
+      if (server) await stopServer(server.child, "SIGTERM");
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+  baseURL: async ({ ownServer }, use) => {
+    await use(ownServer);
+  },
+});
 
 // Keeps the screenshot from depending on when the images arrive: every image
 // on the screen, the 32 pieces and Pip, is loaded and decoded first.
@@ -142,7 +167,7 @@ async function touchDrag(
   );
 }
 
-async function seedPhoneGame(page: Page, review: boolean) {
+async function seedPhoneGame(page: Page, review: boolean, ownServer?: string) {
   const fixture = loadDetectorFixture("missed-fork-1");
   const started = gameReducer(initialGame(), {
     type: "NEW_GAME",
@@ -218,10 +243,17 @@ async function seedPhoneGame(page: Page, review: boolean) {
     });
     state = gameReducer(state, { type: "RESIGN" });
   }
-  const name = uniqueName("Phone player");
-  const profile = await createProfile(page, name);
+  const profile = ownServer
+    ? await freshProfile(ownServer, "fox")
+    : await ensureProfile(page, "fox");
   const created = await page.request.post("/api/games", {
-    data: { profileId: profile.id, state: started },
+    data: {
+      profileId: profile.id,
+      state: started,
+      ...(profile.activeGameId
+        ? { replaceActiveGameId: profile.activeGameId }
+        : {}),
+    },
   });
   expect(created.ok()).toBe(true);
   const game = await created.json();
@@ -233,7 +265,7 @@ async function seedPhoneGame(page: Page, review: boolean) {
         data: { revision: game.revision, state },
       });
   expect(saved.ok()).toBe(true);
-  await pickProfile(page, name);
+  await pickProfile(page, "Fox");
   if (review) {
     await page.getByRole("button", { name: "Game history" }).click();
     await page.getByRole("button", { name: "Review game" }).click();
@@ -329,33 +361,40 @@ test("phone nudge and reduced-motion scroll in WebKit", async ({ page }) => {
   await expect(page.locator(".pp-board")).toBeInViewport();
 });
 
-test("phone review and landscape in WebKit", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await seedPhoneGame(page, true);
-  await expect(page.getByText("Moment 1 of 2")).toBeVisible();
-  await expect(page.locator(".pp-review__legend")).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).scrollIntoViewIfNeeded();
-  await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
-    ratio: 1,
-  });
-  await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByText("Moment 2 of 2")).toBeVisible();
-  await page.setViewportSize({ width: 844, height: 390 });
-  const board = (await page.locator(".pp-board").boundingBox())!;
-  expect(board.height).toBeCloseTo(376, 0);
-  await page.getByRole("button", { name: "Previous" }).scrollIntoViewIfNeeded();
-  await expect(page.getByRole("button", { name: "Previous" })).toBeInViewport({
-    ratio: 1,
-  });
-  await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
-    ratio: 1,
-  });
-  await page.setViewportSize({ width: 667, height: 375 });
-  await page.getByRole("button", { name: "Next" }).scrollIntoViewIfNeeded();
-  await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
-    ratio: 1,
-  });
-});
+isolatedTest(
+  "phone review and landscape in WebKit",
+  async ({ page, ownServer }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await seedPhoneGame(page, true, ownServer);
+    await expect(page.getByText("Moment 1 of 2")).toBeVisible();
+    await expect(page.locator(".pp-review__legend")).toBeVisible();
+    await page.getByRole("button", { name: "Next" }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
+      ratio: 1,
+    });
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("Moment 2 of 2")).toBeVisible();
+    await page.setViewportSize({ width: 844, height: 390 });
+    const board = (await page.locator(".pp-board").boundingBox())!;
+    expect(board.height).toBeCloseTo(376, 0);
+    await page
+      .getByRole("button", { name: "Previous" })
+      .scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", { name: "Previous" })).toBeInViewport(
+      {
+        ratio: 1,
+      },
+    );
+    await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
+      ratio: 1,
+    });
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.getByRole("button", { name: "Next" }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
+      ratio: 1,
+    });
+  },
+);
 
 test("WebKit keeps the kid's touch scroll after the nudge", async ({
   page,

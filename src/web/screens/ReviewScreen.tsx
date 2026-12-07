@@ -91,7 +91,6 @@ export function ReviewScreen({
   state,
   onDone,
   brain,
-  kidAge,
   stars,
   voiceOn = false,
   onToggleVoice,
@@ -103,7 +102,6 @@ export function ReviewScreen({
   state: GameState;
   onDone: () => void;
   brain?: BrainStatus;
-  kidAge?: number | null;
   stars?: number | null;
   voiceOn?: boolean;
   onToggleVoice?: () => void;
@@ -145,12 +143,7 @@ export function ReviewScreen({
         : undefined,
     [analysis, kind, state.kidColor],
   );
-  const message = useRephrasedMessage(
-    note?.message,
-    state.kidColor,
-    kidAge,
-    brain,
-  );
+  const message = useRephrasedMessage(note?.message, state.kidColor, brain);
   const voiceAvailable = useReadAloud(
     voiceOn,
     message?.pip !== "thinking" ? message?.text : undefined,

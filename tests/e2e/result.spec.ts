@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type { Profile } from "../../src/shared/game/library.js";
 import { gradeMove } from "../../src/web/coach/grade.js";
@@ -10,17 +13,36 @@ import {
   phoneViewports,
   scrollIntoViewLikeAKid,
   expectNoSidewaysScroll,
-  createProfile,
+  freshProfile,
+  startServer,
+  stopServer,
   expectOnFirstScreen,
   expectReplyWithinFiveSeconds,
   openMissedFork,
   pickProfile,
   playMove,
   seedGame,
-  uniqueName,
   winByCheckmate,
 } from "./helpers.js";
 import { loadDetectorFixture } from "./replay.js";
+
+const isolatedTest = test.extend<{ ownServer: string }>({
+  ownServer: async ({ browserName }, use) => {
+    void browserName;
+    const home = mkdtempSync(join(tmpdir(), "pawnpal-spec-"));
+    let server: Awaited<ReturnType<typeof startServer>> | undefined;
+    try {
+      server = await startServer(home);
+      await use(server.url);
+    } finally {
+      if (server) await stopServer(server.child, "SIGTERM");
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+  baseURL: async ({ ownServer }, use) => {
+    await use(ownServer);
+  },
+});
 
 const threeBadges = [
   "New badge! First game",
@@ -45,48 +67,49 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 768, height: 1024 },
 ]) {
-  test(`fits a three-badge checkmate win on one screen at ${viewport.width}×${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    const profile = await createProfile(page, uniqueName("Checkmate kid"));
-    await winByCheckmate(page, profile);
+  isolatedTest(
+    `fits a three-badge checkmate win on one screen at ${viewport.width}×${viewport.height}`,
+    async ({ page, ownServer }) => {
+      await page.setViewportSize(viewport);
+      const profile = await freshProfile(ownServer, "fox");
+      await winByCheckmate(page, profile, "Fox");
 
-    const result = resultParts(page);
-    await expect(page.locator(".pp-board")).toHaveCount(0);
-    await expect(
-      page.getByRole("img", { name: "3 out of 3 stars" }),
-    ).toBeVisible();
-    // Ra8# is graded after the game ends, so the Great moves tile can follow
-    // the result card by a few seconds.
-    await expect(result.stats).toHaveText(
-      [/^Great moves\s*1$/, /^Moves\s*1$/],
-      { timeout: 10_000 },
-    );
-    await expect(result.badges).toHaveText(threeBadges);
-    await expect(result.saved).toBeVisible();
+      const result = resultParts(page);
+      await expect(page.locator(".pp-board")).toHaveCount(0);
+      await expect(
+        page.getByRole("img", { name: "3 out of 3 stars" }),
+      ).toBeVisible();
+      // Ra8# is graded after the game ends, so the Great moves tile can follow
+      // the result card by a few seconds.
+      await expect(result.stats).toHaveText(
+        [/^Great moves\s*1$/, /^Moves\s*1$/],
+        { timeout: 10_000 },
+      );
+      await expect(result.badges).toHaveText(threeBadges);
+      await expect(result.saved).toBeVisible();
 
-    const tops = await result.badges.evaluateAll((items) =>
-      items.map((item) => Math.round(item.getBoundingClientRect().top)),
-    );
-    expect(new Set(tops).size, "the badges share one row").toBe(1);
-    await expectOnFirstScreen(page, [
-      result.main,
-      result.playAgain,
-      result.home,
-      result.saved,
-    ]);
+      const tops = await result.badges.evaluateAll((items) =>
+        items.map((item) => Math.round(item.getBoundingClientRect().top)),
+      );
+      expect(new Set(tops).size, "the badges share one row").toBe(1);
+      await expectOnFirstScreen(page, [
+        result.main,
+        result.playAgain,
+        result.home,
+        result.saved,
+      ]);
 
-    const card = (await page.locator(".pp-result__card").boundingBox())!;
-    const saved = (await result.saved.boundingBox())!;
-    expect(saved.y, "Game saved sits under the card").toBeGreaterThanOrEqual(
-      card.y + card.height,
-    );
-    expect(
-      Math.abs(saved.x + saved.width / 2 - (card.x + card.width / 2)),
-      "Game saved is centered under the card",
-    ).toBeLessThanOrEqual(2);
-  });
+      const card = (await page.locator(".pp-result__card").boundingBox())!;
+      const saved = (await result.saved.boundingBox())!;
+      expect(saved.y, "Game saved sits under the card").toBeGreaterThanOrEqual(
+        card.y + card.height,
+      );
+      expect(
+        Math.abs(saved.x + saved.width / 2 - (card.x + card.width / 2)),
+        "Game saved is centered under the card",
+      ).toBeLessThanOrEqual(2);
+    },
+  );
 }
 
 // Badges a single game can earn on a new profile. Level up needs an earlier
@@ -166,154 +189,36 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 768, height: 1024 },
 ]) {
-  test(`fits four badges from a fork and a checkmate on one screen at ${viewport.width}×${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    const profile = await createProfile(page, uniqueName("Fork kid"));
-    await seedForkThenMateInOne(page, profile);
-    await pickProfile(page, profile.name);
-    await page.getByRole("button", { name: "Continue game" }).click();
-    await expect(page.getByTestId("move")).toHaveCount(16);
-    await playMove(page, "a7g7");
-    await expect(
-      page.getByRole("heading", { name: "You win by checkmate!" }),
-    ).toBeVisible();
+  isolatedTest(
+    `fits four badges from a fork and a checkmate on one screen at ${viewport.width}×${viewport.height}`,
+    async ({ page, ownServer }) => {
+      await page.setViewportSize(viewport);
+      const profile = await freshProfile(ownServer, "fox");
+      await seedForkThenMateInOne(page, profile);
+      await pickProfile(page, "Fox");
+      await page.getByRole("button", { name: "Continue game" }).click();
+      await expect(page.getByTestId("move")).toHaveCount(16);
+      await playMove(page, "a7g7");
+      await expect(
+        page.getByRole("heading", { name: "You win by checkmate!" }),
+      ).toBeVisible();
 
-    const result = resultParts(page);
-    await expect(
-      page.getByRole("img", { name: "3 out of 3 stars" }),
-    ).toBeVisible();
-    // Qg7# is graded after the game ends and can add a second great move.
-    await expect(result.stats).toHaveText(
-      [/^Great moves\s*[12]$/, /^Moves\s*9$/],
-      { timeout: 10_000 },
-    );
-    await expect(result.badges).toHaveText(fourBadges);
-    await expect(result.saved).toBeVisible();
+      const result = resultParts(page);
+      await expect(
+        page.getByRole("img", { name: "3 out of 3 stars" }),
+      ).toBeVisible();
+      // Qg7# is graded after the game ends and can add a second great move.
+      await expect(result.stats).toHaveText(
+        [/^Great moves\s*[12]$/, /^Moves\s*9$/],
+        { timeout: 10_000 },
+      );
+      await expect(result.badges).toHaveText(fourBadges);
+      await expect(result.saved).toBeVisible();
 
-    const tops = await result.badges.evaluateAll((items) =>
-      items.map((item) => Math.round(item.getBoundingClientRect().top)),
-    );
-    expect(new Set(tops).size, "the badges share one row").toBe(1);
-    await expectOnFirstScreen(page, [
-      ...(await result.badges.all()),
-      result.main,
-      result.playAgain,
-      result.home,
-      result.saved,
-    ]);
-  });
-}
-
-test("opens the game review from the result card", async ({ page }) => {
-  const profile = await createProfile(page, uniqueName("Review kid"));
-  await winByCheckmate(page, profile);
-  await resultParts(page).main.click();
-  await expect(
-    page.getByRole("heading", { name: "Game review" }),
-  ).toBeVisible();
-});
-
-test("starts a new game from Play again", async ({ page }) => {
-  const profile = await createProfile(page, uniqueName("Again kid"));
-  await winByCheckmate(page, profile);
-  await resultParts(page).playAgain.click();
-  await expect(
-    page.getByRole("heading", { name: "Let's play chess!" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Play!", exact: true }).click();
-  await expect(page.locator(".pp-board")).toBeVisible();
-  await expect(page.getByTestId("move")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Give up", exact: true }),
-  ).toBeVisible();
-});
-
-test("shows one star and one badge after giving up a first game, then goes home", async ({
-  page,
-}) => {
-  const profile = await createProfile(page, uniqueName("Resign kid"));
-  await pickProfile(page, profile.name);
-  await page.getByRole("button", { name: "Play!", exact: true }).click();
-  await playMove(page, "e2e4");
-  await expectReplyWithinFiveSeconds(page, 0);
-  await page.getByRole("button", { name: "Give up", exact: true }).click();
-  await page.getByRole("button", { name: "Yes, give up" }).click();
-
-  const result = resultParts(page);
-  await expect(
-    page.getByRole("heading", { name: "Computer wins this game." }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("img", { name: "1 out of 3 stars" }),
-  ).toBeVisible();
-  await expect(result.badges).toHaveText(["New badge! First game"]);
-  await expect(result.stats).toHaveText([/^Moves\s*1$/]);
-  await expect(result.saved).toBeVisible();
-
-  await result.home.click();
-  await expect(
-    page.getByRole("heading", { name: "Who's playing?" }),
-  ).toBeVisible();
-});
-
-test("counts a mistake fixed with Try again on the result card", async ({
-  page,
-}) => {
-  const { miss, fork } = await openMissedFork(page);
-  await playMove(page, miss);
-  await page.getByRole("button", { name: "Try again" }).click();
-  await playMove(page, fork);
-  await expect(page.getByText("That's better!", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("move")).toHaveCount(2);
-  await page.getByRole("button", { name: "Give up", exact: true }).click();
-  await page.getByRole("button", { name: "Yes, give up" }).click();
-
-  await expect(
-    page.getByRole("heading", { name: "Computer wins this game." }),
-  ).toBeVisible();
-  await expect(resultParts(page).stats).toHaveText([
-    /^Great moves\s*1$/,
-    /^Fixed it\s*1$/,
-    /^Moves\s*1$/,
-  ]);
-});
-
-for (const viewport of phoneViewports) {
-  test(`fits a three-badge checkmate win on a phone at ${viewport.width}×${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    const profile = await createProfile(page, uniqueName("Phone kid"));
-    await winByCheckmate(page, profile);
-    const result = resultParts(page);
-    await expect(
-      page.getByRole("img", { name: "3 out of 3 stars" }),
-    ).toBeVisible();
-    await expect(result.stats).toHaveText(
-      [/^Great moves\s*1$/, /^Moves\s*1$/],
-      { timeout: 10_000 },
-    );
-    await expect(result.badges).toHaveText(threeBadges);
-    await expect(result.saved).toBeVisible();
-    const tops = await result.badges.evaluateAll((items) =>
-      items.map((item) => Math.round(item.getBoundingClientRect().top)),
-    );
-    expect(new Set(tops).size).toBe(1);
-    const main = (await result.main.boundingBox())!;
-    const stats = (await page.locator(".pp-result .pp-stats").boundingBox())!;
-    const again = (await result.playAgain.boundingBox())!;
-    const home = (await result.home.boundingBox())!;
-    const group = (await page.locator(".pp-result__secondary").boundingBox())!;
-    expect(main.height).toBeCloseTo(56, 0);
-    expect(Math.abs(main.width - stats.width)).toBeLessThanOrEqual(1.5);
-    for (const b of [again, home]) {
-      expect(b.height).toBeCloseTo(48, 0);
-      expect(Math.abs(b.width - group.width)).toBeLessThanOrEqual(1.5);
-    }
-    expect(home.y - again.y - again.height).toBeCloseTo(12, 0);
-    if (viewport.width === 390)
+      const tops = await result.badges.evaluateAll((items) =>
+        items.map((item) => Math.round(item.getBoundingClientRect().top)),
+      );
+      expect(new Set(tops).size, "the badges share one row").toBe(1);
       await expectOnFirstScreen(page, [
         ...(await result.badges.all()),
         result.main,
@@ -321,20 +226,152 @@ for (const viewport of phoneViewports) {
         result.home,
         result.saved,
       ]);
-    else
-      for (const item of [
-        result.main,
-        result.playAgain,
-        result.home,
-        result.saved,
-      ]) {
-        await scrollIntoViewLikeAKid(page, item);
+    },
+  );
+}
+
+isolatedTest(
+  "opens the game review from the result card",
+  async ({ page, ownServer }) => {
+    const profile = await freshProfile(ownServer, "fox");
+    await winByCheckmate(page, profile, "Fox");
+    await resultParts(page).main.click();
+    await expect(
+      page.getByRole("heading", { name: "Game review" }),
+    ).toBeVisible();
+  },
+);
+
+isolatedTest(
+  "starts a new game from Play again",
+  async ({ page, ownServer }) => {
+    const profile = await freshProfile(ownServer, "fox");
+    await winByCheckmate(page, profile, "Fox");
+    await resultParts(page).playAgain.click();
+    await expect(
+      page.getByRole("heading", { name: "Let's play chess!" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Play!", exact: true }).click();
+    await expect(page.locator(".pp-board")).toBeVisible();
+    await expect(page.getByTestId("move")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Give up", exact: true }),
+    ).toBeVisible();
+  },
+);
+
+isolatedTest(
+  "shows one star and one badge after giving up a first game, then goes home",
+  async ({ page, ownServer }) => {
+    await freshProfile(ownServer, "fox");
+    await pickProfile(page, "Fox");
+    await page.getByRole("button", { name: "Play!", exact: true }).click();
+    await playMove(page, "e2e4");
+    await expectReplyWithinFiveSeconds(page, 0);
+    await page.getByRole("button", { name: "Give up", exact: true }).click();
+    await page.getByRole("button", { name: "Yes, give up" }).click();
+
+    const result = resultParts(page);
+    await expect(
+      page.getByRole("heading", { name: "Computer wins this game." }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "1 out of 3 stars" }),
+    ).toBeVisible();
+    await expect(result.badges).toHaveText(["New badge! First game"]);
+    await expect(result.stats).toHaveText([/^Moves\s*1$/]);
+    await expect(result.saved).toBeVisible();
+
+    await result.home.click();
+    await expect(
+      page.getByRole("heading", { name: "Who's playing?" }),
+    ).toBeVisible();
+  },
+);
+
+isolatedTest(
+  "counts a mistake fixed with Try again on the result card",
+  async ({ page }) => {
+    const { miss, fork } = await openMissedFork(page);
+    await playMove(page, miss);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await playMove(page, fork);
+    await expect(
+      page.getByText("That's better!", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId("move")).toHaveCount(2);
+    await page.getByRole("button", { name: "Give up", exact: true }).click();
+    await page.getByRole("button", { name: "Yes, give up" }).click();
+
+    await expect(
+      page.getByRole("heading", { name: "Computer wins this game." }),
+    ).toBeVisible();
+    await expect(resultParts(page).stats).toHaveText([
+      /^Great moves\s*1$/,
+      /^Fixed it\s*1$/,
+      /^Moves\s*1$/,
+    ]);
+  },
+);
+
+for (const viewport of phoneViewports) {
+  isolatedTest(
+    `fits a three-badge checkmate win on a phone at ${viewport.width}×${viewport.height}`,
+    async ({ page, ownServer }) => {
+      await page.setViewportSize(viewport);
+      const profile = await freshProfile(ownServer, "fox");
+      await winByCheckmate(page, profile, "Fox");
+      const result = resultParts(page);
+      await expect(
+        page.getByRole("img", { name: "3 out of 3 stars" }),
+      ).toBeVisible();
+      await expect(result.stats).toHaveText(
+        [/^Great moves\s*1$/, /^Moves\s*1$/],
+        { timeout: 10_000 },
+      );
+      await expect(result.badges).toHaveText(threeBadges);
+      await expect(result.saved).toBeVisible();
+      const tops = await result.badges.evaluateAll((items) =>
+        items.map((item) => Math.round(item.getBoundingClientRect().top)),
+      );
+      expect(new Set(tops).size).toBe(1);
+      const main = (await result.main.boundingBox())!;
+      const stats = (await page.locator(".pp-result .pp-stats").boundingBox())!;
+      const again = (await result.playAgain.boundingBox())!;
+      const home = (await result.home.boundingBox())!;
+      const group = (await page
+        .locator(".pp-result__secondary")
+        .boundingBox())!;
+      expect(main.height).toBeCloseTo(56, 0);
+      expect(Math.abs(main.width - stats.width)).toBeLessThanOrEqual(1.5);
+      for (const b of [again, home]) {
+        expect(b.height).toBeCloseTo(48, 0);
+        expect(Math.abs(b.width - group.width)).toBeLessThanOrEqual(1.5);
       }
-    await expectNoSidewaysScroll(page);
-    const card = (await page.locator(".pp-result__card").boundingBox())!;
-    const saved = (await result.saved.boundingBox())!;
-    expect(
-      Math.abs(saved.x + saved.width / 2 - card.x - card.width / 2),
-    ).toBeLessThanOrEqual(2);
-  });
+      expect(home.y - again.y - again.height).toBeCloseTo(12, 0);
+      if (viewport.width === 390)
+        await expectOnFirstScreen(page, [
+          ...(await result.badges.all()),
+          result.main,
+          result.playAgain,
+          result.home,
+          result.saved,
+        ]);
+      else
+        for (const item of [
+          result.main,
+          result.playAgain,
+          result.home,
+          result.saved,
+        ]) {
+          await scrollIntoViewLikeAKid(page, item);
+        }
+      await expectNoSidewaysScroll(page);
+      const card = (await page.locator(".pp-result__card").boundingBox())!;
+      const saved = (await result.saved.boundingBox())!;
+      expect(
+        Math.abs(saved.x + saved.width / 2 - card.x - card.width / 2),
+      ).toBeLessThanOrEqual(2);
+    },
+  );
 }

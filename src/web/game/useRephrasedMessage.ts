@@ -18,7 +18,6 @@ const modes: Record<CoachMessage["mode"], RephraseMode> = {
 export function useRephrasedMessage(
   message: CoachMessage | undefined,
   kidColor: Color,
-  kidAge: number | null | undefined,
   brain?: BrainStatus,
 ) {
   const [resolved, setResolved] = useState<{
@@ -46,7 +45,6 @@ export function useRephrasedMessage(
           mode: modes[message.mode],
           templateText: message.text,
           kidColor,
-          ...(kidAge == null ? {} : { kidAge }),
           language: "en",
         },
         controller.signal,
@@ -62,7 +60,7 @@ export function useRephrasedMessage(
       controller.abort();
       clearTimeout(timer);
     };
-  }, [enabled, kidAge, kidColor, message, timeoutMs]);
+  }, [enabled, kidColor, message, timeoutMs]);
   if (!message || !enabled || !message.fact) return message;
   if (resolved?.message === message) return { ...message, ...resolved.answer };
   return { ...message, text: t("coach.thinking"), pip: "thinking" as const };

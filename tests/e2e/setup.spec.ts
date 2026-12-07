@@ -1,12 +1,33 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { Profile, SavedGame } from "../../src/shared/game/library.js";
 import {
-  createProfile,
+  freshProfile,
+  startServer,
+  stopServer,
   expectOnFirstScreen,
   pickProfile,
-  uniqueName,
 } from "./helpers.js";
+
+const isolatedTest = test.extend<{ ownServer: string }>({
+  ownServer: async ({ browserName }, use) => {
+    void browserName;
+    const home = mkdtempSync(join(tmpdir(), "pawnpal-setup-"));
+    let server: Awaited<ReturnType<typeof startServer>> | undefined;
+    try {
+      server = await startServer(home);
+      await use(server.url);
+    } finally {
+      if (server) await stopServer(server.child, "SIGTERM");
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+  baseURL: async ({ ownServer }, use) => {
+    await use(ownServer);
+  },
+});
 
 const en = JSON.parse(
   readFileSync(new URL("../../src/web/i18n/en.json", import.meta.url), "utf8"),
@@ -31,19 +52,27 @@ function setupParts(page: Page) {
   };
 }
 
-// Adds profiles until a new one lands below the fold, so a kid has to scroll
-// the picker to reach it. The guest tile comes after it.
-async function profileBelowTheFold(page: Page) {
-  for (;;) {
-    const profile = await createProfile(page, uniqueName("Scroll kid"));
-    await page.goto("/");
-    const tile = await page
-      .getByRole("button", { name: profile.name, exact: true })
-      .boundingBox();
-    if (tile!.y >= page.viewportSize()!.height) return profile;
-    for (let filler = 0; filler < 4; filler++)
-      await createProfile(page, uniqueName("Filler kid"));
-  }
+async function profileBelowTheFold(page: Page, url: string) {
+  for (const avatar of [
+    "bear",
+    "fox",
+    "owl",
+    "cat",
+    "frog",
+    "rabbit",
+    "panda",
+    "penguin",
+    "tiger",
+    "koala",
+    "dog",
+  ] as const)
+    await freshProfile(url, avatar);
+  await page.goto("/");
+  const tile = page.getByRole("button", { name: "Dog", exact: true });
+  expect((await tile.boundingBox())!.y).toBeGreaterThanOrEqual(
+    page.viewportSize()!.height,
+  );
+  return "Dog";
 }
 
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
@@ -117,21 +146,25 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 768, height: 1024 },
 ]) {
-  test(`opens setup at the top and fits it on one screen at ${viewport.width}×${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    const profile = await profileBelowTheFold(page);
+  isolatedTest(
+    `opens setup at the top and fits it on one screen at ${viewport.width}×${viewport.height}`,
+    async ({ page, ownServer }) => {
+      await page.setViewportSize({ width: 1280, height: 500 });
+      const label = await profileBelowTheFold(page, ownServer);
 
-    await pickFromScrolledPicker(page, "Play as guest");
-    await expectSetupOnOneScreen(page);
+      await pickFromScrolledPicker(page, "Play as guest");
+      await page.setViewportSize(viewport);
+      await expectSetupOnOneScreen(page);
 
-    await pickFromScrolledPicker(page, profile.name);
-    await expect(
-      page.getByRole("button", { name: "Game history" }),
-    ).toBeVisible();
-    await expectSetupOnOneScreen(page);
-  });
+      await page.setViewportSize({ width: 1280, height: 500 });
+      await pickFromScrolledPicker(page, label);
+      await page.setViewportSize(viewport);
+      await expect(
+        page.getByRole("button", { name: "Game history" }),
+      ).toBeVisible();
+      await expectSetupOnOneScreen(page);
+    },
+  );
 }
 
 test("starts the game at the top after scrolling down to Play!", async ({
@@ -146,53 +179,54 @@ test("starts the game at the top after scrolling down to Play!", async ({
   expect(await scrollY(page), "the game opens at the top").toBe(0);
 });
 
-test("opens the parent's profile form at the top of the page", async ({
-  page,
-}) => {
-  const viewport = { width: 1280, height: 800 };
-  await page.setViewportSize(viewport);
-  await createProfile(page, uniqueName("Parent kid"));
-  const add = page.getByRole("button", { name: "Add profile", exact: true });
-  for (;;) {
-    await page.goto("/");
-    await page.getByRole("button", { name: "Parent settings" }).click();
-    await page.getByRole("button", { name: "Profiles", exact: true }).click();
-    if ((await add.boundingBox())!.y >= viewport.height) break;
-    for (let filler = 0; filler < 6; filler++)
-      await createProfile(page, uniqueName("Filler kid"));
-  }
-  await scrollToAndClick(page, add);
-  await expect(
-    page.getByRole("heading", { name: "Add profile", exact: true }),
-  ).toBeVisible();
-  expect(await scrollY(page), "the form opens at the top").toBe(0);
-});
+isolatedTest(
+  "opens Pick your animal at the top of the page after scrolling the picker",
+  async ({ page, ownServer }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await profileBelowTheFold(page, ownServer);
+    const add = page.getByRole("button", { name: "Add a player", exact: true });
+    await expect(add).toBeVisible();
+    await scrollToAndClick(page, add);
+    await expect(
+      page.getByRole("heading", { name: "Pick your animal" }),
+    ).toBeVisible();
+    expect(await scrollY(page), "the animal picker opens at the top").toBe(0);
+    const tiles = page.locator(".pp-picker__tiles").getByRole("button");
+    await expect(tiles).toHaveCount(1);
+    await expect(tiles).toHaveText(["Mouse"]);
+  },
+);
 
-test("starts the game at the chosen level and side", async ({ page }) => {
-  const profile = await createProfile(page, uniqueName("Owl kid"));
-  await pickProfile(page, profile.name);
-  const setup = setupParts(page);
-  await setup.level(5).click();
-  await setup.sides.getByRole("button", { name: "Black", exact: true }).click();
-  await setup.play.click();
+isolatedTest(
+  "starts the game at the chosen level and side",
+  async ({ page, ownServer }) => {
+    const profile = await freshProfile(ownServer, "owl");
+    await pickProfile(page, "Owl");
+    const setup = setupParts(page);
+    await setup.level(5).click();
+    await setup.sides
+      .getByRole("button", { name: "Black", exact: true })
+      .click();
+    await setup.play.click();
 
-  // The computer has White and moves first. Black's pieces face the kid.
-  const board = page.locator(".pp-board");
-  await expect(page.getByTestId("move")).toHaveCount(1);
-  const a1 = await board.locator('[data-square="a1"]').boundingBox();
-  const a8 = await board.locator('[data-square="a8"]').boundingBox();
-  expect(a1!.y).toBeLessThan(a8!.y);
+    // The computer has White and moves first. Black's pieces face the kid.
+    const board = page.locator(".pp-board");
+    await expect(page.getByTestId("move")).toHaveCount(1);
+    const a1 = await board.locator('[data-square="a1"]').boundingBox();
+    const a8 = await board.locator('[data-square="a8"]').boundingBox();
+    expect(a1!.y).toBeLessThan(a8!.y);
 
-  const profiles = (await (
-    await page.request.get("/api/profiles")
-  ).json()) as Profile[];
-  const gameId = profiles.find(({ id }) => id === profile.id)?.activeGameId;
-  expect(gameId).toEqual(expect.any(String));
-  const game = (await (
-    await page.request.get(`/api/games/${gameId}`)
-  ).json()) as SavedGame;
-  expect({ level: game.level, kidColor: game.state.kidColor }).toEqual({
-    level: 5,
-    kidColor: "b",
-  });
-});
+    const profiles = (await (
+      await page.request.get("/api/profiles")
+    ).json()) as Profile[];
+    const gameId = profiles.find(({ id }) => id === profile.id)?.activeGameId;
+    expect(gameId).toEqual(expect.any(String));
+    const game = (await (
+      await page.request.get(`/api/games/${gameId}`)
+    ).json()) as SavedGame;
+    expect({ level: game.level, kidColor: game.state.kidColor }).toEqual({
+      level: 5,
+      kidColor: "b",
+    });
+  },
+);

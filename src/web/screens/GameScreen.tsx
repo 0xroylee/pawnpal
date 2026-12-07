@@ -77,7 +77,6 @@ export function GameScreen({
   saveStatus,
   onRetrySave,
   brain,
-  kidAge,
   stars,
   newBadges,
   voiceOn = false,
@@ -95,7 +94,6 @@ export function GameScreen({
   saveStatus?: SaveStatus;
   onRetrySave?: () => void;
   brain?: BrainStatus;
-  kidAge?: number | null;
   stars?: number | null;
   newBadges?: Badge[];
   voiceOn?: boolean;
@@ -107,7 +105,6 @@ export function GameScreen({
   const coachMessage = useRephrasedMessage(
     coach.message,
     state.kidColor,
-    kidAge,
     brain,
   );
   const coachRef = useRef<HTMLDivElement>(null);

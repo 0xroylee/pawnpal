@@ -22,17 +22,17 @@ Each feature a kid or parent can see, with the spec that defines it and the code
 
 ## Start the app and play a game
 
-The parent runs `npx pawnpal` and the browser opens. The kid picks a color and plays a full legal game with move sounds, a move list, promotion, resign and a celebration screen.
+The parent runs `npx pawnpal` and the browser opens. The kid picks or adds an animal player, or plays as a guest, then picks a color and plays a full legal game with move sounds, a move list, promotion, resign and a celebration screen.
 
 - CLI: `bin/pawnpal.js` (Node version check), `src/server/cli.ts` (flags `--port`, `--no-open`, `--lan`, startup data folder, coach status and Wi-Fi QR codes, and the `reset-pin` command, removed by spec 15), `src/server/commands.ts` (`coachStatusLine`), `src/server/main.ts`
 - Server: `src/server/app.ts` (static files, COOP and COEP headers, `/api/health`)
 - Game: `src/web/game/reducer.ts`, `src/web/game/rules.ts`, `src/web/game/useOpponent.ts`
 - Board: `src/web/board/` (`Board`, `PromotionPicker`, `selection.ts`, `pieces.tsx`)
 - Engine: `src/web/engine/` (`EngineClient`, `uci.ts`, `chooseBuild.ts`, `engines.ts`, transports)
-- Screens: `src/web/screens/SetupScreen.tsx`, `GameScreen.tsx`, `MoveList.tsx`, `ResultScreen.tsx`, `resultMessage.ts`
+- Screens: `src/web/App.tsx` (player selection and guest settings), `src/web/screens/ProfileScreens.tsx` (`ProfilePicker`, `AnimalPicker`), `SetupScreen.tsx`, `GameScreen.tsx`, `MoveList.tsx`, `ResultScreen.tsx`, `resultMessage.ts`
 - Sound: `src/web/sound/sounds.ts`
 - Dev hook: `src/web/dev/startParams.ts` (`?fen=` and `?color=` with `PAWNPAL_DEV=1`)
-- Tests: `tests/e2e/play.spec.ts`, `black.spec.ts`, `checkmate.spec.ts`, `illegal-move.spec.ts`, `promotion.spec.ts`, `resign.spec.ts`, `health.spec.ts`, `coi-fallback.spec.ts`, `layout.spec.ts`, `cli.spec.ts`, `tests/integration/engine-node.test.ts`, `tests/fixtures/site/`
+- Tests: `tests/e2e/first-run.spec.ts`, `picker.spec.ts`, `play.spec.ts`, `black.spec.ts`, `checkmate.spec.ts`, `illegal-move.spec.ts`, `promotion.spec.ts`, `resign.spec.ts`, `health.spec.ts`, `coi-fallback.spec.ts`, `layout.spec.ts`, `cli.spec.ts`, `tests/integration/engine-node.test.ts`, `tests/fixtures/site/`
 
 ## Pick an opponent level
 
@@ -75,13 +75,13 @@ In computer games, after a mistake the kid can take the move back and look again
 
 ## Profiles and saved games
 
-Each kid has a profile with their level, settings, stats and games. Games save as they're played; History offers a PGN download whose player header uses the capitalized animal. The export route does not require the parent gate.
+Each kid has an animal profile with their level, settings, stats and games, without a name or age. The picker offers free animals and labels duplicate migrated animals separately. Games save as they're played; History offers a PGN download whose player header uses the capitalized animal. Creating a player and the export route do not require the parent gate; a taken animal returns 409.
 
-- Storage: `src/server/db/library.ts` (`household`, `playersWith`, `exportGames`), `migrate.ts`, `migrations/`, `schemas.ts`, `routes.ts` (`GET /api/profiles/:id/export`), `fault.ts`
+- Storage: `src/server/db/library.ts` (`createProfile`, `updatePreferences`, `household`, `playersWith`, `exportGames`), `migrate.ts`, `migrations/002-animal-players.sql`, `schemas.ts`, `routes.ts` (`POST /api/profiles`, `PATCH /api/profiles/:id/preferences`, `GET /api/profiles/:id/export`), `fault.ts`
 - Shared records: `src/shared/game/library.ts`, `record.ts`, `types.ts`
 - Client: `src/web/game/libraryClient.ts` over `src/web/backend/http.ts`, `src/web/game/autosave.ts`
-- Screens: `src/web/screens/ProfileScreens.tsx` (`ProfileHistory` download link)
-- Tests: `src/server/library.test.ts`, `tests/e2e/saved-game.spec.ts`, `save-error.spec.ts`, `picker.spec.ts`
+- Screens: `src/web/screens/ProfileScreens.tsx` (`ProfilePicker`, `AnimalPicker`, `ProfileHistory` download link), `src/web/screens/playerLabels.ts` (`playerLabels`), `src/web/App.tsx` (first player's guest settings)
+- Tests: `src/server/library.test.ts`, `tests/e2e/first-run.spec.ts`, `migration.spec.ts`, `saved-game.spec.ts`, `save-error.spec.ts`, `picker.spec.ts`; `ensureProfile`, `freshProfile` and `pickProfile` in `tests/e2e/helpers.ts`
 
 ## Post-game review
 
@@ -97,19 +97,19 @@ A grown-up connects Ollama or another OpenAI-compatible server and Pip's lines g
 
 - Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker and pause log, `recommended-models.json`), `src/server/commands.ts` (`coachStatusLine`, `runCommand`), `/api/coach/rephrase` in `src/server/parent/routes.ts` (moved by spec 15; do not extend the parent routes)
 - Shared rules: `src/shared/coach/promptBuilder.ts`, `src/shared/coach/validateRephrase.ts`, `src/shared/coach/pieceWords.ts`
-- Client: `src/web/game/useRephrasedMessage.ts`, `src/web/parent/client.ts` (removed by spec 15; do not extend it) over `src/web/backend/http.ts`
+- Client: `src/web/game/useRephrasedMessage.ts` (app requests omit `kidAge`), `src/web/parent/client.ts` (removed by spec 15; do not extend it) over `src/web/backend/http.ts`
 - Measurements: [docs/llm-models.md](../llm-models.md)
 - Tests: `src/server/llm/mockOpenAi.ts`, `tests/e2e/llm.spec.ts`, `tests/e2e/cli.spec.ts`
 
 ## First run and grown-up commands
 
-Spec 15 removes the wizard, the parent area and the PIN. The first run opens on the player picker, and the coach model, Wi-Fi access, reset and player removal are terminal commands. The current build adds those commands while retaining the wizard, parent area and PIN. Do not extend the parent flow.
+Spec 15 removes the wizard, the parent area and the PIN. The first run opens on the player picker, and the coach model, Wi-Fi access, reset and player removal are terminal commands. The current build opens on the picker and adds those commands while retaining the parent area, gear and PIN, without parent player management. Do not extend the parent flow.
 
 - Gate: `src/server/parent/gate.ts`, `src/server/parent/routes.ts`
-- Screens: `src/web/parent/ParentScreen.tsx`, `CoachSettings.tsx`, `NetworkSettings.tsx`, wizard flow in `src/web/App.tsx`
+- Screens: `src/web/App.tsx` (picker and guest settings inheritance), `src/web/screens/ProfileScreens.tsx` (`ProfilePicker`, `AnimalPicker`), `src/web/parent/ParentScreen.tsx`, `CoachSettings.tsx`, `NetworkSettings.tsx`
 - PIN reset: `reset-pin` in `src/server/cli.ts`
 - Commands: `src/server/cli.ts`, `src/server/commands.ts` (`runCommand`, `coachStatusLine`), `src/server/db/library.ts` (`household`, `playersWith`)
-- Tests: `src/server/parent/parent.test.ts`, `tests/e2e/saved-game.spec.ts`, `tests/e2e/cli.spec.ts` and `startServer` in `tests/e2e/helpers.ts`
+- Tests: `src/server/parent/parent.test.ts`, `tests/e2e/first-run.spec.ts`, `migration.spec.ts`, `saved-game.spec.ts`, `cli.spec.ts` and `startServer` in `tests/e2e/helpers.ts`
 
 ## Pip, stars, badges and read-aloud
 
@@ -128,7 +128,7 @@ The parent starts with `--lan` and the tablet scans a QR code (spec 15). The tab
 - Screen: picker banner in `src/web/screens/ProfileScreens.tsx`, network state in `src/web/App.tsx`, `src/web/parent/NetworkSettings.tsx` (removed by spec 15; do not extend it)
 - Home screen install: `public/pawnpal.webmanifest`, `public/icons/`
 - Layout: the phone media queries in `src/web/styles/app.css`, the kid-row and quiet-strip classes in `src/web/screens/GameScreen.tsx`.
-- Tests: `tests/e2e/phone.spec.ts`, `tests/e2e/result.spec.ts`, `src/server/network.test.ts`, `tests/e2e/tablet.spec.ts` and its snapshots, `layout.spec.ts`, `cli.spec.ts`
+- Tests: `tests/e2e/phone.spec.ts`, `kid-phone-screens.spec.ts`, `result.spec.ts`, `src/server/network.test.ts`, `tests/e2e/tablet.spec.ts` and its snapshots, `layout.spec.ts`, `cli.spec.ts`
 
 ## Install from npm
 

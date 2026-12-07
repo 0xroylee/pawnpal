@@ -10,15 +10,32 @@ import {
 } from "../../src/web/coach/detectors/index.js";
 import { gameReducer, initialGame } from "../../src/web/game/reducer.js";
 import {
-  createProfile,
+  freshProfile,
   expectReplyWithinFiveSeconds,
   pickProfile,
   seedGame,
   startServer,
   stopServer,
-  uniqueName,
 } from "./helpers.js";
 import { loadDetectorFixture } from "./replay.js";
+
+const isolatedTest = test.extend<{ ownServer: string }>({
+  ownServer: async ({ browserName }, use) => {
+    void browserName;
+    const home = await mkdtemp(join(tmpdir(), "pawnpal-spec-"));
+    let server: Awaited<ReturnType<typeof startServer>> | undefined;
+    try {
+      server = await startServer(home);
+      await use(server.url);
+    } finally {
+      if (server) await stopServer(server.child, "SIGTERM");
+      await rm(home, { recursive: true, force: true });
+    }
+  },
+  baseURL: async ({ ownServer }, use) => {
+    await use(ownServer);
+  },
+});
 
 test("resumes the saved board after a server crash and exports the finished game", async ({
   page,
@@ -34,20 +51,8 @@ test("resumes the saved board after a server crash and exports the finished game
       sessionStorage.setItem("legacy-settings-seeded", "1");
     });
     await page.goto(server.url);
-    await page.getByRole("button", { name: "Set up pawnpal" }).click();
-    await page.getByLabel("Four-digit PIN").fill("0427");
-    await page.getByLabel("Confirm PIN").fill("0428");
-    await page.getByRole("button", { name: "Save PIN" }).click();
-    await expect(page.getByRole("alert")).toHaveText("The PINs don't match.");
-    await page.getByLabel("Confirm PIN").fill("0427");
-    await page.getByRole("button", { name: "Save PIN" }).click();
-    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Mina");
+    await page.getByRole("button", { name: "Add a player" }).click();
     await page.getByRole("button", { name: "Fox", exact: true }).click();
-    await page.getByRole("button", { name: "Create profile" }).click();
-    await page
-      .getByRole("button", { name: "Skip, use the built-in coach" })
-      .click();
-    await page.getByRole("button", { name: "Mina", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Busy Beaver" }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -69,7 +74,6 @@ test("resumes the saved board after a server crash and exports the finished game
     ).json();
     expect(profiles).toEqual([
       expect.objectContaining({
-        name: "Mina",
         avatar: "fox",
         level: 7,
         soundOn: false,
@@ -102,7 +106,7 @@ test("resumes the saved board after a server crash and exports the finished game
     await stopServer(server.child, "SIGKILL");
     server = await startServer(home, new URL(root).port);
     await page.goto(server.url);
-    await page.getByRole("button", { name: "Mina", exact: true }).click();
+    await page.getByRole("button", { name: "Fox", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Continue your game?" }),
     ).toBeVisible();
@@ -130,10 +134,10 @@ test("resumes the saved board after a server crash and exports the finished game
     ).toBeVisible();
     await expect(page.getByText("New badge! First game")).toBeVisible();
     await page.getByRole("button", { name: "Home" }).click();
-    await page.getByRole("button", { name: "Mina", exact: true }).click();
+    await page.getByRole("button", { name: "Fox", exact: true }).click();
     await page.getByRole("button", { name: "Game history" }).click();
     await expect(
-      page.getByRole("heading", { name: "Mina's games" }),
+      page.getByRole("heading", { name: "Fox's games" }),
     ).toBeVisible();
     await expect(page.getByText("Lost", { exact: true })).toBeVisible();
     await expect(
@@ -197,9 +201,7 @@ test("resumes the saved board after a server crash and exports the finished game
       expect(response.ok()).toBe(true);
       const freshPage = await fresh.newPage();
       await freshPage.goto(root);
-      await freshPage
-        .getByRole("button", { name: "Mina", exact: true })
-        .click();
+      await freshPage.getByRole("button", { name: "Fox", exact: true }).click();
       await freshPage.getByRole("button", { name: "Game history" }).click();
       expect(await fresh.cookies()).toEqual([]);
       const freshDownload = freshPage.waitForEvent("download");
@@ -216,40 +218,29 @@ test("resumes the saved board after a server crash and exports the finished game
       ).json();
       expect(savedGame.kidColor).toBe("w");
       expect(games).toHaveLength(2);
-      const kidHeaders = new Set<string>();
-      for (const pgn of games) {
+      expect(secondGame.kidColor).toBe("b");
+      for (const [index, pgn] of games.entries()) {
         const board = new Chess();
         board.loadPgn(pgn);
-        const avatar = profiles[0].avatar;
-        const animal = avatar[0].toUpperCase() + avatar.slice(1);
-        const kidHeader =
-          board.getHeaders().White === animal ? "White" : "Black";
-        expect(board.getHeaders()[kidHeader]).toBe(animal);
-        expect(board.getHeaders()[kidHeader]).not.toBe(profiles[0].name);
-        kidHeaders.add(kidHeader);
+        const headers = board.getHeaders();
+        expect(headers.White).toBe(index === 0 ? "Fox" : "pawnpal Level 7");
+        expect(headers.Black).toBe(index === 0 ? "pawnpal Level 7" : "Fox");
       }
-      expect(kidHeaders).toEqual(new Set(["White", "Black"]));
     } finally {
       await fresh.close();
     }
-    await page.getByRole("button", { name: "Review game" }).click();
+    await page.reload();
+    await page.getByRole("button", { name: "Fox", exact: true }).click();
+    await page.getByRole("button", { name: "Game history" }).click();
+    const reviewButtons = page.getByRole("button", { name: "Review game" });
+    await expect(reviewButtons).toHaveCount(2);
+    await reviewButtons.last().click();
     await expect(
       page.getByRole("heading", { name: "Game review" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "See whole game" }).click();
     await expect(page.getByRole("button", { name: /^1\. e4/ })).toBeVisible();
     await page.getByRole("button", { name: "Done", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Parent settings", exact: true })
-      .click();
-    await page.getByLabel("Four-digit PIN").fill("0427");
-    await page.getByRole("button", { name: "Unlock", exact: true }).click();
-    await page.getByRole("button", { name: "Data and export" }).click();
-    const download = page.waitForEvent("download");
-    await page.getByRole("link", { name: "Download Mina's PGN" }).click();
-    const pgn = await download;
-    expect(pgn.suggestedFilename()).toBe("pawnpal-games.pgn");
-    expect(await pgn.failure()).toBeNull();
   } finally {
     await page.context().close();
     if (server) await stopServer(server.child, "SIGTERM");
@@ -257,250 +248,241 @@ test("resumes the saved board after a server crash and exports the finished game
   }
 });
 
-test("resumes a waiting nudge and saves its taken-back move", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "SpeechSynthesisUtterance", {
-      value: class {
-        constructor(readonly text: string) {}
+isolatedTest(
+  "resumes a waiting nudge and saves its taken-back move",
+  async ({ page, ownServer }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "SpeechSynthesisUtterance", {
+        value: class {
+          constructor(readonly text: string) {}
+        },
+      });
+      Object.defineProperty(window, "speechSynthesis", {
+        value: {
+          getVoices: () => [{ lang: "en-GB", localService: true }],
+          cancel() {},
+          speak() {},
+          addEventListener() {},
+          removeEventListener() {},
+        },
+      });
+    });
+    const fixture = loadDetectorFixture("missed-fork-1");
+    const started = gameReducer(initialGame(), {
+      type: "NEW_GAME",
+      kidColor: fixture.kidColor,
+      fen: fixture.fen,
+    });
+    const moved = gameReducer(started, {
+      type: "KID_MOVE",
+      from: fixture.move.slice(0, 2),
+      to: fixture.move.slice(2, 4),
+    });
+    const analysis = gradeMove({
+      ply: 1,
+      fenBefore: fixture.fen,
+      kidColor: fixture.kidColor,
+      move: { uci: fixture.move, san: moved.history[0]!.san },
+      linesBefore: fixture.recorded!.white.linesBefore,
+      linesAfter: fixture.recorded!.white.linesAfter,
+    });
+    const waiting = gameReducer(moved, {
+      type: "GRADE_READY",
+      ply: 1,
+      turnToken: moved.turnToken,
+      analysis: {
+        ...analysis,
+        facts: runDetectors(
+          buildContext({ analysis, kidColor: fixture.kidColor }),
+        ),
       },
     });
-    Object.defineProperty(window, "speechSynthesis", {
-      value: {
-        getVoices: () => [{ lang: "en-GB", localService: true }],
-        cancel() {},
-        speak() {},
-        addEventListener() {},
-        removeEventListener() {},
-      },
-    });
-  });
-  const fixture = loadDetectorFixture("missed-fork-1");
-  const started = gameReducer(initialGame(), {
-    type: "NEW_GAME",
-    kidColor: fixture.kidColor,
-    fen: fixture.fen,
-  });
-  const moved = gameReducer(started, {
-    type: "KID_MOVE",
-    from: fixture.move.slice(0, 2),
-    to: fixture.move.slice(2, 4),
-  });
-  const analysis = gradeMove({
-    ply: 1,
-    fenBefore: fixture.fen,
-    kidColor: fixture.kidColor,
-    move: { uci: fixture.move, san: moved.history[0]!.san },
-    linesBefore: fixture.recorded!.white.linesBefore,
-    linesAfter: fixture.recorded!.white.linesAfter,
-  });
-  const waiting = gameReducer(moved, {
-    type: "GRADE_READY",
-    ply: 1,
-    turnToken: moved.turnToken,
-    analysis: {
-      ...analysis,
-      facts: runDetectors(
-        buildContext({ analysis, kidColor: fixture.kidColor }),
-      ),
-    },
-  });
-  expect(waiting.phase).toBe("nudge");
+    expect(waiting.phase).toBe("nudge");
 
-  const password = { pin: "0427" };
-  const bootstrap = await page.request.post("/api/parent/pin", {
-    data: { ...password, confirm: password.pin },
-  });
-  if (bootstrap.status() === 401)
-    expect(
-      (await page.request.post("/api/parent/unlock", { data: password })).ok(),
-    ).toBe(true);
-  else expect(bootstrap.ok()).toBe(true);
-  const name = uniqueName("Retry player");
-  const profile = await (
-    await page.request.post("/api/profiles", {
-      data: { name, avatar: "owl" },
-    })
-  ).json();
-  const game = await (
-    await page.request.post("/api/games", {
-      data: { profileId: profile.id, state: started },
-    })
-  ).json();
-  const savedNudge = await page.request.put(`/api/games/${game.id}`, {
-    data: { revision: game.revision, state: waiting },
-  });
-  expect(savedNudge.ok()).toBe(true);
-
-  await page.goto("/");
-  await page.getByRole("button", { name, exact: true }).click();
-  await page.getByRole("button", { name: "Continue game" }).click();
-  await expect(page.getByTestId("move")).toHaveCount(1);
-  await page.getByRole("button", { name: "Mute Pip's voice" }).click();
-  await expect(
-    page.getByRole("button", { name: "Turn on Pip's voice" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Try again", exact: true }).click();
-  const board = page.locator(".pp-board");
-  await expect(
-    board.locator('[data-square="a2"] [data-piece="wP"]'),
-  ).toBeVisible();
-  await board.locator('[data-square="f5"]').click();
-  await board.locator('[data-square="g7"]').click();
-  await expect(page.getByTestId("move")).toHaveCount(2);
-  await expect(page.getByTestId("debug-grade").first()).toBeVisible();
-  await expect(page.getByText("Game saved", { exact: true })).toBeVisible();
-  const record = JSON.parse(
-    (await page.getByTestId("debug-game-record").textContent())!,
-  );
-  expect(record.attempts[1]).toMatchObject([
-    { moveUci: fixture.move, grade: "blunder" },
-  ]);
-
-  await page.reload();
-  await page.getByRole("button", { name, exact: true }).click();
-  await page.getByRole("button", { name: "Continue game" }).click();
-  await expect(page.getByTestId("move")).toHaveCount(2);
-  await page.getByRole("button", { name: "Hint", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Turn on Pip's voice" }),
-  ).toBeVisible();
-  await expect
-    .poll(async () =>
-      JSON.parse((await page.getByTestId("debug-game-record").textContent())!),
-    )
-    .toEqual(record);
-});
-
-test("shows the stored better move after restoring a nudge", async ({
-  page,
-}) => {
-  const fixture = loadDetectorFixture("missed-fork-1");
-  const started = gameReducer(initialGame(), {
-    type: "NEW_GAME",
-    kidColor: fixture.kidColor,
-    fen: fixture.fen,
-  });
-  const moved = gameReducer(started, {
-    type: "KID_MOVE",
-    from: fixture.move.slice(0, 2),
-    to: fixture.move.slice(2, 4),
-  });
-  const analysis = gradeMove({
-    ply: 1,
-    fenBefore: fixture.fen,
-    kidColor: fixture.kidColor,
-    move: { uci: fixture.move, san: moved.history[0]!.san },
-    linesBefore: fixture.recorded!.white.linesBefore,
-    linesAfter: fixture.recorded!.white.linesAfter,
-  });
-  const waiting = gameReducer(moved, {
-    type: "GRADE_READY",
-    ply: 1,
-    turnToken: moved.turnToken,
-    analysis: {
-      ...analysis,
-      facts: runDetectors(
-        buildContext({ analysis, kidColor: fixture.kidColor }),
-      ),
-    },
-  });
-  expect(waiting.phase).toBe("nudge");
-  const profile = await createProfile(page, uniqueName("Reveal player"));
-  const game = await seedGame(page, profile.id, {
-    fen: fixture.fen,
-    kidColor: fixture.kidColor,
-  });
-  expect(
-    (
-      await page.request.put(`/api/games/${game.id}`, {
-        data: { revision: game.revision, state: waiting },
+    const profile = await freshProfile(ownServer, "owl");
+    const game = await (
+      await page.request.post("/api/games", {
+        data: { profileId: profile.id, state: started },
       })
-    ).ok(),
-  ).toBe(true);
-  await pickProfile(page, profile.name);
-  await page.getByRole("button", { name: "Continue game" }).click();
-  await expect(page.getByTestId("coach-text")).toHaveAttribute(
-    "data-mode",
-    "nudge",
-  );
-  await page.getByRole("button", { name: "Show me", exact: true }).click();
-  await expect(page.getByTestId("coach-text")).toHaveAttribute(
-    "data-mode",
-    "reveal",
-  );
-  await expect(
-    page.locator('.pp-board [data-square="a2"] [data-piece="wP"]'),
-  ).toBeVisible();
-  await expect(page.getByTestId("move")).toHaveCount(0);
-  const arrow = page.locator(
-    '[data-arrow-kind="better"][data-arrow-from="f5"][data-arrow-to="g7"]',
-  );
-  await expect(
-    arrow.locator(
-      'line[stroke="var(--pp-arrow-better)"]:not([stroke-dasharray])',
-    ),
-  ).toBeVisible();
-  await expect(
-    arrow.locator('line[stroke="var(--pp-arrow-halo)"]'),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "OK", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Hint", exact: true }),
-  ).toBeEnabled();
-});
+    ).json();
+    const savedNudge = await page.request.put(`/api/games/${game.id}`, {
+      data: { revision: game.revision, state: waiting },
+    });
+    expect(savedNudge.ok()).toBe(true);
 
-test("marks a move that was never graded with the No grade chip in the review", async ({
-  page,
-}) => {
-  const profile = await createProfile(page, uniqueName("Ungraded kid"));
-  const game = await seedGame(page, profile.id);
-  // The kid gives up while e4 is still being graded, so it has no grade.
-  const moved = gameReducer(game.state, {
-    type: "KID_MOVE",
-    from: "e2",
-    to: "e4",
-  });
-  const finished = await page.request.post(`/api/games/${game.id}/finish`, {
-    data: {
-      revision: game.revision,
-      state: gameReducer(moved, { type: "RESIGN" }),
-    },
-  });
-  expect(finished.ok()).toBe(true);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Owl", exact: true }).click();
+    await page.getByRole("button", { name: "Continue game" }).click();
+    await expect(page.getByTestId("move")).toHaveCount(1);
+    await page.getByRole("button", { name: "Mute Pip's voice" }).click();
+    await expect(
+      page.getByRole("button", { name: "Turn on Pip's voice" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    const board = page.locator(".pp-board");
+    await expect(
+      board.locator('[data-square="a2"] [data-piece="wP"]'),
+    ).toBeVisible();
+    await board.locator('[data-square="f5"]').click();
+    await board.locator('[data-square="g7"]').click();
+    await expect(page.getByTestId("move")).toHaveCount(2);
+    await expect(page.getByTestId("debug-grade").first()).toBeVisible();
+    await expect(page.getByText("Game saved", { exact: true })).toBeVisible();
+    const record = JSON.parse(
+      (await page.getByTestId("debug-game-record").textContent())!,
+    );
+    expect(record.attempts[1]).toMatchObject([
+      { moveUci: fixture.move, grade: "blunder" },
+    ]);
 
-  await pickProfile(page, profile.name);
-  await page.getByRole("button", { name: "Game history" }).click();
-  await page.getByRole("button", { name: "Review game" }).click();
-  await page.getByRole("button", { name: "See whole game" }).click();
-  const move = page.getByRole("button", {
-    name: "1. e4 No grade",
-    exact: true,
-  });
-  await expect(move).toBeVisible();
-  const chip = await move.locator(".pp-grade").evaluate((element) => {
-    const icon = element.querySelector(".pp-grade__icon")!;
-    const box = element.getBoundingClientRect();
-    const iconBox = icon.getBoundingClientRect();
-    return {
-      height: box.height,
-      background: getComputedStyle(element).backgroundColor,
-      icon: {
-        text: icon.textContent,
-        size: [iconBox.width, iconBox.height],
-        fill: getComputedStyle(icon).backgroundColor,
-        color: getComputedStyle(icon).color,
+    await page.reload();
+    await page.getByRole("button", { name: "Owl", exact: true }).click();
+    await page.getByRole("button", { name: "Continue game" }).click();
+    await expect(page.getByTestId("move")).toHaveCount(2);
+    await page.getByRole("button", { name: "Hint", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Turn on Pip's voice" }),
+    ).toBeVisible();
+    await expect
+      .poll(async () =>
+        JSON.parse(
+          (await page.getByTestId("debug-game-record").textContent())!,
+        ),
+      )
+      .toEqual(record);
+  },
+);
+
+isolatedTest(
+  "shows the stored better move after restoring a nudge",
+  async ({ page, ownServer }) => {
+    const fixture = loadDetectorFixture("missed-fork-1");
+    const started = gameReducer(initialGame(), {
+      type: "NEW_GAME",
+      kidColor: fixture.kidColor,
+      fen: fixture.fen,
+    });
+    const moved = gameReducer(started, {
+      type: "KID_MOVE",
+      from: fixture.move.slice(0, 2),
+      to: fixture.move.slice(2, 4),
+    });
+    const analysis = gradeMove({
+      ply: 1,
+      fenBefore: fixture.fen,
+      kidColor: fixture.kidColor,
+      move: { uci: fixture.move, san: moved.history[0]!.san },
+      linesBefore: fixture.recorded!.white.linesBefore,
+      linesAfter: fixture.recorded!.white.linesAfter,
+    });
+    const waiting = gameReducer(moved, {
+      type: "GRADE_READY",
+      ply: 1,
+      turnToken: moved.turnToken,
+      analysis: {
+        ...analysis,
+        facts: runDetectors(
+          buildContext({ analysis, kidColor: fixture.kidColor }),
+        ),
       },
-    };
-  });
-  expect(chip).toMatchObject({
-    height: 36,
-    icon: { text: "–", size: [26, 26] },
-  });
-  expect(chip.background, "the chip has a fill").not.toBe("rgba(0, 0, 0, 0)");
-  expect(chip.icon.fill, "the icon has a fill").not.toBe("rgba(0, 0, 0, 0)");
-  expect(chip.icon.color, "the dash shows on its fill").not.toBe(
-    chip.icon.fill,
-  );
-});
+    });
+    expect(waiting.phase).toBe("nudge");
+    const profile = await freshProfile(ownServer, "frog");
+    const game = await seedGame(page, profile.id, {
+      fen: fixture.fen,
+      kidColor: fixture.kidColor,
+    });
+    expect(
+      (
+        await page.request.put(`/api/games/${game.id}`, {
+          data: { revision: game.revision, state: waiting },
+        })
+      ).ok(),
+    ).toBe(true);
+    await pickProfile(page, "Frog");
+    await page.getByRole("button", { name: "Continue game" }).click();
+    await expect(page.getByTestId("coach-text")).toHaveAttribute(
+      "data-mode",
+      "nudge",
+    );
+    await page.getByRole("button", { name: "Show me", exact: true }).click();
+    await expect(page.getByTestId("coach-text")).toHaveAttribute(
+      "data-mode",
+      "reveal",
+    );
+    await expect(
+      page.locator('.pp-board [data-square="a2"] [data-piece="wP"]'),
+    ).toBeVisible();
+    await expect(page.getByTestId("move")).toHaveCount(0);
+    const arrow = page.locator(
+      '[data-arrow-kind="better"][data-arrow-from="f5"][data-arrow-to="g7"]',
+    );
+    await expect(
+      arrow.locator(
+        'line[stroke="var(--pp-arrow-better)"]:not([stroke-dasharray])',
+      ),
+    ).toBeVisible();
+    await expect(
+      arrow.locator('line[stroke="var(--pp-arrow-halo)"]'),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "OK", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Hint", exact: true }),
+    ).toBeEnabled();
+  },
+);
+
+isolatedTest(
+  "marks a move that was never graded with the No grade chip in the review",
+  async ({ page, ownServer }) => {
+    const profile = await freshProfile(ownServer, "frog");
+    const game = await seedGame(page, profile.id);
+    // The kid gives up while e4 is still being graded, so it has no grade.
+    const moved = gameReducer(game.state, {
+      type: "KID_MOVE",
+      from: "e2",
+      to: "e4",
+    });
+    const finished = await page.request.post(`/api/games/${game.id}/finish`, {
+      data: {
+        revision: game.revision,
+        state: gameReducer(moved, { type: "RESIGN" }),
+      },
+    });
+    expect(finished.ok()).toBe(true);
+
+    await pickProfile(page, "Frog");
+    await page.getByRole("button", { name: "Game history" }).click();
+    await page.getByRole("button", { name: "Review game" }).click();
+    await page.getByRole("button", { name: "See whole game" }).click();
+    const move = page.getByRole("button", {
+      name: "1. e4 No grade",
+      exact: true,
+    });
+    await expect(move).toBeVisible();
+    const chip = await move.locator(".pp-grade").evaluate((element) => {
+      const icon = element.querySelector(".pp-grade__icon")!;
+      const box = element.getBoundingClientRect();
+      const iconBox = icon.getBoundingClientRect();
+      return {
+        height: box.height,
+        background: getComputedStyle(element).backgroundColor,
+        icon: {
+          text: icon.textContent,
+          size: [iconBox.width, iconBox.height],
+          fill: getComputedStyle(icon).backgroundColor,
+          color: getComputedStyle(icon).color,
+        },
+      };
+    });
+    expect(chip).toMatchObject({
+      height: 36,
+      icon: { text: "–", size: [26, 26] },
+    });
+    expect(chip.background, "the chip has a fill").not.toBe("rgba(0, 0, 0, 0)");
+    expect(chip.icon.fill, "the icon has a fill").not.toBe("rgba(0, 0, 0, 0)");
+    expect(chip.icon.color, "the dash shows on its fill").not.toBe(
+      chip.icon.fill,
+    );
+  },
+);

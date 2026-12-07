@@ -18,7 +18,6 @@ export type Health = { dev?: boolean };
 export type ParentStatus = {
   pinSet: boolean;
   unlocked: boolean;
-  setup: boolean;
   retryAfterMs: number;
 };
 export type BrainSettings = {
@@ -49,18 +48,13 @@ export type TabletSettings = {
 export type LibraryClient = {
   listProfiles: () => Promise<Profile[]>;
   createProfile: (
-    profile: Pick<ProfileSettings, "name" | "avatar"> &
-      Partial<ProfileSettings>,
-  ) => Promise<Profile>;
-  updateProfile: (
-    id: string,
-    patch: Partial<ProfileSettings>,
+    profile: Pick<ProfileSettings, "avatar"> &
+      Partial<Pick<ProfileSettings, "level" | "soundOn" | "voiceOn">>,
   ) => Promise<Profile>;
   preferences: (
     id: string,
     patch: Partial<Pick<ProfileSettings, "soundOn" | "voiceOn">>,
   ) => Promise<Profile>;
-  deleteProfile: (id: string) => Promise<void>;
   startGame: (
     profileId: string,
     state: GameState,
@@ -87,7 +81,6 @@ export type ParentClient = {
   status: () => Promise<ParentStatus>;
   pin: (pin: string, confirm: string) => Promise<unknown>;
   unlock: (pin: string) => Promise<unknown>;
-  finishSetup: () => Promise<unknown>;
   coach: () => Promise<BrainSettings & { paused: boolean; hasApiKey: boolean }>;
   updateCoach: (settings: BrainSettings) => Promise<unknown>;
   testCoach: (settings: BrainSettings) => Promise<BrainTest>;

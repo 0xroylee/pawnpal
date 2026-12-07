@@ -26,7 +26,7 @@ import {
   isDifficulty,
   type Difficulty,
 } from "../shared/game/difficulty.js";
-import type { Profile, SavedGame } from "../shared/game/library.js";
+import type { Avatar, Profile, SavedGame } from "../shared/game/library.js";
 import { EngineProvider } from "./engine/EngineProvider.js";
 import { useEngine } from "./engine/useEngine.js";
 import { useGrading } from "./game/useGrading.js";
@@ -50,24 +50,22 @@ import type { GameState } from "../shared/game/types.js";
 import { starsForGame } from "../shared/game/rewards.js";
 import { unlockReadAloud } from "./sound/readAloud.js";
 import {
+  AnimalPicker,
   ProfileCard,
   ProfileHistory,
   ProfilePicker,
 } from "./screens/ProfileScreens.js";
+import { playerLabels } from "./screens/playerLabels.js";
 import { useSetupInfo } from "./screens/useSetupInfo.js";
 import { Pip } from "./screens/Pip.js";
 import { SetupScreen } from "./screens/SetupScreen.js";
 import { levelSuggestionText } from "./screens/levelSuggestion.js";
 import { t } from "./i18n/t.js";
 import { ParentScreen } from "./parent/ParentScreen.js";
-import {
-  coachApi,
-  localNetwork,
-  parent,
-  type BrainStatus,
-} from "./parent/client.js";
+import { coachApi, localNetwork, type BrainStatus } from "./parent/client.js";
 
 const guestLevelKey = "pawnpal.level";
+const guestCarriedKey = "pawnpal.guestCarried";
 const guestVoiceKey = "pawnpal.voiceOn";
 const siteInstallHref = "/#install";
 
@@ -274,11 +272,22 @@ function AppContent() {
   const [startingGame, setStartingGame] = useState(false);
   const [dev, setDev] = useState(false);
   const [menu, setMenu] = useState<
-    "picker" | "parent" | "continue" | "setup" | "history" | "about"
+    "picker" | "animals" | "parent" | "continue" | "setup" | "history" | "about"
   >(backend.capabilities.profiles ? "picker" : "setup");
   const [profiles, setProfiles] = useState<Profile[]>();
+  const profileRequest = useRef(0);
+  const refreshProfiles = useCallback(async (clearOnFailure = false) => {
+    const request = ++profileRequest.current;
+    try {
+      const next = await library.listProfiles();
+      if (request === profileRequest.current) setProfiles(next);
+    } catch (error) {
+      if (clearOnFailure && request === profileRequest.current)
+        setProfiles(undefined);
+      throw error;
+    }
+  }, []);
   const [profile, setProfile] = useState<Profile>();
-  const [needsSetup, setNeedsSetup] = useState(false);
   const [brain, setBrain] = useState<BrainStatus>();
   const [network, setNetwork] = useState<{
     showBanner: boolean;
@@ -418,6 +427,7 @@ function AppContent() {
 
   useEffect(() => {
     let cancelled = false;
+    const requests = profileRequest;
     void backend
       .health()
       .then(async (health) => {
@@ -438,14 +448,7 @@ function AppContent() {
           return;
         }
         if (!backend.capabilities.profiles) return;
-        const [profiles, status] = await Promise.all([
-          library.listProfiles(),
-          parent.status(),
-        ]);
-        if (!cancelled) {
-          setProfiles(profiles);
-          setNeedsSetup(status.setup);
-        }
+        await refreshProfiles();
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -463,8 +466,9 @@ function AppContent() {
       .catch(() => undefined);
     return () => {
       cancelled = true;
+      requests.current++;
     };
-  }, [startGame]);
+  }, [startGame, refreshProfiles]);
 
   const screen = review
     ? "review"
@@ -472,9 +476,7 @@ function AppContent() {
       ? state.result
         ? "result"
         : "game"
-      : menu === "picker" && needsSetup
-        ? "wizard"
-        : menu;
+      : menu;
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [screen]);
@@ -515,12 +517,7 @@ function AppContent() {
     setProfile(undefined);
     setFailed(false);
     setMenu("picker");
-    void Promise.all([library.listProfiles(), parent.status()])
-      .then(([profiles, status]) => {
-        setProfiles(profiles);
-        setNeedsSetup(status.setup);
-      })
-      .catch(() => setFailed(true));
+    void refreshProfiles().catch(() => setFailed(true));
     void coachApi
       .status()
       .then(setBrain)
@@ -528,6 +525,37 @@ function AppContent() {
     void localNetwork()
       .then(setNetwork)
       .catch(() => undefined);
+  };
+  const createPlayer = (avatar: Avatar) => {
+    void perform(async () => {
+      const inherit = storedSetting(guestCarriedKey) !== "true";
+      const level = Number(storedSetting(guestLevelKey));
+      let created: Profile;
+      try {
+        created = await library.createProfile({
+          avatar,
+          ...(inherit && isDifficulty(level) ? { level } : {}),
+          ...(inherit
+            ? { soundOn: storedSetting(soundStorageKey) !== "true" }
+            : {}),
+        });
+      } catch (error) {
+        try {
+          await refreshProfiles(true);
+        } catch {
+          // Keep the original create error.
+        }
+        throw error;
+      }
+      try {
+        window.localStorage.setItem(guestCarriedKey, "true");
+      } catch {
+        /* The player is still available when storage is unavailable. */
+      }
+      profileRequest.current++;
+      setProfiles((current) => [...(current ?? []), created]);
+      selectProfile(created);
+    });
   };
   const answerSuggestion = (response: "accepted" | "declined") => {
     if (!profile || !suggestion) return;
@@ -631,7 +659,6 @@ function AppContent() {
         state={review.state}
         stars={review.stars}
         brain={brain}
-        kidAge={profile?.age}
         voiceOn={voiceOn}
         onToggleVoice={toggleVoice}
         onDone={() => {
@@ -699,20 +726,15 @@ function AppContent() {
           </Button>
         </ProfileCard>
       );
-    if (menu === "parent" || (menu === "picker" && needsSetup)) {
-      const wizard = menu === "picker";
-      const level = Number(storedSetting(guestLevelKey));
+    if (menu === "parent") return <ParentScreen onDone={picker} />;
+    if (menu === "animals" && profiles) {
       return (
-        <ParentScreen
-          key={wizard ? "wizard" : "parent"}
-          wizard={wizard}
-          legacyLevel={isDifficulty(level) ? level : undefined}
-          guestSoundOn={storedSetting(soundStorageKey) !== "true"}
-          onGuest={selectGuest}
-          onDone={() => {
-            setNeedsSetup(false);
-            picker();
-          }}
+        <AnimalPicker
+          taken={profiles.map(({ avatar }) => avatar)}
+          onPick={createPlayer}
+          onBack={picker}
+          busy={startingGame}
+          failed={failed}
         />
       );
     }
@@ -720,6 +742,11 @@ function AppContent() {
       return (
         <ProfileHistory
           profile={profile}
+          label={
+            playerLabels(profiles ?? [profile], (avatar) =>
+              t(`library.avatar.${avatar}`),
+            ).get(profile.id) ?? t(`library.avatar.${profile.avatar}`)
+          }
           onBack={() => setMenu(profile.activeGameId ? "continue" : "setup")}
           onReview={async (id) => {
             if (voiceOn) unlockReadAloud();
@@ -795,7 +822,11 @@ function AppContent() {
         <ProfilePicker
           profiles={profiles}
           onSelect={selectProfile}
-          onCreate={() => setMenu("parent")}
+          onCreate={() => {
+            setMenu("animals");
+            setProfiles(undefined);
+            void perform(() => refreshProfiles());
+          }}
           onParent={() => setMenu("parent")}
           networkOn={network.showBanner}
           networkDevices={network.devices}
@@ -831,7 +862,6 @@ function AppContent() {
       onLeave={leaveGame}
       onReview={() => leaveGame("review")}
       brain={brain}
-      kidAge={profile?.age}
       voiceOn={voiceOn}
       onToggleVoice={toggleVoice}
       stars={profile ? lastSave?.stars : starsForGame(state)}

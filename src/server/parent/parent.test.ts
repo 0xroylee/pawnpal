@@ -65,16 +65,12 @@ it("hashes the PIN, protects every adult action, and keeps kid preferences avail
   expect(library.getSetting(parentPinKey)).toMatch(
     /^[a-f0-9]{32}:[a-f0-9]{64}$/,
   );
-  const newProfile = { name: "Mina", avatar: "fox" };
-  expect((await api("profiles", "POST", newProfile)).status).toBe(401);
-  const profile = await (
-    await api("profiles", "POST", newProfile, cookie)
-  ).json();
+  const created = await api("profiles", "POST", { avatar: "fox" });
+  expect(created.status).toBe(201);
+  const profile = await created.json();
   const id = profile.id;
   const guarded = [
     ["POST", "parent/pin"],
-    ["PATCH", `profiles/${id}`],
-    ["DELETE", `profiles/${id}`],
     ["GET", "parent/settings/data"],
     ["POST", "parent/settings/reset"],
     ["POST", "parent/settings/finish-setup"],
@@ -101,9 +97,6 @@ it("hashes the PIN, protects every adult action, and keeps kid preferences avail
       await api(`profiles/${id}/preferences`, "PATCH", { soundOn: false })
     ).json(),
   ).toMatchObject({ soundOn: false });
-  expect(
-    (await api(`profiles/${id}`, "PATCH", { name: "Max" }, cookie)).status,
-  ).toBe(200);
   const firstHash = library.getSetting(parentPinKey);
   const reissued = await api("parent/pin", "POST", createPin, cookie);
   expect(reissued.status).toBe(200);
