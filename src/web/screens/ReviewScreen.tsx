@@ -16,7 +16,7 @@ import { selectFact } from "../coach/detectors/priority.js";
 import { renderMessage } from "../coach/templates.js";
 import { t } from "../i18n/t.js";
 import { useRephrasedMessage } from "../game/useRephrasedMessage.js";
-import type { BrainStatus } from "../parent/client.js";
+import type { BrainStatus } from "../backend/index.js";
 import { useReadAloud } from "../sound/readAloud.js";
 import { CoachBubble } from "./CoachBubble.js";
 import { GradeChip } from "./GradeChip.js";

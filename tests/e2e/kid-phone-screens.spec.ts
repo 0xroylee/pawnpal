@@ -490,8 +490,7 @@ test("four players, Add and Guest fit the first phone screen", async ({
   }
 });
 
-// The kid setup's phone width rule must not reach the parent-area card
-// (About, History and Parent settings share ProfileCard).
+// The kid setup's phone width rule must not reach the About and History card.
 for (const viewport of [
   { width: 844, height: 500 },
   { width: 844, height: 501 },

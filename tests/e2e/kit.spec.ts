@@ -220,7 +220,6 @@ test("pattern cards link each expected class to its specimen", async ({
     [".pp-badge", "#pattern-badges", "kit"],
     [".pp-progress", "#pattern-stats", "kit"],
     [".pp-timeline", "#pattern-suggestion", "kit"],
-    [".pp-parent", "#pattern-parent", "kit"],
   ] as const;
   const cards = page.locator("#cat-patterns .kit-cards a");
   expect(await cards.count()).toBe(expected.length);

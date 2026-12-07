@@ -1,13 +1,4 @@
-import type {
-  Backend,
-  BrainSettings,
-  BrainStatus,
-  BrainTest,
-  Health,
-  ModelList,
-  ParentStatus,
-  TabletSettings,
-} from "./types.js";
+import type { Backend, BrainStatus, Health } from "./types.js";
 import type {
   GamePage,
   LevelSuggestion,
@@ -18,7 +9,7 @@ import type {
 import type { RephraseResult } from "../../shared/coach/types.js";
 import type { Badge } from "../../shared/game/rewards.js";
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(readonly status: number) {
     super(`Pawnpal returned HTTP ${status}`);
   }
@@ -78,26 +69,6 @@ export const httpBackend: Backend = {
         id,
         response,
       }),
-  },
-  parent: {
-    status: () => request<ParentStatus>("parent/status"),
-    pin: (pin, confirm) => request("parent/pin", "POST", { pin, confirm }),
-    unlock: (pin) => request("parent/unlock", "POST", { pin }),
-    coach: () =>
-      request<BrainSettings & { paused: boolean; hasApiKey: boolean }>(
-        "parent/settings/coach",
-      ),
-    updateCoach: (settings) =>
-      request("parent/settings/coach", "PUT", settings),
-    testCoach: (settings) =>
-      request<BrainTest>("parent/settings/coach/test", "POST", settings),
-    models: (settings) =>
-      request<ModelList>("parent/settings/coach/models", "POST", settings),
-    data: () => request<{ dataFolder: string }>("parent/settings/data"),
-    network: () => request<TabletSettings>("parent/settings/network"),
-    updateNetwork: (enabled) =>
-      request("parent/settings/network", "PUT", { enabled }),
-    reset: (confirm) => request("parent/settings/reset", "POST", { confirm }),
   },
   coach: {
     status: () => request<BrainStatus>("coach/status"),

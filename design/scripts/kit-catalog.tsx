@@ -469,5 +469,4 @@ export const patterns = [
   ["Stars and badges", "Shows rewards.", ".pp-badge", "#pattern-badges", "kit"],
   ["Progress", "Shows progress.", ".pp-progress", "#pattern-stats", "kit"],
   ["Timeline", "Shows game moments.", ".pp-timeline", "#pattern-suggestion", "kit"],
-  ["Parent controls", "Offers settings.", ".pp-parent", "#pattern-parent", "kit"],
 ] as const;

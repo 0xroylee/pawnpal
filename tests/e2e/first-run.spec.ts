@@ -42,11 +42,13 @@ isolatedTest("opens on Who's playing with Add a player", async ({ page }) => {
   ).toBeVisible();
   for (const name of ["Add a player", "Play as guest", "About pawnpal"])
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("button")).toHaveCount(3);
   await addPlayer(page, "Fox");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Fox", exact: true }),
   ).toBeVisible();
+  await expect(page.getByRole("button")).toHaveCount(4);
   await expect(page.getByText("Your games stay on this computer.")).toHaveCount(
     0,
   );
@@ -327,60 +329,70 @@ isolatedTest(
   },
 );
 
-isolatedTest("kid screens have no text fields", async ({ page }) => {
-  const noText = () =>
-    expect(page.locator("input, textarea, [contenteditable]")).toHaveCount(0);
-  await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Who's playing?" }),
-  ).toBeVisible();
-  await noText();
-  await page.getByRole("button", { name: "About pawnpal" }).click();
-  await expect(
-    page.getByRole("heading", { name: "About pawnpal" }),
-  ).toBeVisible();
-  await noText();
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.getByRole("button", { name: "Add a player" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Pick your animal" }),
-  ).toBeVisible();
-  await noText();
-  await page.getByRole("button", { name: "Fox", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Let's play chess!" }),
-  ).toBeVisible();
-  await noText();
-  await page.getByRole("button", { name: "Play!", exact: true }).click();
-  await expect(page.locator(".pp-board")).toBeVisible();
-  await noText();
-  await page.getByRole("button", { name: "Give up", exact: true }).click();
-  await page.getByRole("button", { name: "Yes, give up" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Computer wins this game." }),
-  ).toBeVisible();
-  await noText();
-  await expect(page.getByText("Game saved", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Home" }).click();
-  const profiles = await (await page.request.get("/api/profiles")).json();
-  await seedGame(page, profiles[0].id);
-  await page.reload();
-  await page.getByRole("button", { name: "Fox", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Continue your game?" }),
-  ).toBeVisible();
-  await noText();
-  await page.getByRole("button", { name: "Game history" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Fox's games" }),
-  ).toBeVisible();
-  await noText();
-  await page.getByRole("button", { name: "Review game" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Game review" }),
-  ).toBeVisible();
-  await noText();
-});
+isolatedTest(
+  "kid screens have no text fields, parent settings or PIN",
+  async ({ page }) => {
+    const noText = async () => {
+      await expect(
+        page.locator("input, textarea, [contenteditable]"),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: /parent settings|gear/i }),
+      ).toHaveCount(0);
+      await expect(page.getByText(/\bPIN\b/i)).toHaveCount(0);
+    };
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "Who's playing?" }),
+    ).toBeVisible();
+    await noText();
+    await page.getByRole("button", { name: "About pawnpal" }).click();
+    await expect(
+      page.getByRole("heading", { name: "About pawnpal" }),
+    ).toBeVisible();
+    await noText();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: "Add a player" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Pick your animal" }),
+    ).toBeVisible();
+    await noText();
+    await page.getByRole("button", { name: "Fox", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Let's play chess!" }),
+    ).toBeVisible();
+    await noText();
+    await page.getByRole("button", { name: "Play!", exact: true }).click();
+    await expect(page.locator(".pp-board")).toBeVisible();
+    await noText();
+    await page.getByRole("button", { name: "Give up", exact: true }).click();
+    await page.getByRole("button", { name: "Yes, give up" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Computer wins this game." }),
+    ).toBeVisible();
+    await noText();
+    await expect(page.getByText("Game saved", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Home" }).click();
+    const profiles = await (await page.request.get("/api/profiles")).json();
+    await seedGame(page, profiles[0].id);
+    await page.reload();
+    await page.getByRole("button", { name: "Fox", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Continue your game?" }),
+    ).toBeVisible();
+    await noText();
+    await page.getByRole("button", { name: "Game history" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Fox's games" }),
+    ).toBeVisible();
+    await noText();
+    await page.getByRole("button", { name: "Review game" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Game review" }),
+    ).toBeVisible();
+    await noText();
+  },
+);
 
 isolatedTest("create accepts only an animal", async ({ page }) => {
   expect(

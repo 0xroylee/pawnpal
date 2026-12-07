@@ -11,7 +11,7 @@ import {
 } from "../game/reducer.js";
 import { useCoach } from "../game/useCoach.js";
 import { useRephrasedMessage } from "../game/useRephrasedMessage.js";
-import type { BrainStatus } from "../parent/client.js";
+import type { BrainStatus } from "../backend/index.js";
 import type { Badge } from "../../shared/game/rewards.js";
 import { useReadAloud } from "../sound/readAloud.js";
 import type { SaveStatus } from "../game/autosave.js";
