@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { CoachBrain } from "../llm/brain.ts";
-import { ParentGate } from "../parent/gate.ts";
-import { installParentRoutes, jsonBody as body } from "../parent/routes.ts";
-import type { NetworkMode } from "../network.ts";
+import { coachRoutes } from "../llm/routes.ts";
+import { networkRoute, type NetworkMode } from "../network.ts";
 import { LibraryFault } from "./fault.ts";
+import { jsonBody as body } from "./jsonBody.ts";
 import type { Library } from "./library.ts";
 import {
   listGamesSchema,
@@ -18,12 +18,10 @@ export function libraryRoutes(
   library: Library,
   dependencies: {
     fetch?: typeof globalThis.fetch;
-    now?: () => number;
     network?: NetworkMode;
   } = {},
 ) {
   const api = new Hono();
-  const gate = new ParentGate(library, dependencies.now);
   const brain = new CoachBrain(library, dependencies.fetch);
   api.onError((error, context) => {
     if (error instanceof LibraryFault)
@@ -110,6 +108,7 @@ export function libraryRoutes(
       library.respondToSuggestion(context.req.param("id"), id, response),
     );
   });
-  installParentRoutes(api, library, gate, brain, dependencies.network);
+  coachRoutes(api, brain);
+  networkRoute(api, dependencies.network);
   return api;
 }

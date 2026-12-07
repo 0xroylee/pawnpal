@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { ZodType } from "zod";
-import { LibraryFault } from "../db/fault.ts";
+import { LibraryFault } from "./fault.ts";
 
 export async function jsonBody<T>(
   context: Context,

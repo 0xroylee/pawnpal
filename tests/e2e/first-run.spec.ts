@@ -416,3 +416,44 @@ isolatedTest("create accepts only an animal", async ({ page }) => {
     ).status(),
   ).toBe(400);
 });
+
+isolatedTest(
+  "preferences accept only sound and voice",
+  async ({ page, ownServer }) => {
+    const profile = await freshProfile(ownServer, "fox");
+    const path = `/api/profiles/${profile.id}`;
+    const before = await (await page.request.get("/api/profiles")).json();
+    const rejected = await page.request.patch(`${path}/preferences`, {
+      data: { soundOn: false, level: 3 },
+    });
+    expect(rejected.status()).toBe(400);
+    expect(await (await page.request.get("/api/profiles")).json()).toEqual(
+      before,
+    );
+
+    const sound = await page.request.patch(`${path}/preferences`, {
+      data: { soundOn: false },
+    });
+    expect(sound.status()).toBe(200);
+    const updated = await sound.json();
+    expect(updated).toMatchObject({ soundOn: false });
+    expect(updated).not.toHaveProperty("name");
+    expect(updated).not.toHaveProperty("age");
+
+    const voice = await page.request.patch(`${path}/preferences`, {
+      data: { voiceOn: false },
+    });
+    expect(voice.status()).toBe(200);
+    expect(await voice.json()).toMatchObject({ voiceOn: false });
+    expect(
+      (
+        await page.request.patch(`${path}/preferences`, {
+          data: { soundOn: "no" },
+        })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (await page.request.patch(path, { data: { level: 3 } })).status(),
+    ).toBe(404);
+  },
+);

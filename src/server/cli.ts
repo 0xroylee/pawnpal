@@ -9,7 +9,6 @@ import { toString as qrToString } from "qrcode";
 import { isNodeVersionSupported } from "../../bin/node-version.js";
 import { createApp } from "./app.ts";
 import { coachStatusLine, runCommand } from "./commands.ts";
-import { parentPinKey } from "./parent/gate.ts";
 import { lanUrls, type NetworkMode } from "./network.ts";
 
 export type ParsedArgs = {
@@ -38,7 +37,6 @@ const usage = `Usage: npx pawnpal [--port <port>] [--no-open] [--lan] [--help]
        npx pawnpal remove <animal> [--yes]
        npx pawnpal remove --id <id> --yes
        npx pawnpal reset [--yes]
-       npx pawnpal reset-pin
 
 Wi-Fi access needs --lan on every start. Stop Pawnpal before running reset.`;
 const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
@@ -200,19 +198,6 @@ export async function run(
     });
     return null;
   }
-  if (argv.length === 1 && argv[0] === "reset-pin") {
-    const { openLibrary } = await loadLibrary();
-    const library = openLibrary({
-      home: (dependencies.env ?? process.env).PAWNPAL_HOME,
-    });
-    try {
-      library.clearSetting(parentPinKey);
-    } finally {
-      library.close();
-    }
-    log("Parent PIN cleared. Open parent settings to set a new PIN.");
-    return null;
-  }
   const args = parseArgs(argv);
   if (args.help) {
     log(usage);
@@ -229,13 +214,11 @@ export async function run(
   const env = dependencies.env ?? process.env;
   const { openLibrary } = await loadLibrary();
   const library = openLibrary({ home: env.PAWNPAL_HOME });
-  let enabled = args.lan === true;
+  const enabled = args.lan === true;
   const hostFor = (lan: boolean) => (lan ? "0.0.0.0" : "127.0.0.1");
   let port = args.port ?? 4747;
   let listening: ServerHandle | undefined;
-  let transitioning: Promise<void> | undefined;
   let closed: Promise<void> | undefined;
-  let failed = false;
   const listen = dependencies.serveApp ?? serveApp;
   const printLan = async () => {
     for (const url of lanUrls(port)) {
@@ -244,42 +227,7 @@ export async function run(
     }
   };
   const network: NetworkMode = {
-    current: () => ({
-      enabled,
-      port,
-      changing: Boolean(transitioning),
-      failed,
-    }),
-    set(next) {
-      if (closed || transitioning || next === enabled) return;
-      failed = false;
-      // Closing waits for the settings request to finish sending its response.
-      transitioning = new Promise<void>((resolve) => setImmediate(resolve))
-        .then(async () => {
-          if (closed) return;
-          const old = listening;
-          try {
-            await old?.close();
-            listening = undefined;
-            listening = await listen(app, port, hostFor(next));
-            enabled = next;
-            if (enabled) await printLan();
-          } catch (error) {
-            failed = true;
-            reportError(
-              `Pawnpal couldn't change network mode: ${String(error)}`,
-            );
-            if (!listening) {
-              listening = await Promise.resolve()
-                .then(() => listen(app, port, hostFor(enabled)))
-                .catch(() => undefined);
-            }
-          }
-        })
-        .finally(() => {
-          transitioning = undefined;
-        });
-    },
+    current: () => ({ enabled, port }),
   };
   const app = createApp({
     version,
@@ -305,7 +253,7 @@ export async function run(
   const server: ServerHandle = {
     port,
     close: () =>
-      (closed ??= Promise.resolve(transitioning)
+      (closed ??= Promise.resolve()
         .then(async () => {
           await listening?.close();
         })

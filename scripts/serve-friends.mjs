@@ -4,7 +4,7 @@ import { getConnInfo } from "@hono/node-server/conninfo";
 import { Hono } from "hono";
 import { z } from "zod";
 import { LibraryFault } from "../dist/server/db/fault.js";
-import { jsonBody } from "../dist/server/parent/routes.js";
+import { jsonBody } from "../dist/server/db/jsonBody.js";
 import { friendRoutes } from "../dist/server/friends/routes.js";
 import { memoryStore } from "../dist/server/friends/memoryStore.js";
 import { readFile, stat } from "node:fs/promises";

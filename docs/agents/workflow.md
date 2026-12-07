@@ -62,10 +62,10 @@ For friend work, follow [spec 16](../specs/16-play-a-friend-online.md) and `src/
 For installed-app routes:
 
 1. Add the request and response zod schemas to `src/server/db/schemas.ts`.
-2. Add the route to `db/routes.ts`. The existing `parent/routes.ts` is removed by spec 15; do not add new routes there. Read the body with `jsonBody(context, schema)` and throw `LibraryFault` for client errors. Until spec 15 lands, protected parent routes check `ParentGate`. Status and unlock are legacy bootstrap exceptions, as is first PIN setup when no PIN exists; do not extend them.
+2. Add the route to `db/routes.ts`. Read the body with `jsonBody(context, schema)` from `src/server/db/jsonBody.ts` and throw `LibraryFault` for client errors.
 3. Put SQL in a `Library` method, not in the route.
-4. Cover it with an e2e spec that reaches it through the screen that uses it, or through `page.request` when no screen uses it yet. Pass `fetch` or `now` through the dependencies argument instead of mocking globals.
-5. Add the call to `Backend` in `src/web/backend/types.ts`, write the fetch in `http.ts`, and give `browser.ts` an answer for the demo, usually a rejection. Components reach it through `src/web/game/libraryClient.ts` or `src/web/parent/client.ts` (removed by spec 15; do not extend it).
+4. Cover it with an e2e spec that reaches it through the screen that uses it, or through `page.request` when no screen uses it yet. Pass `fetch` through the dependencies argument instead of mocking globals.
+5. Add the call to `Backend` in `src/web/backend/types.ts`, write the fetch in `http.ts`, and give `browser.ts` an answer for the demo, usually a rejection. Components reach it through `src/web/game/libraryClient.ts`.
 
 ### Change the database
 
