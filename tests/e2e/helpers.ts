@@ -1,10 +1,13 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { Color } from "chess.js";
 import type { Difficulty } from "../../src/shared/game/difficulty.js";
-import type { Profile, SavedGame } from "../../src/shared/game/library.js";
+import type {
+  Avatar,
+  Profile,
+  SavedGame,
+} from "../../src/shared/game/library.js";
 import type { ReplayRecording } from "../../src/web/engine/replayTransport.js";
 import { gameReducer, initialGame } from "../../src/web/game/reducer.js";
 import { loadDetectorFixture, recordingFor } from "./replay.js";
@@ -15,46 +18,50 @@ import { loadDetectorFixture, recordingFor } from "./replay.js";
 // First checkmate.
 export const mateInOneFen = "6k1/5ppp/8/7q/8/8/5PPP/R5K1 w - - 0 1";
 
-// Tests share one server, and repeated runs reuse it, so names must not clash.
-export function uniqueName(prefix: string) {
-  return `${prefix} ${randomUUID().slice(0, 8)}`;
-}
-
-// Sets the parent PIN on a fresh server, or unlocks the parent area when
-// another test set it first. It never saves a PIN over an existing one:
-// that signs out every other test's parent session, even with the same PIN.
-async function unlockParent(page: Page) {
-  const password = { pin: "0427" };
-  const status = (await (
-    await page.request.get("/api/parent/status")
-  ).json()) as { pinSet: boolean; unlocked: boolean };
-  if (status.unlocked) return;
-  if (!status.pinSet) {
-    const bootstrap = await page.request.post("/api/parent/pin", {
-      data: { ...password, confirm: password.pin },
-    });
-    if (bootstrap.ok()) return;
-    expect(bootstrap.status(), "another test set the PIN first").toBe(401);
-  }
-  expect(
-    (await page.request.post("/api/parent/unlock", { data: password })).ok(),
-  ).toBe(true);
-}
-
-export async function createProfile(page: Page, name: string) {
-  await unlockParent(page);
+export async function ensureProfile(page: Page, avatar: Avatar) {
+  const profiles = async () => {
+    const response = await page.request.get("/api/profiles");
+    expect(response.ok()).toBe(true);
+    return (await response.json()) as Profile[];
+  };
+  const existing = (await profiles()).find(
+    (profile) => profile.avatar === avatar,
+  );
+  if (existing) return existing;
   const created = await page.request.post("/api/profiles", {
-    data: { name, avatar: "owl" },
+    data: { avatar },
   });
-  expect(created.ok()).toBe(true);
+  if (created.status() === 409) {
+    const matching = (await profiles()).find(
+      (profile) => profile.avatar === avatar,
+    );
+    expect(matching).toBeDefined();
+    return matching!;
+  }
+  expect(created.status()).toBe(201);
   return (await created.json()) as Profile;
+}
+
+export async function freshProfile(url: string, avatar: Avatar) {
+  const response = await fetch(new URL("/api/profiles", url), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ avatar }),
+  });
+  expect(response.status).toBe(201);
+  return (await response.json()) as Profile;
 }
 
 // Saves a new game for the profile, so "Continue game" opens it.
 export async function seedGame(
   page: Page,
   profileId: string,
-  options: { fen?: string; kidColor?: Color; level?: Difficulty } = {},
+  options: {
+    fen?: string;
+    kidColor?: Color;
+    level?: Difficulty;
+    replaceActiveGameId?: string;
+  } = {},
 ) {
   const state = gameReducer(initialGame(), {
     type: "NEW_GAME",
@@ -63,15 +70,21 @@ export async function seedGame(
     level: options.level,
   });
   const saved = await page.request.post("/api/games", {
-    data: { profileId, state },
+    data: {
+      profileId,
+      state,
+      ...(options.replaceActiveGameId
+        ? { replaceActiveGameId: options.replaceActiveGameId }
+        : {}),
+    },
   });
   expect(saved.ok()).toBe(true);
   return (await saved.json()) as SavedGame;
 }
 
-export async function pickProfile(page: Page, name: string) {
+export async function pickProfile(page: Page, label: string) {
   await page.goto("/");
-  await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: label, exact: true }).click();
 }
 
 export async function playMove(page: Page, uci: string) {
@@ -85,10 +98,11 @@ export async function playMove(page: Page, uci: string) {
 export async function winByCheckmate(
   page: Page,
   profile: Profile,
+  label: string,
   level?: Difficulty,
 ) {
   await seedGame(page, profile.id, { fen: mateInOneFen, level });
-  await pickProfile(page, profile.name);
+  await pickProfile(page, label);
   await page.getByRole("button", { name: "Continue game" }).click();
   await playMove(page, "a1a8");
   await expect(

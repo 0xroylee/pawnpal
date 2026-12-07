@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { LockKeyhole, Settings, UserRound } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Plus, Settings, UserRound } from "lucide-react";
 import { Button } from "../ui/Button.js";
 import { IconButton } from "../ui/IconButton.js";
 import { Tile } from "../ui/Tile.js";
@@ -11,17 +11,12 @@ import {
   type GamePage,
   type Profile,
   type ProfileStats,
-  type ProfileSettings,
 } from "../../shared/game/library.js";
-import {
-  difficulties,
-  isDifficulty,
-  type Difficulty,
-} from "../../shared/game/difficulty.js";
 import { library } from "../game/libraryClient.js";
 import { t } from "../i18n/t.js";
 import type { Badge } from "../../shared/game/rewards.js";
 import { BadgeShelf } from "./Rewards.js";
+import { playerLabels } from "./playerLabels.js";
 
 const animals: Record<Avatar, [string, string, string?]> = {
   bear: [
@@ -132,6 +127,12 @@ export function ProfilePicker({
   networkDevices: { url: string; qr: string }[];
   onAbout: () => void;
 }) {
+  const labels = playerLabels(profiles, (avatar) =>
+    t(`library.avatar.${avatar}`),
+  );
+  const hasFreeAnimal = avatars.some(
+    (avatar) => !profiles.some((profile) => profile.avatar === avatar),
+  );
   return (
     <main className="pp-app pp-hero pp-picker">
       <IconButton
@@ -143,6 +144,7 @@ export function ProfilePicker({
       </IconButton>
       <Pip mood="happy" className="pp-hero__pip" />
       <h1>{t("library.who")}</h1>
+      {profiles.length === 0 && <p>{t("library.privacy")}</p>}
       {networkOn && (
         <div className="pp-network__banner">
           <p>{t("network.banner")}</p>
@@ -164,9 +166,17 @@ export function ProfilePicker({
             onPress={() => onSelect(profile)}
           >
             <ProfileAvatar avatar={profile.avatar} />
-            <span>{profile.name}</span>
+            <span>{labels.get(profile.id)}</span>
           </Tile>
         ))}
+        {hasFreeAnimal && (
+          <Tile variant="profile" onPress={onCreate}>
+            <span className="pp-avatar" aria-hidden="true">
+              <Plus />
+            </span>
+            <span>{t("library.addPlayer")}</span>
+          </Tile>
+        )}
         <Tile variant="profile" className="pp-profile--guest" onPress={onGuest}>
           <span className="pp-avatar" aria-hidden="true">
             <UserRound />
@@ -175,10 +185,6 @@ export function ProfilePicker({
         </Tile>
       </div>
       <div className="pp-library__actions">
-        <Button kind="plain" onPress={onCreate}>
-          <LockKeyhole aria-hidden="true" />
-          {t("library.addProfile")}
-        </Button>
         <Button kind="plain" onPress={onAbout}>
           {t("about.title")}
         </Button>
@@ -187,177 +193,53 @@ export function ProfilePicker({
   );
 }
 
-export function CreateProfile({
+export function AnimalPicker({
+  taken,
+  onPick,
+  onBack,
   busy,
   failed,
-  onBack,
-  onCreate,
-  profile,
-  experience,
-  initialLevel,
-  children,
 }: {
+  taken: Avatar[];
+  onPick: (avatar: Avatar) => void;
+  onBack: () => void;
   busy: boolean;
   failed: boolean;
-  onBack: () => void;
-  onCreate: (
-    profile: Pick<ProfileSettings, "name" | "avatar"> &
-      Partial<ProfileSettings>,
-  ) => void;
-  profile?: Profile;
-  experience?: boolean;
-  initialLevel?: Difficulty;
-  children?: ReactNode;
 }) {
-  const [avatar, setAvatar] = useState<Avatar>(profile?.avatar ?? avatars[0]);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const name = String(data.get("name") ?? "").trim();
-    const age = String(data.get("age") ?? "");
-    const level = Number(data.get("level"));
-    if (name)
-      onCreate({
-        name,
-        avatar,
-        age: age ? Number(age) : null,
-        ...(isDifficulty(level) ? { level } : {}),
-        ...(profile
-          ? {
-              voiceOn: data.has("voiceOn"),
-              soundOn: data.has("soundOn"),
-              tryAgainOn: data.has("tryAgainOn"),
-            }
-          : {}),
-      });
-  };
   return (
-    <ProfileCard>
-      <h1>{t(profile ? "parent.editProfile" : "library.addProfile")}</h1>
-      <form className="pp-library__form" onSubmit={submit}>
-        <label>
-          {t("library.name")}
-          <input
-            name="name"
-            required
-            maxLength={60}
-            autoComplete="off"
-            defaultValue={profile?.name}
-          />
-        </label>
-        <label>
-          {t("library.age")}
-          <input
-            name="age"
-            type="number"
-            min="1"
-            max="120"
-            defaultValue={profile?.age ?? undefined}
-          />
-        </label>
-        {experience && (
-          <label>
-            {t("parent.experience")}
-            <select
-              name="level"
-              defaultValue={
-                initialLevel && initialLevel >= 5
-                  ? 5
-                  : initialLevel && initialLevel >= 3
-                    ? 3
-                    : 1
-              }
+    <main className="pp-app pp-hero pp-picker">
+      <h1>{t("library.pickAnimal")}</h1>
+      <div className="pp-picker__tiles">
+        {avatars
+          .filter((avatar) => !taken.includes(avatar))
+          .map((avatar) => (
+            <Tile
+              key={avatar}
+              variant="profile"
+              disabled={busy}
+              onPress={() => onPick(avatar)}
             >
-              <option value="1">{t("parent.never")}</option>
-              <option value="3">{t("parent.aLittle")}</option>
-              <option value="5">{t("parent.often")}</option>
-            </select>
-          </label>
-        )}
-        {profile && (
-          <>
-            <label>
-              {t("setup.level")}
-              <select name="level" defaultValue={profile.level}>
-                {difficulties.map((level) => (
-                  <option key={level} value={level}>
-                    {t(`setup.level.${level}.name`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="pp-parent__check">
-              <input
-                type="checkbox"
-                name="voiceOn"
-                defaultChecked={profile.voiceOn}
-              />
-              {t("parent.voice")}
-            </label>
-            <label className="pp-parent__check">
-              <input
-                type="checkbox"
-                name="soundOn"
-                defaultChecked={profile.soundOn}
-              />
-              {t("parent.sound")}
-            </label>
-            <label className="pp-parent__check">
-              <input
-                type="checkbox"
-                name="tryAgainOn"
-                defaultChecked={profile.tryAgainOn}
-              />
-              {t("parent.tryAgain")}
-            </label>
-          </>
-        )}
-        <fieldset>
-          <legend>{t("library.avatar")}</legend>
-          <div className="pp-avatar-grid">
-            {avatars.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-label={t(`library.avatar.${option}`)}
-                aria-pressed={avatar === option}
-                onClick={() => setAvatar(option)}
-              >
-                <ProfileAvatar avatar={option} />
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        {failed && <p role="alert">{t("library.error")}</p>}
-        <div className="pp-library__actions">
-          <button
-            className="pp-btn pp-btn--primary"
-            type="submit"
-            disabled={busy}
-          >
-            {t(profile ? "parent.save" : "library.create")}
-          </button>
-          <button
-            className="pp-btn pp-btn--ghost"
-            type="button"
-            onClick={onBack}
-            disabled={busy}
-          >
-            {t("library.back")}
-          </button>
-        </div>
-      </form>
-      {children}
-    </ProfileCard>
+              <ProfileAvatar avatar={avatar} />
+              <span>{t(`library.avatar.${avatar}`)}</span>
+            </Tile>
+          ))}
+      </div>
+      {failed && <p role="alert">{t("library.error")}</p>}
+      <Button kind="plain" disabled={busy} onPress={onBack}>
+        {t("library.back")}
+      </Button>
+    </main>
   );
 }
 
 export function ProfileHistory({
   profile,
+  label,
   onBack,
   onReview,
 }: {
   profile: Profile;
+  label: string;
   onBack: () => void;
   onReview?: (id: string) => Promise<void>;
 }) {
@@ -409,7 +291,7 @@ export function ProfileHistory({
 
   return (
     <ProfileCard>
-      <h1>{t("library.historyTitle", { name: profile.name })}</h1>
+      <h1>{t("library.historyTitle", { name: label })}</h1>
       {badges && <BadgeShelf badges={badges} />}
       {failed ? (
         <div className="pp-library__actions">

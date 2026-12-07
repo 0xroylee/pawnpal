@@ -77,19 +77,9 @@ function command(home: string, args: string[], keyValue?: string) {
   );
 }
 
-async function seedPlayer(page: Page, name: string, avatar: string) {
-  const pin = await page.request.post("/api/parent/pin", {
-    data: { pin: "0427", confirm: "0427" },
-  });
-  expect([200, 401]).toContain(pin.status());
-  if (pin.status() === 401)
-    expect(
-      (
-        await page.request.post("/api/parent/unlock", { data: { pin: "0427" } })
-      ).ok(),
-    ).toBe(true);
+async function seedPlayer(page: Page, avatar: "fox" | "owl") {
   const response = await page.request.post("/api/profiles", {
-    data: { name, avatar },
+    data: { avatar },
   });
   expect(response.status()).toBe(201);
   return (await response.json()) as { id: string; avatar: string };
@@ -238,13 +228,13 @@ test.describe("terminal commands", () => {
   });
 
   test("remove without --yes changes nothing", async () => {
-    const fox = await seedPlayer(page, "Fox kid", "fox");
-    const owl = await seedPlayer(page, "Owl kid", "owl");
+    const fox = await seedPlayer(page, "fox");
+    const owl = await seedPlayer(page, "owl");
     await finishedGame(page, fox.id);
     await finishedGame(page, owl.id);
     const result = await command(home, ["remove", "fox"]);
     expect(result.code).toBe(0);
-    expect(result.stdout).toContain("1 game");
+    expect(result.stdout).toContain("Would remove fox and 1 game.");
     expect(result.stdout).toContain("npx pawnpal remove fox --yes");
     const db = database(home);
     try {
@@ -257,7 +247,7 @@ test.describe("terminal commands", () => {
   });
 
   test("previews leave an existing household unchanged", async () => {
-    const fox = await seedPlayer(page, "Fox kid", "fox");
+    const fox = await seedPlayer(page, "fox");
     await finishedGame(page, fox.id);
     await stopServer(server.child, "SIGTERM");
     const db = database(home);
@@ -303,8 +293,8 @@ test.describe("terminal commands", () => {
   });
 
   test("remove fox --yes removes Fox and keeps Owl", async () => {
-    const fox = await seedPlayer(page, "Fox kid", "fox");
-    const owl = await seedPlayer(page, "Owl kid", "owl");
+    const fox = await seedPlayer(page, "fox");
+    const owl = await seedPlayer(page, "owl");
     await finishedGame(page, fox.id);
     await finishedGame(page, owl.id);
     const seeded = database(home);
@@ -364,7 +354,7 @@ test.describe("terminal commands", () => {
   });
 
   test("remove --id picks one of two same-animal players", async () => {
-    const fox = await seedPlayer(page, "Fox kid", "fox");
+    const fox = await seedPlayer(page, "fox");
     const db = database(home);
     try {
       db.prepare("UPDATE profiles SET created_at = ? WHERE id = ?").run(
@@ -372,18 +362,20 @@ test.describe("terminal commands", () => {
         fox.id,
       );
       db.prepare(
-        `INSERT INTO profiles (id, name, avatar, age, level, voice_on, sound_on, try_again_on, created_at, updated_at)
-        SELECT ?, name, avatar, age, level, voice_on, sound_on, try_again_on, ?, updated_at FROM profiles WHERE id = ?`,
+        `INSERT INTO profiles (id, avatar, level, voice_on, sound_on, try_again_on, created_at, updated_at)
+        SELECT ?, avatar, level, voice_on, sound_on, try_again_on, ?, updated_at FROM profiles WHERE id = ?`,
       ).run("second-fox", "2021-01-01T00:00:00.000Z", fox.id);
     } finally {
       db.close();
     }
     const list = await command(home, ["remove", "fox"]);
     expect(list.code).toBe(0);
-    expect(list.stdout).toContain(fox.id);
-    expect(list.stdout).toContain("second-fox");
-    expect(list.stdout).toContain("2020-01-01");
-    expect(list.stdout).toContain("2021-01-01");
+    expect(list.stdout).toContain(
+      `fox · ${fox.id} · 2020-01-01T00:00:00.000Z · 0 games`,
+    );
+    expect(list.stdout).toContain(
+      "fox · second-fox · 2021-01-01T00:00:00.000Z · 0 games",
+    );
     expect(list.stdout).toContain("npx pawnpal remove --id <id> --yes");
     expect(
       (await command(home, ["remove", "--id", fox.id, "--yes"])).code,
@@ -405,7 +397,7 @@ test.describe("terminal commands", () => {
   });
 
   test("reset without --yes only counts; with --yes erases", async () => {
-    const fox = await seedPlayer(page, "Fox kid", "fox");
+    const fox = await seedPlayer(page, "fox");
     await finishedGame(page, fox.id);
     const db = database(home);
     try {
@@ -568,10 +560,7 @@ test.describe("terminal commands", () => {
   test("coach --off stops model calls without a reload", async () => {
     const mock = await openMock();
     try {
-      await seedPlayer(page, "Fox kid", "fox");
-      expect(
-        (await page.request.post("/api/parent/settings/finish-setup")).ok(),
-      ).toBe(true);
+      await seedPlayer(page, "fox");
       expect(
         (await command(home, ["coach", "--url", mock.url, "--model", "m1"]))
           .code,
@@ -638,14 +627,7 @@ test.describe("terminal commands", () => {
       })),
     });
     await page.goto(server.url);
-    await seedPlayer(page, "Fox kid", "fox");
-    expect(
-      (
-        await page.request.post(
-          `${server.url}/api/parent/settings/finish-setup`,
-        )
-      ).ok(),
-    ).toBe(true);
+    await seedPlayer(page, "fox");
     await page.reload();
     await expect(
       page.getByText("Other devices on your Wi-Fi can open pawnpal."),

@@ -1,28 +1,16 @@
 import { useEffect, useLayoutEffect, useState, type FormEvent } from "react";
-import type { Profile, ProfileSettings } from "../../shared/game/library.js";
-import type { Difficulty } from "../../shared/game/difficulty.js";
-import { ApiError, library } from "../game/libraryClient.js";
+import { ApiError } from "../game/libraryClient.js";
 import { t } from "../i18n/t.js";
-import {
-  CreateProfile,
-  ProfileAvatar,
-  ProfileCard,
-} from "../screens/ProfileScreens.js";
-import { Pip } from "../screens/Pip.js";
+import { ProfileCard } from "../screens/ProfileScreens.js";
 import { CoachSettings } from "./CoachSettings.js";
 import { NetworkSettings } from "./NetworkSettings.js";
 import { parent } from "./client.js";
 
 type Step =
   | "loading"
-  | "welcome"
   | "create-pin"
   | "unlock"
-  | "first-profile"
-  | "first-coach"
   | "home"
-  | "profiles"
-  | "edit"
   | "coach"
   | "data"
   | "network"
@@ -157,22 +145,8 @@ function PinForm({
   );
 }
 
-export function ParentScreen({
-  wizard,
-  legacyLevel,
-  guestSoundOn,
-  onGuest,
-  onDone,
-}: {
-  wizard: boolean;
-  legacyLevel?: Difficulty;
-  guestSoundOn: boolean;
-  onGuest: () => void;
-  onDone: () => void;
-}) {
-  const [step, setStep] = useState<Step>(wizard ? "welcome" : "loading");
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [editing, setEditing] = useState<Profile>();
+export function ParentScreen({ onDone }: { onDone: () => void }) {
+  const [step, setStep] = useState<Step>("loading");
   const [retryAfter, setRetryAfter] = useState(0);
   const [dataFolder, setDataFolder] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -184,7 +158,6 @@ export function ParentScreen({
   }, [step]);
 
   useEffect(() => {
-    if (wizard) return;
     let active = true;
     void parent
       .status()
@@ -201,7 +174,7 @@ export function ParentScreen({
     return () => {
       active = false;
     };
-  }, [wizard]);
+  }, []);
   const run = async (work: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -220,66 +193,6 @@ export function ParentScreen({
     setConfirm("");
     setStep("home");
   };
-  const openProfiles = () =>
-    void run(async () => {
-      setProfiles(await library.listProfiles());
-      setStep("profiles");
-    });
-  const continueSetup = () =>
-    void run(async () => {
-      const status = await parent.status();
-      setRetryAfter(status.retryAfterMs);
-      setStep(
-        status.unlocked
-          ? "first-profile"
-          : status.pinSet
-            ? "unlock"
-            : "create-pin",
-      );
-    });
-  const afterPin = () => setStep(wizard ? "first-profile" : "home");
-  const updateProfile = (
-    input: Pick<ProfileSettings, "name" | "avatar"> & Partial<ProfileSettings>,
-  ) =>
-    void run(async () => {
-      if (step === "first-profile") {
-        await library.createProfile({ soundOn: guestSoundOn, ...input });
-        setStep("first-coach");
-        return;
-      }
-      if (editing) await library.updateProfile(editing.id, input);
-      else await library.createProfile(input);
-      setProfiles(await library.listProfiles());
-      setStep("profiles");
-    });
-
-  if (step === "welcome")
-    return (
-      <main className="pp-app pp-hero">
-        <Pip mood="cheering" className="pp-hero__pip" />
-        <h1>{t("parent.welcome")}</h1>
-        <p>{t("parent.welcomeDescription")}</p>
-        <p>{t("parent.privacy")}</p>
-        <div className="pp-library__actions">
-          <button
-            className="pp-btn pp-btn--primary"
-            type="button"
-            disabled={busy}
-            onClick={continueSetup}
-          >
-            {t("parent.start")}
-          </button>
-          <button
-            className="pp-btn pp-btn--ghost"
-            type="button"
-            onClick={onGuest}
-          >
-            {t("library.guest")}
-          </button>
-        </div>
-        {failed && <p role="alert">{t("library.error")}</p>}
-      </main>
-    );
   if (step === "create-pin" || step === "unlock" || step === "change-pin")
     return (
       <PinForm
@@ -287,135 +200,22 @@ export function ParentScreen({
         create={step !== "unlock"}
         changing={step === "change-pin"}
         retryAfterMs={step === "unlock" ? retryAfter : 0}
-        onBack={
-          step === "change-pin"
-            ? goHome
-            : wizard
-              ? () => setStep("welcome")
-              : onDone
-        }
+        onBack={step === "change-pin" ? goHome : onDone}
         onSubmit={async (pin, confirm) => {
           if (step === "unlock") await parent.unlock(pin);
           else await parent.pin(pin, confirm);
-          afterPin();
+          setStep("home");
         }}
       />
     );
-  if (step === "first-profile" || step === "edit")
-    return (
-      <CreateProfile
-        busy={busy}
-        failed={failed}
-        onCreate={updateProfile}
-        profile={step === "edit" ? editing : undefined}
-        experience={step === "first-profile"}
-        initialLevel={legacyLevel}
-        onBack={
-          step === "first-profile"
-            ? () => setStep("welcome")
-            : () => setStep("profiles")
-        }
-      >
-        {editing && step === "edit" && (
-          <form
-            className="pp-library__form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (confirm !== editing.name) return;
-              void run(async () => {
-                await library.deleteProfile(editing.id);
-                setProfiles(await library.listProfiles());
-                setEditing(undefined);
-                setConfirm("");
-                setStep("profiles");
-              });
-            }}
-          >
-            <label>
-              {t("parent.confirmDelete", { name: editing.name })}
-              <input
-                value={confirm}
-                onChange={(event) => setConfirm(event.target.value)}
-                autoComplete="off"
-              />
-            </label>
-            <button
-              className="pp-btn pp-btn--secondary"
-              type="submit"
-              disabled={confirm !== editing.name || busy}
-            >
-              {t("parent.delete")}
-            </button>
-          </form>
-        )}
-      </CreateProfile>
-    );
-  if (step === "coach" || step === "first-coach")
+  if (step === "coach")
     return (
       <ProfileCard>
-        <CoachSettings
-          wizard={step === "first-coach"}
-          onDone={() => {
-            if (step === "first-coach")
-              void run(async () => {
-                await parent.finishSetup();
-                onDone();
-              });
-            else goHome();
-          }}
-        />
+        <CoachSettings onDone={goHome} />
         {failed && <p role="alert">{t("library.error")}</p>}
-        {step === "coach" && (
-          <button
-            className="pp-btn pp-btn--ghost"
-            type="button"
-            onClick={goHome}
-          >
-            {t("library.back")}
-          </button>
-        )}
-      </ProfileCard>
-    );
-  if (step === "profiles")
-    return (
-      <ProfileCard>
-        <h1>{t("parent.profiles")}</h1>
-        <div className="pp-profile-grid">
-          {profiles.map((profile) => (
-            <button
-              key={profile.id}
-              className="pp-btn pp-btn--secondary pp-profile-choice"
-              type="button"
-              onClick={() => {
-                setEditing(profile);
-                setConfirm("");
-                setStep("edit");
-              }}
-            >
-              <ProfileAvatar avatar={profile.avatar} />
-              <span>{profile.name}</span>
-            </button>
-          ))}
-        </div>
-        <div className="pp-library__actions">
-          <button
-            className="pp-btn pp-btn--primary"
-            type="button"
-            onClick={() => {
-              setEditing(undefined);
-              setStep("edit");
-            }}
-          >
-            {t("library.addProfile")}
-          </button>
-          <button
-            className="pp-btn pp-btn--ghost"
-            type="button"
-            onClick={goHome}
-          >
-            {t("library.back")}
-          </button>
-        </div>
+        <button className="pp-btn pp-btn--ghost" type="button" onClick={goHome}>
+          {t("library.back")}
+        </button>
       </ProfileCard>
     );
   if (step === "network")
@@ -433,16 +233,6 @@ export function ParentScreen({
         <h1>{t("parent.data")}</h1>
         <p>{t("parent.dataFolder")}</p>
         <code className="pp-parent__path">{dataFolder}</code>
-        {profiles.map((profile) => (
-          <a
-            key={profile.id}
-            className="pp-btn pp-btn--secondary"
-            href={`/api/profiles/${profile.id}/export`}
-            download
-          >
-            {t("parent.export", { name: profile.name })}
-          </a>
-        ))}
         <form
           className="pp-library__form"
           onSubmit={(event) => {
@@ -497,14 +287,6 @@ export function ParentScreen({
             className="pp-btn pp-btn--secondary"
             disabled={busy}
             type="button"
-            onClick={openProfiles}
-          >
-            {t("parent.profiles")}
-          </button>
-          <button
-            className="pp-btn pp-btn--secondary"
-            disabled={busy}
-            type="button"
             onClick={() => setStep("coach")}
           >
             {t("parent.coach")}
@@ -515,12 +297,8 @@ export function ParentScreen({
             type="button"
             onClick={() =>
               void run(async () => {
-                const [{ dataFolder }, profiles] = await Promise.all([
-                  parent.data(),
-                  library.listProfiles(),
-                ]);
+                const { dataFolder } = await parent.data();
                 setDataFolder(dataFolder);
-                setProfiles(profiles);
                 setStep("data");
               })
             }

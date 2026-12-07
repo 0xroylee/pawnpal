@@ -20,9 +20,7 @@ export const avatars = [
 export type Avatar = (typeof avatars)[number];
 export type Profile = {
   id: string;
-  name: string;
   avatar: Avatar;
-  age: number | null;
   level: Difficulty;
   voiceOn: boolean;
   soundOn: boolean;

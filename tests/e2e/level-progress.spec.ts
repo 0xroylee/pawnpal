@@ -1,14 +1,36 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type {
   LevelSuggestion,
   Profile,
 } from "../../src/shared/game/library.js";
 import {
-  createProfile,
+  freshProfile,
+  startServer,
+  stopServer,
   seedGame,
-  uniqueName,
   winByCheckmate,
 } from "./helpers.js";
+
+const isolatedTest = test.extend<{ ownServer: string }>({
+  ownServer: async ({ browserName }, use) => {
+    void browserName;
+    const home = mkdtempSync(join(tmpdir(), "pawnpal-spec-"));
+    let server: Awaited<ReturnType<typeof startServer>> | undefined;
+    try {
+      server = await startServer(home);
+      await use(server.url);
+    } finally {
+      if (server) await stopServer(server.child, "SIGTERM");
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+  baseURL: async ({ ownServer }, use) => {
+    await use(ownServer);
+  },
+});
 
 const snailBeaten = "Sleepy Snail, Level 1 of 8, Beaten";
 // Pip names the next opponent, not just its number.
@@ -69,7 +91,12 @@ async function openSetup(page: Page, profile: Profile) {
         response.ok(),
     ),
   );
-  await page.getByRole("button", { name: profile.name, exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: profile.avatar === "fox" ? "Fox" : "Owl",
+      exact: true,
+    })
+    .click();
   await Promise.all(loaded);
   await expect(opponents(page)).toHaveCount(8);
   await page.evaluate(
@@ -91,59 +118,60 @@ async function backToPicker(page: Page) {
   await expectPicker(page);
 }
 
-test("marks beaten levels only for the profile that beat them", async ({
-  page,
-}) => {
-  const first = await createProfile(page, uniqueName("Snail beater"));
-  const second = await createProfile(page, uniqueName("Kitten beater"));
+isolatedTest(
+  "marks beaten levels only for the profile that beat them",
+  async ({ page, ownServer }) => {
+    const first = await freshProfile(ownServer, "fox");
+    const second = await freshProfile(ownServer, "owl");
 
-  await winByCheckmate(page, first);
-  await page.getByRole("button", { name: "Play again" }).click();
-  await expect.poll(() => beatenOnScreen(page)).toEqual([snailBeaten]);
-  await expect(
-    opponents(page).filter({ hasText: "Sleepy Snail" }),
-  ).toHaveAccessibleName(snailBeaten);
+    await winByCheckmate(page, first, "Fox");
+    await page.getByRole("button", { name: "Play again" }).click();
+    await expect.poll(() => beatenOnScreen(page)).toEqual([snailBeaten]);
+    await expect(
+      opponents(page).filter({ hasText: "Sleepy Snail" }),
+    ).toHaveAccessibleName(snailBeaten);
 
-  await backToPicker(page);
-  await watchBeaten(page);
-  await page.getByRole("button", { name: "Play as guest" }).click();
-  await expect(opponents(page)).toHaveCount(8);
-  expect(await beatenOnScreen(page)).toEqual([]);
-  expect(await beatenSeen(page), "a guest never sees marks").toEqual([]);
-
-  await backToPicker(page);
-  await watchBeaten(page);
-  await openSetup(page, second);
-  expect(await beatenOnScreen(page)).toEqual([]);
-  expect(await beatenSeen(page), "a fresh profile never sees marks").toEqual(
-    [],
-  );
-
-  await winByCheckmate(page, second, 2);
-  await page.getByRole("button", { name: "Play again" }).click();
-  await expect.poll(() => beatenOnScreen(page)).toEqual([kittenBeaten]);
-
-  for (const [profile, own] of [
-    [first, snailBeaten],
-    [second, kittenBeaten],
-    [first, snailBeaten],
-  ] as const) {
     await backToPicker(page);
     await watchBeaten(page);
-    await openSetup(page, profile);
-    expect(await beatenOnScreen(page)).toEqual([own]);
-    expect(
-      await beatenSeen(page),
-      `${profile.name} only ever sees their own mark`,
-    ).toEqual([own]);
-  }
-});
+    await page.getByRole("button", { name: "Play as guest" }).click();
+    await expect(opponents(page)).toHaveCount(8);
+    expect(await beatenOnScreen(page)).toEqual([]);
+    expect(await beatenSeen(page), "a guest never sees marks").toEqual([]);
+
+    await backToPicker(page);
+    await watchBeaten(page);
+    await openSetup(page, second);
+    expect(await beatenOnScreen(page)).toEqual([]);
+    expect(await beatenSeen(page), "a fresh profile never sees marks").toEqual(
+      [],
+    );
+
+    await winByCheckmate(page, second, "Owl", 2);
+    await page.getByRole("button", { name: "Play again" }).click();
+    await expect.poll(() => beatenOnScreen(page)).toEqual([kittenBeaten]);
+
+    for (const [profile, own] of [
+      [first, snailBeaten],
+      [second, kittenBeaten],
+      [first, snailBeaten],
+    ] as const) {
+      await backToPicker(page);
+      await watchBeaten(page);
+      await openSetup(page, profile);
+      expect(await beatenOnScreen(page)).toEqual([own]);
+      expect(
+        await beatenSeen(page),
+        `${profile.avatar} only ever sees their own mark`,
+      ).toEqual([own]);
+    }
+  },
+);
 
 // Three wins in a row at the profile's level make the server suggest the next
 // level when the third game is saved.
 async function earnLevelUp(page: Page, profile: Profile) {
   for (let win = 1; win <= 3; win++) {
-    await winByCheckmate(page, profile);
+    await winByCheckmate(page, profile, "Fox");
     if (win < 3) {
       await page.getByRole("button", { name: "Home" }).click();
       await expectPicker(page);
@@ -173,48 +201,56 @@ async function expectAnswered(page: Page, profile: Profile, level: number) {
   expect(suggestion).toBeNull();
 }
 
-test("suggests the next level after three wins, and Try it moves up", async ({
-  page,
-}) => {
-  const profile = await createProfile(page, uniqueName("Climber"));
-  await earnLevelUp(page, profile);
-  await page.getByRole("button", { name: "Try it" }).click();
-  await expectAnswered(page, profile, 2);
-  await expect(page.locator('.pp-hello p[aria-live="polite"]')).toHaveText(
-    "Likes to grab pieces and sometimes forgets to guard its own.",
-  );
+isolatedTest(
+  "suggests the next level after three wins, and Try it moves up",
+  async ({ page, ownServer }) => {
+    const profile = await freshProfile(ownServer, "fox");
+    await earnLevelUp(page, profile);
+    await page.getByRole("button", { name: "Try it" }).click();
+    await expectAnswered(page, profile, 2);
+    await expect(page.locator('.pp-hello p[aria-live="polite"]')).toHaveText(
+      "Likes to grab pieces and sometimes forgets to guard its own.",
+    );
 
-  await page.goto("/");
-  await openSetup(page, profile);
-  await expectAnswered(page, profile, 2);
-});
+    await page.goto("/");
+    await openSetup(page, profile);
+    await expectAnswered(page, profile, 2);
+  },
+);
 
-test("suggests the next level after three wins, and Stay here keeps the level", async ({
-  page,
-}) => {
-  const profile = await createProfile(page, uniqueName("Stayer"));
-  await earnLevelUp(page, profile);
-  await page.getByRole("button", { name: "Stay here" }).click();
-  await expectAnswered(page, profile, 1);
-  await expect(page.locator('.pp-hello p[aria-live="polite"]')).toHaveText(
-    "Plenty of chances to practice your first moves.",
-  );
+isolatedTest(
+  "suggests the next level after three wins, and Stay here keeps the level",
+  async ({ page, ownServer }) => {
+    const profile = await freshProfile(ownServer, "fox");
+    await earnLevelUp(page, profile);
+    await page.getByRole("button", { name: "Stay here" }).click();
+    await expectAnswered(page, profile, 1);
+    await expect(page.locator('.pp-hello p[aria-live="polite"]')).toHaveText(
+      "Plenty of chances to practice your first moves.",
+    );
 
-  await page.goto("/");
-  await openSetup(page, profile);
-  await expectAnswered(page, profile, 1);
-});
+    await page.goto("/");
+    await openSetup(page, profile);
+    await expectAnswered(page, profile, 1);
+  },
+);
 
-test("names the suggested level on the Continue screen too", async ({
-  page,
-}) => {
-  const profile = await createProfile(page, uniqueName("Returner"));
-  await earnLevelUp(page, profile);
-  await seedGame(page, profile.id);
-  await page.goto("/");
-  await page.getByRole("button", { name: profile.name, exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Continue your game?" }),
-  ).toBeVisible();
-  await expect(page.getByText(levelUp, { exact: true })).toBeVisible();
-});
+isolatedTest(
+  "names the suggested level on the Continue screen too",
+  async ({ page, ownServer }) => {
+    const profile = await freshProfile(ownServer, "fox");
+    await earnLevelUp(page, profile);
+    await seedGame(page, profile.id);
+    await page.goto("/");
+    await page
+      .getByRole("button", {
+        name: profile.avatar === "fox" ? "Fox" : "Owl",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Continue your game?" }),
+    ).toBeVisible();
+    await expect(page.getByText(levelUp, { exact: true })).toBeVisible();
+  },
+);

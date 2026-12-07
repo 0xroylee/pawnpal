@@ -1,11 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import {
-  createProfile,
-  pickProfile,
-  playMove,
-  seedGame,
-  uniqueName,
-} from "./helpers.js";
+import { ensureProfile, pickProfile, playMove, seedGame } from "./helpers.js";
 import { loadDetectorFixture } from "./replay.js";
 
 async function continueAndWaitForSave(page: Page, name: string, id: string) {
@@ -24,12 +18,17 @@ async function continueAndWaitForSave(page: Page, name: string, id: string) {
 }
 
 test("a stale tab cannot overwrite a newer game", async ({ page, context }) => {
-  const profile = await createProfile(page, uniqueName("Conflict player"));
+  const profile = await ensureProfile(page, "owl");
   const fixture = loadDetectorFixture("missed-fork-1");
-  const game = await seedGame(page, profile.id, { fen: fixture.fen });
+  const game = await seedGame(page, profile.id, {
+    fen: fixture.fen,
+    ...(profile.activeGameId
+      ? { replaceActiveGameId: profile.activeGameId }
+      : {}),
+  });
   const stale = await context.newPage();
-  await continueAndWaitForSave(stale, profile.name, game.id);
-  await continueAndWaitForSave(page, profile.name, game.id);
+  await continueAndWaitForSave(stale, "Owl", game.id);
+  await continueAndWaitForSave(page, "Owl", game.id);
   await playMove(page, fixture.move);
   await expect(page.getByTestId("coach-text")).toHaveAttribute(
     "data-mode",

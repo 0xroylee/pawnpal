@@ -11,8 +11,7 @@ import {
 import { gameReducer, initialGame } from "../../src/web/game/reducer.js";
 import { loadDetectorFixture } from "./replay.js";
 import {
-  createProfile,
-  uniqueName,
+  freshProfile,
   expectOnFirstScreen,
   seedGame,
   mateInOneFen,
@@ -20,6 +19,24 @@ import {
   startServer,
   stopServer,
 } from "./helpers.js";
+
+const isolatedTest = test.extend<{ ownServer: string }>({
+  ownServer: async ({ browserName }, use) => {
+    void browserName;
+    const home = await mkdtemp(join(tmpdir(), "pawnpal-spec-"));
+    let server: Awaited<ReturnType<typeof startServer>> | undefined;
+    try {
+      server = await startServer(home);
+      await use(server.url);
+    } finally {
+      if (server) await stopServer(server.child, "SIGTERM");
+      await rm(home, { recursive: true, force: true });
+    }
+  },
+  baseURL: async ({ ownServer }, use) => {
+    await use(ownServer);
+  },
+});
 
 for (const viewport of [
   { width: 390, height: 844 },
@@ -121,63 +138,64 @@ for (const viewport of [
   { width: 360, height: 640 },
   { width: 320, height: 568 },
 ]) {
-  test(`picker has two equal columns at ${viewport.width}x${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    for (let i = 0; i < 4; i++)
-      await createProfile(page, uniqueName("Phone kid"));
-    await page.goto("/");
-    const container = page.locator(".pp-picker__tiles");
-    await container.evaluate((n) =>
-      Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished)),
-    );
-    const tiles = container.locator(".pp-profile:not(.pp-profile--guest)");
-    expect(await tiles.count()).toBeGreaterThanOrEqual(4);
-    const guest = page.getByRole("button", {
-      name: "Play as guest",
-      exact: true,
-    });
-    await expect(guest).toBeVisible();
-    const boxes = await tiles.evaluateAll((nodes) =>
-      nodes.map((n) => {
-        const r = n.getBoundingClientRect();
-        return { x: r.x, y: r.y, width: r.width };
-      }),
-    );
-    const guestBox = (await guest.boundingBox())!;
-    const allBoxes = [...boxes, guestBox];
-    const columns: number[] = [];
-    for (const [index, box] of allBoxes.entries()) {
-      if (index > 0)
-        expect(Math.abs(box.width - boxes[0]!.width)).toBeLessThanOrEqual(1);
-      if (!columns.some((x) => Math.abs(x - box.x) <= 1)) columns.push(box.x);
-    }
-    expect(columns).toHaveLength(2);
-    for (let i = 0; i + 1 < allBoxes.length; i += 2) {
-      expect(Math.abs(allBoxes[i]!.y - allBoxes[i + 1]!.y)).toBeLessThanOrEqual(
-        1,
+  isolatedTest(
+    `picker has two equal columns at ${viewport.width}x${viewport.height}`,
+    async ({ page, ownServer }) => {
+      await page.setViewportSize(viewport);
+      for (const avatar of ["bear", "fox", "owl", "cat"] as const)
+        await freshProfile(ownServer, avatar);
+      await page.goto("/");
+      const container = page.locator(".pp-picker__tiles");
+      await container.evaluate((n) =>
+        Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished)),
       );
-      expect(allBoxes[i + 1]!.x).toBeGreaterThanOrEqual(
-        allBoxes[i]!.x + allBoxes[i]!.width,
+      const tiles = container.locator(".pp-profile:not(.pp-profile--guest)");
+      expect(await tiles.count()).toBeGreaterThanOrEqual(4);
+      const guest = page.getByRole("button", {
+        name: "Play as guest",
+        exact: true,
+      });
+      await expect(guest).toBeVisible();
+      const boxes = await tiles.evaluateAll((nodes) =>
+        nodes.map((n) => {
+          const r = n.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width };
+        }),
       );
-    }
-    // The shared database may contain more profiles; check the first four slots.
-    if (viewport.width === 390)
-      await expectOnFirstScreen(page, [
-        tiles.nth(0),
-        tiles.nth(1),
-        tiles.nth(2),
-        tiles.nth(3),
-      ]);
-    expect(
-      await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth <=
-          document.documentElement.clientWidth,
-      ),
-    ).toBe(true);
-  });
+      const guestBox = (await guest.boundingBox())!;
+      const allBoxes = [...boxes, guestBox];
+      const columns: number[] = [];
+      for (const [index, box] of allBoxes.entries()) {
+        if (index > 0)
+          expect(Math.abs(box.width - boxes[0]!.width)).toBeLessThanOrEqual(1);
+        if (!columns.some((x) => Math.abs(x - box.x) <= 1)) columns.push(box.x);
+      }
+      expect(columns).toHaveLength(2);
+      for (let i = 0; i + 1 < allBoxes.length; i += 2) {
+        expect(
+          Math.abs(allBoxes[i]!.y - allBoxes[i + 1]!.y),
+        ).toBeLessThanOrEqual(1);
+        expect(allBoxes[i + 1]!.x).toBeGreaterThanOrEqual(
+          allBoxes[i]!.x + allBoxes[i]!.width,
+        );
+      }
+      // Check the first four player tiles on the initial phone screen.
+      if (viewport.width === 390)
+        await expectOnFirstScreen(page, [
+          tiles.nth(0),
+          tiles.nth(1),
+          tiles.nth(2),
+          tiles.nth(3),
+        ]);
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+    },
+  );
 }
 
 for (const viewport of [
@@ -251,7 +269,7 @@ for (const viewport of [
   });
 }
 
-async function seedPhoneGame(page: Page) {
+async function seedPhoneGame(page: Page, ownServer: string) {
   const fixture = loadDetectorFixture("missed-fork-1");
   const started = gameReducer(initialGame(), {
     type: "NEW_GAME",
@@ -327,8 +345,7 @@ async function seedPhoneGame(page: Page) {
     });
     state = gameReducer(state, { type: "RESIGN" });
   }
-  const name = uniqueName("Phone player");
-  const profile = await createProfile(page, name);
+  const profile = await freshProfile(ownServer, "frog");
   const created = await page.request.post("/api/games", {
     data: { profileId: profile.id, state: started },
   });
@@ -338,7 +355,7 @@ async function seedPhoneGame(page: Page) {
     data: { revision: game.revision, state },
   });
   expect(saved.ok()).toBe(true);
-  await pickProfile(page, name);
+  await pickProfile(page, "Frog");
   await page.getByRole("button", { name: "Game history" }).click();
   await page.getByRole("button", { name: "Review game" }).click();
 }
@@ -354,111 +371,107 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 768, height: 1024 },
 ]) {
-  test(`continue actions retain geometry at ${viewport.width}x${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    const profile = await createProfile(page, uniqueName("Continue kid"));
-    await seedGame(page, profile.id, { fen: mateInOneFen });
-    await pickProfile(page, profile.name);
-    const group = page.locator(".pp-continue__actions");
-    await group.evaluate((n) =>
-      Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished)),
-    );
-    const main = (await page
-      .getByRole("button", { name: "Continue game" })
-      .boundingBox())!;
-    const secondary = (await page
-      .getByRole("button", { name: "Start a new game" })
-      .boundingBox())!;
-    if (
-      viewport.width <= 599 ||
-      (viewport.width > viewport.height && viewport.height <= 500)
-    ) {
-      const box = (await group.boundingBox())!;
-      expect(main.height).toBe(56);
-      expect(secondary.height).toBe(48);
-      expect(Math.abs(main.width - box.width)).toBeLessThanOrEqual(1);
-      expect(Math.abs(secondary.width - box.width)).toBeLessThanOrEqual(1);
-      expect(secondary.y).toBeGreaterThanOrEqual(main.y + main.height);
-      const rail = (await page.locator(".pp-hero").boundingBox())!;
-      const padding = await page.locator(".pp-hero").evaluate((n) => ({
-        left: parseFloat(getComputedStyle(n).paddingLeft),
-        right: parseFloat(getComputedStyle(n).paddingRight),
-      }));
-      for (const button of [main, secondary]) {
+  isolatedTest(
+    `continue actions retain geometry at ${viewport.width}x${viewport.height}`,
+    async ({ page, ownServer }) => {
+      await page.setViewportSize(viewport);
+      const profile = await freshProfile(ownServer, "frog");
+      await seedGame(page, profile.id, { fen: mateInOneFen });
+      await pickProfile(page, "Frog");
+      const group = page.locator(".pp-continue__actions");
+      await group.evaluate((n) =>
+        Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished)),
+      );
+      const main = (await page
+        .getByRole("button", { name: "Continue game" })
+        .boundingBox())!;
+      const secondary = (await page
+        .getByRole("button", { name: "Start a new game" })
+        .boundingBox())!;
+      if (
+        viewport.width <= 599 ||
+        (viewport.width > viewport.height && viewport.height <= 500)
+      ) {
+        const box = (await group.boundingBox())!;
+        expect(main.height).toBe(56);
+        expect(secondary.height).toBe(48);
+        expect(Math.abs(main.width - box.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(secondary.width - box.width)).toBeLessThanOrEqual(1);
+        expect(secondary.y).toBeGreaterThanOrEqual(main.y + main.height);
+        const rail = (await page.locator(".pp-hero").boundingBox())!;
+        const padding = await page.locator(".pp-hero").evaluate((n) => ({
+          left: parseFloat(getComputedStyle(n).paddingLeft),
+          right: parseFloat(getComputedStyle(n).paddingRight),
+        }));
+        for (const button of [main, secondary]) {
+          expect(
+            Math.abs(button.x - (rail.x + padding.left)),
+          ).toBeLessThanOrEqual(1);
+          expect(
+            Math.abs(
+              button.x + button.width - (rail.x + rail.width - padding.right),
+            ),
+          ).toBeLessThanOrEqual(1);
+        }
         expect(
-          Math.abs(button.x - (rail.x + padding.left)),
-        ).toBeLessThanOrEqual(1);
-        expect(
-          Math.abs(
-            button.x + button.width - (rail.x + rail.width - padding.right),
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
           ),
-        ).toBeLessThanOrEqual(1);
+        ).toBe(true);
+      } else {
+        expect(Math.abs(main.width - 221.1)).toBeLessThanOrEqual(1.5);
+        expect(Math.abs(secondary.width - 249.7)).toBeLessThanOrEqual(1.5);
+        expect(main.height).toBe(72);
+        expect(secondary.height).toBe(72);
+        expect(Math.abs(main.y - secondary.y)).toBeLessThanOrEqual(1.5);
+        expect(secondary.x).toBeGreaterThanOrEqual(main.x + main.width);
       }
-      expect(
-        await page.evaluate(
-          () =>
-            document.documentElement.scrollWidth <=
-            document.documentElement.clientWidth,
-        ),
-      ).toBe(true);
-    } else {
-      expect(Math.abs(main.width - 221.1)).toBeLessThanOrEqual(1.5);
-      expect(Math.abs(secondary.width - 249.7)).toBeLessThanOrEqual(1.5);
-      expect(main.height).toBe(72);
-      expect(secondary.height).toBe(72);
-      expect(Math.abs(main.y - secondary.y)).toBeLessThanOrEqual(1.5);
-      expect(secondary.x).toBeGreaterThanOrEqual(main.x + main.width);
-    }
-  });
+    },
+  );
 }
 for (const viewport of [
   { width: 390, height: 844 },
   { width: 844, height: 390 },
 ]) {
-  test(`review navigation stays in one row at ${viewport.width}x${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await seedPhoneGame(page);
-    const group = page.locator(".pp-review .pp-library__actions");
-    await group.evaluate((n) =>
-      Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished)),
-    );
-    const previous = (await page
-      .getByRole("button", { name: "Previous" })
-      .boundingBox())!;
-    const next = (await page
-      .getByRole("button", { name: "Next" })
-      .boundingBox())!;
-    expect(previous.height).toBe(56);
-    expect(next.height).toBe(56);
-    expect(Math.abs(previous.y - next.y)).toBeLessThanOrEqual(1);
-    expect(next.x).toBeGreaterThanOrEqual(previous.x + previous.width);
-  });
+  isolatedTest(
+    `review navigation stays in one row at ${viewport.width}x${viewport.height}`,
+    async ({ page, ownServer }) => {
+      await page.setViewportSize(viewport);
+      await seedPhoneGame(page, ownServer);
+      const group = page.locator(".pp-review .pp-library__actions");
+      await group.evaluate((n) =>
+        Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished)),
+      );
+      const previous = (await page
+        .getByRole("button", { name: "Previous" })
+        .boundingBox())!;
+      const next = (await page
+        .getByRole("button", { name: "Next" })
+        .boundingBox())!;
+      expect(previous.height).toBe(56);
+      expect(next.height).toBe(56);
+      expect(Math.abs(previous.y - next.y)).toBeLessThanOrEqual(1);
+      expect(next.x).toBeGreaterThanOrEqual(previous.x + previous.width);
+    },
+  );
 }
 
-test("four profiles and Guest fit the first phone screen", async ({ page }) => {
+test("four players, Add and Guest fit the first phone screen", async ({
+  page,
+}) => {
   const home = await mkdtemp(join(tmpdir(), "pawnpal-picker-"));
   let server: Awaited<ReturnType<typeof startServer>> | undefined;
   try {
     server = await startServer(home);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(server.url);
-    const pin = await page.request.post(`${server.url}/api/parent/pin`, {
-      data: { pin: "0427", confirm: "0427" },
-    });
-    expect(pin.ok()).toBe(true);
-    for (let i = 0; i < 4; i++) {
-      const response = await page.request.post(`${server.url}/api/profiles`, {
-        data: { name: `Kid ${i}`, avatar: "owl" },
-      });
-      expect(response.ok()).toBe(true);
-    }
+    for (const avatar of ["bear", "fox", "owl", "cat"] as const)
+      await freshProfile(server.url, avatar);
     await page.goto(server.url);
     const tiles = page.locator(".pp-picker__tiles .pp-profile");
-    await expect(tiles).toHaveCount(5);
+    await expect(tiles).toHaveCount(6);
     await tiles
       .first()
       .evaluate((n) =>
@@ -478,7 +491,7 @@ test("four profiles and Guest fit the first phone screen", async ({ page }) => {
 });
 
 // The kid setup's phone width rule must not reach the parent-area card
-// (About, History, Create profile and Parent settings share ProfileCard).
+// (About, History and Parent settings share ProfileCard).
 for (const viewport of [
   { width: 844, height: 500 },
   { width: 844, height: 501 },
@@ -488,7 +501,6 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await createProfile(page, uniqueName("Card"));
     await page.goto("/");
     await page.getByRole("button", { name: "About pawnpal" }).click();
     await expect(

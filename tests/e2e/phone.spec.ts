@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Chess } from "chess.js";
 import { gradeMove } from "../../src/web/coach/grade.js";
 import {
@@ -6,14 +9,37 @@ import {
 } from "../../src/web/coach/detectors/index.js";
 import { gameReducer, initialGame } from "../../src/web/game/reducer.js";
 import {
-  createProfile,
+  ensureProfile,
+  freshProfile,
+  startServer,
+  stopServer,
   pickProfile,
-  uniqueName,
-  winByCheckmate,
+  mateInOneFen,
+  seedGame,
 } from "./helpers.js";
 import { loadDetectorFixture } from "./replay.js";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openMissedFork, playMove, startAs } from "./helpers.js";
+
+test.describe.configure({ mode: "serial" });
+
+const isolatedTest = test.extend<{ ownServer: string }>({
+  ownServer: async ({ browserName }, use) => {
+    void browserName;
+    const home = mkdtempSync(join(tmpdir(), "pawnpal-review-"));
+    let server: Awaited<ReturnType<typeof startServer>> | undefined;
+    try {
+      server = await startServer(home);
+      await use(server.url);
+    } finally {
+      if (server) await stopServer(server.child, "SIGTERM");
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+  baseURL: async ({ ownServer }, use) => {
+    await use(ownServer);
+  },
+});
 
 // Some CI browsers (the macOS and Windows runners) appear not to animate
 // programmatic smooth scrolls; this is a hypothesis from the failure signature.
@@ -45,46 +71,58 @@ for (const viewport of [
   { width: 667, height: 375 },
   { width: 360, height: 640 },
 ]) {
-  test(`kid's scroll on the result screen survives praise expiry at ${viewport.width}x${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const start = new Date("2030-01-01T00:00:00Z");
-    await page.clock.install({ time: start });
-    await page.clock.pauseAt(new Date(start.getTime() + 60_000));
-    const profile = await createProfile(page, uniqueName("Phone player"));
-    await winByCheckmate(page, profile);
-    const live = page.locator(".pp-game__live");
-    const result = /^\s*You win by checkmate!\s*$/;
-    // The clock is paused from the start and advances in 100 ms steps, so
-    // praise (2.5 s) has almost its whole lifetime left without a wall-clock gap.
-    await expect
-      .poll(
-        async () => {
-          await page.clock.runFor(100);
-          return result.test((await live.textContent()) ?? "");
-        },
-        { intervals: [100], timeout: 10000 },
-      )
-      .toBe(false);
-    const home = page.getByRole("button", { name: "Home" });
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(home).not.toBeInViewport({ ratio: 1 });
-    await page.mouse.move(viewport.width / 2, viewport.height / 2);
-    await page.mouse.wheel(0, 1000);
-    await expect
-      .poll(() => page.evaluate(() => window.scrollY))
-      .toBeGreaterThan(0);
-    const position = await settledScroll(page);
-    await expect(home).toBeInViewport({ ratio: 1 });
-    await expect(live).not.toHaveText(result);
-    await page.clock.runFor(3000);
-    await expect(live).toHaveText(result);
-    await page.clock.runFor(1000);
-    expect(await settledScroll(page)).toBe(position);
-    await expect(home).toBeInViewport({ ratio: 1 });
-  });
+  isolatedTest(
+    `kid's scroll on the result screen survives praise expiry at ${viewport.width}x${viewport.height}`,
+    async ({ page, ownServer }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const start = new Date("2030-01-01T00:00:00Z");
+      await page.clock.install({ time: start });
+      await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+      const profile = await freshProfile(ownServer, "rabbit");
+      await seedGame(page, profile.id, {
+        fen: mateInOneFen,
+        ...(profile.activeGameId
+          ? { replaceActiveGameId: profile.activeGameId }
+          : {}),
+      });
+      await pickProfile(page, "Rabbit");
+      await page.getByRole("button", { name: "Continue game" }).click();
+      await playMove(page, "a1a8");
+      await expect(
+        page.getByRole("heading", { name: "You win by checkmate!" }),
+      ).toBeVisible();
+      const live = page.locator(".pp-game__live");
+      const result = /^\s*You win by checkmate!\s*$/;
+      // The clock is paused from the start and advances in 100 ms steps, so
+      // praise (2.5 s) has almost its whole lifetime left without a wall-clock gap.
+      await expect
+        .poll(
+          async () => {
+            await page.clock.runFor(100);
+            return result.test((await live.textContent()) ?? "");
+          },
+          { intervals: [100], timeout: 10000 },
+        )
+        .toBe(false);
+      const home = page.getByRole("button", { name: "Home" });
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(home).not.toBeInViewport({ ratio: 1 });
+      await page.mouse.move(viewport.width / 2, viewport.height / 2);
+      await page.mouse.wheel(0, 1000);
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThan(0);
+      const position = await settledScroll(page);
+      await expect(home).toBeInViewport({ ratio: 1 });
+      await expect(live).not.toHaveText(result);
+      await page.clock.runFor(3000);
+      await expect(live).toHaveText(result);
+      await page.clock.runFor(1000);
+      expect(await settledScroll(page)).toBe(position);
+      await expect(home).toBeInViewport({ ratio: 1 });
+    },
+  );
 }
 
 for (const [input, motion] of [
@@ -719,7 +757,7 @@ test("desktop retains its sizes and quiet region", async ({ page }) => {
   );
 });
 
-async function seedPhoneGame(page: Page, review: boolean) {
+async function seedPhoneGame(page: Page, review: boolean, ownServer?: string) {
   const fixture = loadDetectorFixture("missed-fork-1");
   const started = gameReducer(initialGame(), {
     type: "NEW_GAME",
@@ -795,10 +833,17 @@ async function seedPhoneGame(page: Page, review: boolean) {
     });
     state = gameReducer(state, { type: "RESIGN" });
   }
-  const name = uniqueName("Phone player");
-  const profile = await createProfile(page, name);
+  const profile = ownServer
+    ? await freshProfile(ownServer, "rabbit")
+    : await ensureProfile(page, "rabbit");
   const created = await page.request.post("/api/games", {
-    data: { profileId: profile.id, state: started },
+    data: {
+      profileId: profile.id,
+      state: started,
+      ...(profile.activeGameId
+        ? { replaceActiveGameId: profile.activeGameId }
+        : {}),
+    },
   });
   expect(created.ok()).toBe(true);
   const game = await created.json();
@@ -810,16 +855,16 @@ async function seedPhoneGame(page: Page, review: boolean) {
         data: { revision: game.revision, state },
       });
   expect(saved.ok()).toBe(true);
-  await pickProfile(page, name);
+  await pickProfile(page, "Rabbit");
   if (review) {
     await page.getByRole("button", { name: "Game history" }).click();
     await page.getByRole("button", { name: "Review game" }).click();
   } else await page.getByRole("button", { name: "Continue game" }).click();
 }
 
-test("phone review shows two moments", async ({ page }) => {
+isolatedTest("phone review shows two moments", async ({ page, ownServer }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await seedPhoneGame(page, true);
+  await seedPhoneGame(page, true, ownServer);
   expect((await page.locator(".pp-board").boundingBox())!.width).toBeCloseTo(
     374,
     0,
@@ -981,34 +1026,35 @@ for (const viewport of [
   { width: 844, height: 390 },
   { width: 667, height: 375 },
 ]) {
-  test(`landscape review separates content at ${viewport.width}x${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await seedPhoneGame(page, true);
-    const header = page.locator(".pp-game__topbar");
-    const summary = page.locator(".pp-review__summary");
-    const line = page.locator(".pp-bubble__text");
-    const previous = page.getByRole("button", { name: "Previous" });
-    const next = page.getByRole("button", { name: "Next" });
-    const boxes = await Promise.all(
-      [header, summary, line, previous, next].map((locator) =>
-        locator.boundingBox(),
-      ),
-    );
-    for (let i = 0; i < boxes.length; i++)
-      for (let j = i + 1; j < boxes.length; j++)
-        expect(separated(boxes[i]!, boxes[j]!)).toBe(true);
-    await previous.scrollIntoViewIfNeeded();
-    await expect(previous).toBeInViewport({ ratio: 1 });
-    await expect(next).toBeInViewport({ ratio: 1 });
-    expect((await previous.boundingBox())!.height).toBeCloseTo(56, 0);
-    await page.locator(".pp-review__legend").scrollIntoViewIfNeeded();
-    await expect(page.locator(".pp-review__legend")).toBeInViewport({
-      ratio: 1,
-    });
-  });
+  isolatedTest(
+    `landscape review separates content at ${viewport.width}x${viewport.height}`,
+    async ({ page, ownServer }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await seedPhoneGame(page, true, ownServer);
+      const header = page.locator(".pp-game__topbar");
+      const summary = page.locator(".pp-review__summary");
+      const line = page.locator(".pp-bubble__text");
+      const previous = page.getByRole("button", { name: "Previous" });
+      const next = page.getByRole("button", { name: "Next" });
+      const boxes = await Promise.all(
+        [header, summary, line, previous, next].map((locator) =>
+          locator.boundingBox(),
+        ),
+      );
+      for (let i = 0; i < boxes.length; i++)
+        for (let j = i + 1; j < boxes.length; j++)
+          expect(separated(boxes[i]!, boxes[j]!)).toBe(true);
+      await previous.scrollIntoViewIfNeeded();
+      await expect(previous).toBeInViewport({ ratio: 1 });
+      await expect(next).toBeInViewport({ ratio: 1 });
+      expect((await previous.boundingBox())!.height).toBeCloseTo(56, 0);
+      await page.locator(".pp-review__legend").scrollIntoViewIfNeeded();
+      await expect(page.locator(".pp-review__legend")).toBeInViewport({
+        ratio: 1,
+      });
+    },
+  );
 }
 
 test("non-phone coach transitions preserve page scroll", async ({ page }) => {

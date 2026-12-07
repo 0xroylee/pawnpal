@@ -8,7 +8,6 @@ import type { Library } from "./library.ts";
 import {
   listGamesSchema,
   preferencesSchema,
-  profilePatchSchema,
   profileSchema,
   saveGameSchema,
   startGameSchema,
@@ -38,35 +37,19 @@ export function libraryRoutes(
 
   api.get("/profiles", (context) => context.json(library.listProfiles()));
   api.post("/profiles", async (context) => {
-    gate.require(context);
     return context.json(
       library.createProfile(await body(context, profileSchema)),
       201,
     );
   });
-  api.patch("/profiles/:id", async (context) => {
-    gate.require(context);
-    return context.json(
-      library.updateProfile(
-        context.req.param("id"),
-        await body(context, profilePatchSchema),
-      ),
-    );
-  });
   api.patch("/profiles/:id/preferences", async (context) =>
     context.json(
-      library.updateProfile(
+      library.updatePreferences(
         context.req.param("id"),
         await body(context, preferencesSchema),
       ),
     ),
   );
-  api.delete("/profiles/:id", (context) => {
-    gate.require(context);
-    library.deleteProfile(context.req.param("id"));
-    return context.body(null, 204);
-  });
-
   api.post("/games", async (context) => {
     const { profileId, state, replaceActiveGameId } = await body(
       context,

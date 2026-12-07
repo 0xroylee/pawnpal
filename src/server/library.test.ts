@@ -42,15 +42,6 @@ function json(method: string, value: unknown) {
   };
 }
 
-async function parentHeaders(app: ReturnType<typeof createApp>) {
-  const response = await app.request(
-    "/api/parent/pin",
-    json("POST", { pin: "0427", confirm: "0427" }),
-  );
-  expect(response.status).toBe(200);
-  return { cookie: response.headers.get("set-cookie")!.split(";")[0]! };
-}
-
 const startingState = {
   phase: "kidToMove",
   kidColor: "w",
@@ -109,15 +100,38 @@ describe("profile game storage", () => {
     let profileId: string;
     let gameId: string;
     try {
-      const created = await first.app.request("/api/profiles", {
-        ...json("POST", { name: "Mina", avatar: "fox", age: 8 }),
-        headers: {
-          "Content-Type": "application/json",
-          ...(await parentHeaders(first.app)),
-        },
-      });
+      const created = await first.app.request(
+        "/api/profiles",
+        json("POST", { avatar: "fox" }),
+      );
       expect(created.status).toBe(201);
-      profileId = (await created.json()).id;
+      const profile = await created.json();
+      expect(profile).toEqual({
+        id: expect.any(String),
+        avatar: "fox",
+        level: 1,
+        voiceOn: true,
+        soundOn: true,
+        tryAgainOn: true,
+        activeGameId: null,
+      });
+      expect(
+        (
+          await first.app.request(
+            "/api/profiles",
+            json("POST", { avatar: "fox" }),
+          )
+        ).status,
+      ).toBe(409);
+      expect(
+        (
+          await first.app.request(
+            "/api/profiles",
+            json("POST", { avatar: "bear", name: "Mina" }),
+          )
+        ).status,
+      ).toBe(400);
+      profileId = profile.id;
       const started = await first.app.request(
         "/api/games",
         json("POST", { profileId, state: startingState }),
@@ -140,7 +154,6 @@ describe("profile game storage", () => {
       expect(await profiles.json()).toEqual([
         expect.objectContaining({
           id: profileId,
-          name: "Mina",
           activeGameId: gameId,
         }),
       ]);
@@ -170,9 +183,18 @@ describe("profile game storage", () => {
       "CREATE TABLE failed_upgrade(id); Not valid SQL;",
     );
 
-    const { library } = openApp(home);
+    const initialMigrations = temporaryHome();
+    copyFileSync(
+      "src/server/db/migrations/001-library.sql",
+      join(initialMigrations, "001-library.sql"),
+    );
+    const library = openLibrary({ home, migrations: initialMigrations });
+    const legacy = new DatabaseSync(join(home, "pawnpal.db"));
+    legacy.exec(`INSERT INTO profiles (id, name, avatar, age, level, voice_on, sound_on, try_again_on, created_at, updated_at)
+      VALUES ('one', 'Mina', 'fox', 8, 1, 1, 1, 1, '2020', '2020'),
+             ('two', 'Max', 'fox', 9, 1, 1, 1, 1, '2021', '2021')`);
+    legacy.close();
     try {
-      library.createProfile({ name: "Mina", avatar: "fox" });
       expect(statSync(join(home, "pawnpal.db")).isFile()).toBe(true);
       if (process.platform !== "win32")
         expect(statSync(home).mode & 0o777).toBe(0o700);
@@ -192,9 +214,29 @@ describe("profile game storage", () => {
       } finally {
         backup.close();
       }
+      const failed = new DatabaseSync(join(home, "pawnpal.db"), {
+        readOnly: true,
+      });
+      try {
+        expect(
+          failed.prepare("SELECT version FROM schema_migrations").all(),
+        ).toEqual([{ version: 1 }]);
+        expect(
+          failed
+            .prepare(
+              "SELECT name FROM sqlite_schema WHERE name = 'failed_upgrade'",
+            )
+            .get(),
+        ).toBeUndefined();
+      } finally {
+        failed.close();
+      }
       const reopened = openLibrary({ home });
       try {
-        expect(reopened.listProfiles()).toHaveLength(1);
+        expect(reopened.listProfiles().map((profile) => profile.id)).toEqual([
+          "one",
+          "two",
+        ]);
       } finally {
         reopened.close();
       }
@@ -211,7 +253,14 @@ describe("profile game storage", () => {
         ).toBeUndefined();
         expect(
           current.prepare("SELECT version FROM schema_migrations").all(),
-        ).toEqual([{ version: 1 }]);
+        ).toEqual([{ version: 1 }, { version: 2 }]);
+        const columns = current
+          .prepare("PRAGMA table_info(profiles)")
+          .all()
+          .map(({ name }) => name);
+        expect(columns).not.toContain("name");
+        expect(columns).not.toContain("age");
+        expect(statSync(join(home, "pawnpal.db.bak-1")).isFile()).toBe(true);
       } finally {
         current.close();
       }
@@ -223,7 +272,7 @@ describe("profile game storage", () => {
   it("makes a retried save idempotent and rejects another writer's stale revision", async () => {
     const { app, library } = openApp(temporaryHome());
     try {
-      const profile = library.createProfile({ name: "Mina", avatar: "fox" });
+      const profile = library.createProfile({ avatar: "fox" });
       const started = await app.request(
         "/api/games",
         json("POST", { profileId: profile.id, state: startingState }),
@@ -263,7 +312,6 @@ describe("profile game storage", () => {
     const { app, library } = openApp(temporaryHome());
     try {
       const profile = library.createProfile({
-        name: "Mina",
         avatar: "fox",
         level: 2,
       });
@@ -278,17 +326,37 @@ describe("profile game storage", () => {
       const game = await response.json();
       expect(game).toMatchObject({ level: 7, state: { level: 7 } });
       expect(library.listProfiles()[0]?.level).toBe(7);
-      library.updateProfile(profile.id, { level: 4 });
+      const finished = await app.request(
+        `/api/games/${game.id}/finish`,
+        json("POST", {
+          revision: 0,
+          state: {
+            ...startingState,
+            level: 7,
+            phase: "over",
+            result: { winner: "opponent", reason: "resign" },
+          },
+        }),
+      );
+      expect(finished.status).toBe(200);
+      const next = await app.request(
+        "/api/games",
+        json("POST", {
+          profileId: profile.id,
+          state: { ...startingState, level: 4 },
+        }),
+      );
+      expect(next.status).toBe(201);
       expect(library.getGame(game.id).state.level).toBe(7);
       const changed = await app.request(
         `/api/games/${game.id}`,
         json("PUT", {
-          revision: 0,
+          revision: 1,
           state: { ...startingState, level: 4 },
         }),
       );
       expect(changed.status).toBe(400);
-      expect(library.getGame(game.id).revision).toBe(0);
+      expect(library.getGame(game.id).revision).toBe(1);
     } finally {
       library.close();
     }
@@ -298,7 +366,6 @@ describe("profile game storage", () => {
     const { app, library } = openApp(temporaryHome());
     try {
       const profile = library.createProfile({
-        name: 'Mina "Ace"',
         avatar: "fox",
       });
       const game = await finish(app, profile.id, "loss");
@@ -314,7 +381,6 @@ describe("profile game storage", () => {
         PawnpalLevel: "1",
       });
       expect(board.getHeaders().White).toBe("Fox");
-      const headers = await parentHeaders(app);
       expect(
         await (await app.request(`/api/profiles/${profile.id}/stats`)).json(),
       ).toEqual({
@@ -325,10 +391,10 @@ describe("profile game storage", () => {
         (
           await app.request(`/api/profiles/${profile.id}`, {
             method: "DELETE",
-            headers,
           })
         ).status,
-      ).toBe(204);
+      ).toBe(404);
+      library.deleteProfile(profile.id);
       expect(await (await app.request("/api/profiles")).json()).toEqual([]);
       expect((await app.request(`/api/games/${game.id}`)).status).toBe(404);
     } finally {
@@ -345,7 +411,6 @@ describe("profile game storage", () => {
       const { app, library } = openApp(temporaryHome());
       try {
         const profile = library.createProfile({
-          name: "Mina",
           avatar: "fox",
           level: 3,
         });

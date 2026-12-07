@@ -1,12 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { ReplayRecording } from "../../src/web/engine/replayTransport.js";
 import {
-  createProfile,
+  ensureProfile,
   openDevFen,
   pickProfile,
   playMove,
   startAs,
-  uniqueName,
 } from "./helpers.js";
 import { loadDetectorFixture, recordingFor } from "./replay.js";
 
@@ -371,13 +370,13 @@ for (const viewport of [desktop, landscape]) {
 test("spaces the profile card and sizes its title from the kit's tokens", async ({
   page,
 }) => {
-  const profile = await createProfile(page, uniqueName("Token kid"));
+  await ensureProfile(page, "bear");
   await page.setViewportSize(desktop);
-  await pickProfile(page, profile.name);
+  await pickProfile(page, "Bear");
   await page.getByRole("button", { name: "Game history" }).click();
   const title = page.getByRole("heading", {
     level: 1,
-    name: `${profile.name}'s games`,
+    name: "Bear's games",
   });
   await expect(title).toBeVisible();
   const card = page.locator(".pp-setup__card");

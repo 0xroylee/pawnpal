@@ -10,16 +10,12 @@ const level = z.custom<Difficulty>(
   "Expected a level from 1 to 8",
 );
 
-export const profileSchema = z.object({
-  name: z.string().trim().min(1).max(60),
+export const profileSchema = z.strictObject({
   avatar: z.enum(avatars),
-  age: z.number().int().min(1).max(120).nullable().optional(),
   level: level.optional(),
   voiceOn: z.boolean().optional(),
   soundOn: z.boolean().optional(),
-  tryAgainOn: z.boolean().optional(),
 });
-export const profilePatchSchema = profileSchema.partial();
 export const preferencesSchema = z.strictObject({
   soundOn: z.boolean().optional(),
   voiceOn: z.boolean().optional(),

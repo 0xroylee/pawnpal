@@ -9,13 +9,7 @@ import {
 
 const ollamaUrl = "http://127.0.0.1:11434/v1";
 
-export function CoachSettings({
-  wizard,
-  onDone,
-}: {
-  wizard: boolean;
-  onDone: () => void;
-}) {
+export function CoachSettings({ onDone }: { onDone: () => void }) {
   const [settings, setSettings] = useState<BrainSettings>();
   const [paused, setPaused] = useState(false);
   const [custom, setCustom] = useState(false);
@@ -71,9 +65,7 @@ export function CoachSettings({
   const save = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
-      await parent.updateCoach(
-        wizard ? { ...settings, enabled: true } : settings,
-      );
+      await parent.updateCoach(settings);
       onDone();
     });
   };
@@ -84,19 +76,16 @@ export function CoachSettings({
   return (
     <>
       <h1>{t("parent.coach")}</h1>
-      {wizard && <p>{t("parent.coachOptional")}</p>}
       {paused && <p role="status">{t("parent.coachPaused")}</p>}
       <form className="pp-library__form" onSubmit={save}>
-        {!wizard && (
-          <label className="pp-parent__check">
-            <input
-              type="checkbox"
-              checked={settings.enabled}
-              onChange={(event) => change({ enabled: event.target.checked })}
-            />
-            {t("parent.coachEnabled")}
-          </label>
-        )}
+        <label className="pp-parent__check">
+          <input
+            type="checkbox"
+            checked={settings.enabled}
+            onChange={(event) => change({ enabled: event.target.checked })}
+          />
+          {t("parent.coachEnabled")}
+        </label>
         {custom ? (
           <>
             <label>
@@ -243,31 +232,10 @@ export function CoachSettings({
           <button
             type="submit"
             className="pp-btn pp-btn--primary"
-            disabled={busy || ((wizard || settings.enabled) && !settings.model)}
+            disabled={busy || (settings.enabled && !settings.model)}
           >
-            {t(wizard ? "parent.useModel" : "parent.save")}
+            {t("parent.save")}
           </button>
-          {wizard && (
-            <button
-              type="button"
-              className="pp-btn pp-btn--ghost"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await parent.updateCoach({
-                    ...settings,
-                    enabled: false,
-                    baseUrl: ollamaUrl,
-                    model: "",
-                    apiKey: "",
-                  });
-                  onDone();
-                })
-              }
-            >
-              {t("parent.skipCoach")}
-            </button>
-          )}
         </div>
       </form>
     </>

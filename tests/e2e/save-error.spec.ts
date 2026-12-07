@@ -9,7 +9,7 @@ import {
   type Page,
 } from "@playwright/test";
 import {
-  createProfile,
+  freshProfile,
   expectOnFirstScreen,
   mateInOneFen,
   pickProfile,
@@ -17,7 +17,6 @@ import {
   seedGame,
   startServer,
   stopServer,
-  uniqueName,
 } from "./helpers.js";
 
 async function expectCenteredUnderCard(page: Page, parts: Locator[]) {
@@ -52,9 +51,9 @@ for (const viewport of [
       const url = server.url;
       context = await browser.newContext({ baseURL: url, viewport });
       const page = await context.newPage();
-      const profile = await createProfile(page, uniqueName("Offline kid"));
+      const profile = await freshProfile(url, "cat");
       await seedGame(page, profile.id, { fen: mateInOneFen });
-      await pickProfile(page, profile.name);
+      await pickProfile(page, "Cat");
       await page.getByRole("button", { name: "Continue game" }).click();
       await expect(
         page.getByRole("button", { name: "Hint", exact: true }),
@@ -92,12 +91,10 @@ for (const viewport of [
       ]);
 
       await page.getByRole("button", { name: "Home" }).click();
-      await page
-        .getByRole("button", { name: profile.name, exact: true })
-        .click();
+      await page.getByRole("button", { name: "Cat", exact: true }).click();
       await page.getByRole("button", { name: "Game history" }).click();
       await expect(
-        page.getByRole("heading", { name: `${profile.name}'s games` }),
+        page.getByRole("heading", { name: "Cat's games" }),
       ).toBeVisible();
       await expect(page.getByText("Won", { exact: true })).toBeVisible();
     } finally {

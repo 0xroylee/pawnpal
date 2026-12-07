@@ -22,9 +22,7 @@ export const browserBackend: Backend = {
   library: {
     listProfiles: async () => [],
     createProfile: unavailable,
-    updateProfile: unavailable,
     preferences: unavailable,
-    deleteProfile: unavailable,
     startGame: unavailable,
     getGame: unavailable,
     saveGame: unavailable,
@@ -38,12 +36,10 @@ export const browserBackend: Backend = {
     status: async () => ({
       pinSet: false,
       unlocked: false,
-      setup: false,
       retryAfterMs: 0,
     }),
     pin: unavailable,
     unlock: unavailable,
-    finishSetup: unavailable,
     coach: unavailable,
     updateCoach: unavailable,
     testCoach: unavailable,

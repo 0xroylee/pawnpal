@@ -18,6 +18,7 @@ test("opens the demo on the color and level picker with no profiles or parent se
   await expect(page.getByRole("button", { name: "Play!" })).toBeEnabled();
   for (const name of [
     "Play as guest",
+    "Add a player",
     "Parent settings",
     "Back",
     "Game history",
@@ -75,6 +76,7 @@ for (const viewport of phoneViewports) {
     expect(new Set(xs).size).toBe(2);
     for (const name of [
       "Play as guest",
+      "Add a player",
       "Parent settings",
       "Back",
       "Game history",

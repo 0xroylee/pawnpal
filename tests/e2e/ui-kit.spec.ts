@@ -1,11 +1,37 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import {
-  createProfile,
+  ensureProfile,
+  freshProfile,
+  startServer,
+  stopServer,
+  mateInOneFen,
   openMissedFork,
+  pickProfile,
+  seedGame,
   playMove,
-  uniqueName,
   winByCheckmate,
 } from "./helpers.js";
+
+const isolatedTest = test.extend<{ ownServer: string }>({
+  ownServer: async ({ browserName }, use) => {
+    void browserName;
+    const home = mkdtempSync(join(tmpdir(), "pawnpal-spec-"));
+    let server: Awaited<ReturnType<typeof startServer>> | undefined;
+    try {
+      server = await startServer(home);
+      await use(server.url);
+    } finally {
+      if (server) await stopServer(server.child, "SIGTERM");
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+  baseURL: async ({ ownServer }, use) => {
+    await use(ownServer);
+  },
+});
 
 // The one phone gate: the same query as GameScreen and the phone block in
 // design/components.css. Every viewport is either a phone or gets the default.
@@ -171,66 +197,81 @@ for (const viewport of [
   });
 }
 
-for (const viewport of [
-  { width: 1280, height: 800 },
-  { width: 768, height: 1024 },
-  { width: 600, height: 900 },
-  { width: 599, height: 900 },
-  { width: 800, height: 501 },
-  { width: 800, height: 500 },
-  { width: 390, height: 844 },
-]) {
-  test(`result action sizes and alignment ${viewport.width}x${viewport.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    const phone = isPhone(viewport);
-    const profile = await createProfile(page, uniqueName("Kit"));
-    await winByCheckmate(page, profile);
-    const main = page.getByRole("button", {
-      name: "Let's look at your game with Pip",
-    });
-    const group = page.locator(".pp-result__secondary").last();
-    const result = page.locator(".pp-result");
-    await expect(result).toBeVisible();
-    await result.evaluate((el) =>
-      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
-    );
-    const [m, g, play, home] = await Promise.all([
-      main.boundingBox(),
-      group.boundingBox(),
-      group.getByRole("button", { name: "Play again" }).boundingBox(),
-      group.getByRole("button", { name: "Home" }).boundingBox(),
-    ]);
-    const stats = (await page.locator(".pp-result .pp-stats").boundingBox())!;
-    expect(
-      await page.evaluate((query) => matchMedia(query).matches, phoneQuery),
-      "the browser and the spec agree on the phone gate",
-    ).toBe(phone);
-    const near = (actual: number, expected: number) =>
-      expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1.5);
-    expect(m!.height).toBeCloseTo(phone ? 56 : 72, 0);
-    near(m!.width, stats.width);
-    if (viewport.width === 1280 || viewport.width === 768) near(m!.width, 512);
-    // The pair sits on the stats rail at every size.
-    near(g!.width, stats.width);
-    near(play!.x, stats.x);
-    if (phone) {
-      for (const b of [play!, home!]) {
-        expect(b.height).toBeCloseTo(48, 0);
-        expect(b.width).toBeCloseTo(g!.width, 0);
+test.describe("result action layouts", () => {
+  test.describe.configure({ mode: "serial" });
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 768, height: 1024 },
+    { width: 600, height: 900 },
+    { width: 599, height: 900 },
+    { width: 800, height: 501 },
+    { width: 800, height: 500 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`result action sizes and alignment ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const phone = isPhone(viewport);
+      const profile = await ensureProfile(page, "panda");
+      await seedGame(page, profile.id, {
+        fen: mateInOneFen,
+        ...(profile.activeGameId
+          ? { replaceActiveGameId: profile.activeGameId }
+          : {}),
+      });
+      await pickProfile(page, "Panda");
+      await page.getByRole("button", { name: "Continue game" }).click();
+      await playMove(page, "a1a8");
+      await expect(
+        page.getByRole("heading", { name: "You win by checkmate!" }),
+      ).toBeVisible();
+      const main = page.getByRole("button", {
+        name: "Let's look at your game with Pip",
+      });
+      const group = page.locator(".pp-result__secondary").last();
+      const result = page.locator(".pp-result");
+      await expect(result).toBeVisible();
+      await result.evaluate((el) =>
+        Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+      );
+      const [m, g, play, home] = await Promise.all([
+        main.boundingBox(),
+        group.boundingBox(),
+        group.getByRole("button", { name: "Play again" }).boundingBox(),
+        group.getByRole("button", { name: "Home" }).boundingBox(),
+      ]);
+      const stats = (await page.locator(".pp-result .pp-stats").boundingBox())!;
+      expect(
+        await page.evaluate((query) => matchMedia(query).matches, phoneQuery),
+        "the browser and the spec agree on the phone gate",
+      ).toBe(phone);
+      const near = (actual: number, expected: number) =>
+        expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1.5);
+      expect(m!.height).toBeCloseTo(phone ? 56 : 72, 0);
+      near(m!.width, stats.width);
+      if (viewport.width === 1280 || viewport.width === 768)
+        near(m!.width, 512);
+      // The pair sits on the stats rail at every size.
+      near(g!.width, stats.width);
+      near(play!.x, stats.x);
+      if (phone) {
+        for (const b of [play!, home!]) {
+          expect(b.height).toBeCloseTo(48, 0);
+          expect(b.width).toBeCloseTo(g!.width, 0);
+        }
+        near(home!.y - (play!.y + play!.height), 12);
+      } else {
+        near(home!.x + home!.width, stats.x + stats.width);
+        near(play!.width, home!.width);
+        near(home!.x - (play!.x + play!.width), 16);
+        near(play!.y, home!.y);
+        expect(play!.height).toBeCloseTo(60, 0);
+        expect(home!.height).toBeCloseTo(60, 0);
       }
-      near(home!.y - (play!.y + play!.height), 12);
-    } else {
-      near(home!.x + home!.width, stats.x + stats.width);
-      near(play!.width, home!.width);
-      near(home!.x - (play!.x + play!.width), 16);
-      near(play!.y, home!.y);
-      expect(play!.height).toBeCloseTo(60, 0);
-      expect(home!.height).toBeCloseTo(60, 0);
-    }
-  });
-}
+    });
+  }
+});
 
 for (const viewport of [
   { width: 600, height: 900 },
@@ -294,47 +335,50 @@ for (const viewport of [
   },
   { width: 600, height: 900, x: 182, groupWidth: 362, first: 362, second: 362 },
 ]) {
-  test(`setup suggestion action layout ${viewport.width}`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    const profile = await createProfile(page, uniqueName("Suggestion"));
-    for (let win = 1; win <= 3; win++) {
-      await winByCheckmate(page, profile);
-      if (win < 3) await page.getByRole("button", { name: "Home" }).click();
-    }
-    await page.getByRole("button", { name: "Play again" }).click();
-    await expect(page.locator('.pp-hello p[aria-live="polite"]')).toHaveText(
-      "Ready to play Curious Kitten at level 2?",
-    );
-    const bubble = page.locator(".pp-hello .pp-bubble");
-    await bubble.evaluate((el) =>
-      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
-    );
-    const group = bubble.locator(".pp-bubble__actions");
-    const [g, first, second] = await Promise.all([
-      group.boundingBox(),
-      group.getByRole("button", { name: "Try it" }).boundingBox(),
-      group.getByRole("button", { name: "Stay here" }).boundingBox(),
-    ]);
-    for (const [actual, expected] of [
-      [g!.x, viewport.x],
-      [g!.width, viewport.groupWidth],
-      [first!.x, viewport.x],
-      [first!.width, viewport.first],
-      [second!.width, viewport.second],
-      [first!.height, 60],
-      [second!.height, 60],
-      [g!.height, viewport.groupWidth === 362 ? 132 : 60],
-      [
-        second!.x,
-        viewport.groupWidth === 362
-          ? viewport.x
-          : viewport.x + viewport.first + 12,
-      ],
-    ] as const) {
-      expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1.5);
-    }
-    if (viewport.groupWidth === 362)
-      expect(second!.y - first!.y).toBeCloseTo(72, 0);
-    else expect(Math.abs(second!.y - first!.y)).toBeLessThanOrEqual(1.5);
-  });
+  isolatedTest(
+    `setup suggestion action layout ${viewport.width}`,
+    async ({ page, ownServer }) => {
+      await page.setViewportSize(viewport);
+      const profile = await freshProfile(ownServer, "fox");
+      for (let win = 1; win <= 3; win++) {
+        await winByCheckmate(page, profile, "Fox");
+        if (win < 3) await page.getByRole("button", { name: "Home" }).click();
+      }
+      await page.getByRole("button", { name: "Play again" }).click();
+      await expect(page.locator('.pp-hello p[aria-live="polite"]')).toHaveText(
+        "Ready to play Curious Kitten at level 2?",
+      );
+      const bubble = page.locator(".pp-hello .pp-bubble");
+      await bubble.evaluate((el) =>
+        Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+      );
+      const group = bubble.locator(".pp-bubble__actions");
+      const [g, first, second] = await Promise.all([
+        group.boundingBox(),
+        group.getByRole("button", { name: "Try it" }).boundingBox(),
+        group.getByRole("button", { name: "Stay here" }).boundingBox(),
+      ]);
+      for (const [actual, expected] of [
+        [g!.x, viewport.x],
+        [g!.width, viewport.groupWidth],
+        [first!.x, viewport.x],
+        [first!.width, viewport.first],
+        [second!.width, viewport.second],
+        [first!.height, 60],
+        [second!.height, 60],
+        [g!.height, viewport.groupWidth === 362 ? 132 : 60],
+        [
+          second!.x,
+          viewport.groupWidth === 362
+            ? viewport.x
+            : viewport.x + viewport.first + 12,
+        ],
+      ] as const) {
+        expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1.5);
+      }
+      if (viewport.groupWidth === 362)
+        expect(second!.y - first!.y).toBeCloseTo(72, 0);
+      else expect(Math.abs(second!.y - first!.y)).toBeLessThanOrEqual(1.5);
+    },
+  );
 }
