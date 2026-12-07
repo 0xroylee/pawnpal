@@ -173,7 +173,10 @@ export type Backend = {
   library: LibraryClient;
   parent: ParentClient;
   coach: CoachClient;
-  network: () => Promise<{ showBanner: boolean }>;
+  network: () => Promise<{
+    showBanner: boolean;
+    devices: { url: string; qr: string }[];
+  }>;
   friends: FriendsClient;
   capabilities: { profiles: boolean; friends: boolean };
 };

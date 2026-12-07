@@ -24,7 +24,7 @@ Each feature a kid or parent can see, with the spec that defines it and the code
 
 The parent runs `npx pawnpal` and the browser opens. The kid picks a color and plays a full legal game with move sounds, a move list, promotion, resign and a celebration screen.
 
-- CLI: `bin/pawnpal.js` (Node version check), `src/server/cli.ts` (flags `--port`, `--no-open`, `--lan`, and the `reset-pin` command, removed by spec 15), `src/server/main.ts`
+- CLI: `bin/pawnpal.js` (Node version check), `src/server/cli.ts` (flags `--port`, `--no-open`, `--lan`, startup data folder, coach status and Wi-Fi QR codes, and the `reset-pin` command, removed by spec 15), `src/server/commands.ts` (`coachStatusLine`), `src/server/main.ts`
 - Server: `src/server/app.ts` (static files, COOP and COEP headers, `/api/health`)
 - Game: `src/web/game/reducer.ts`, `src/web/game/rules.ts`, `src/web/game/useOpponent.ts`
 - Board: `src/web/board/` (`Board`, `PromotionPicker`, `selection.ts`, `pieces.tsx`)
@@ -32,7 +32,7 @@ The parent runs `npx pawnpal` and the browser opens. The kid picks a color and p
 - Screens: `src/web/screens/SetupScreen.tsx`, `GameScreen.tsx`, `MoveList.tsx`, `ResultScreen.tsx`, `resultMessage.ts`
 - Sound: `src/web/sound/sounds.ts`
 - Dev hook: `src/web/dev/startParams.ts` (`?fen=` and `?color=` with `PAWNPAL_DEV=1`)
-- Tests: `tests/e2e/play.spec.ts`, `black.spec.ts`, `checkmate.spec.ts`, `illegal-move.spec.ts`, `promotion.spec.ts`, `resign.spec.ts`, `health.spec.ts`, `coi-fallback.spec.ts`, `layout.spec.ts`, `tests/integration/engine-node.test.ts`, `tests/fixtures/site/`
+- Tests: `tests/e2e/play.spec.ts`, `black.spec.ts`, `checkmate.spec.ts`, `illegal-move.spec.ts`, `promotion.spec.ts`, `resign.spec.ts`, `health.spec.ts`, `coi-fallback.spec.ts`, `layout.spec.ts`, `cli.spec.ts`, `tests/integration/engine-node.test.ts`, `tests/fixtures/site/`
 
 ## Pick an opponent level
 
@@ -75,12 +75,12 @@ In computer games, after a mistake the kid can take the move back and look again
 
 ## Profiles and saved games
 
-Each kid has a profile with their level, settings, stats and games. Games save as they're played and export as PGN.
+Each kid has a profile with their level, settings, stats and games. Games save as they're played; History offers a PGN download whose player header uses the capitalized animal. The export route does not require the parent gate.
 
-- Storage: `src/server/db/library.ts`, `migrate.ts`, `migrations/`, `schemas.ts`, `routes.ts`, `fault.ts`
+- Storage: `src/server/db/library.ts` (`household`, `playersWith`, `exportGames`), `migrate.ts`, `migrations/`, `schemas.ts`, `routes.ts` (`GET /api/profiles/:id/export`), `fault.ts`
 - Shared records: `src/shared/game/library.ts`, `record.ts`, `types.ts`
 - Client: `src/web/game/libraryClient.ts` over `src/web/backend/http.ts`, `src/web/game/autosave.ts`
-- Screens: `src/web/screens/ProfileScreens.tsx`
+- Screens: `src/web/screens/ProfileScreens.tsx` (`ProfileHistory` download link)
 - Tests: `src/server/library.test.ts`, `tests/e2e/saved-game.spec.ts`, `save-error.spec.ts`, `picker.spec.ts`
 
 ## Post-game review
@@ -93,22 +93,23 @@ After a game Pip walks through up to five key moments. Past games open the same 
 
 ## Coach rephrasing with a local model
 
-A grown-up connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After 3 failures in a row the circuit breaker pauses the coach. Today, saving settings or resetting clears the breaker. Spec 15 adds `npx pawnpal coach` and keeps the breaker paused until the server restarts, even after settings changes or reset. Status reports enabled and paused, plus the timeout, never the count. A tab sends a rephrase request only while its cached status says enabled and not paused (spec 15).
+A grown-up connects Ollama or another OpenAI-compatible server and Pip's lines get warmer. The facts stay the same, and the built-in wording takes over on any failure. After 3 failures in a row the circuit breaker pauses the coach. Today, saving settings or resetting clears the breaker. `npx pawnpal coach` is available; spec 15 also keeps the breaker paused until the server restarts, even after settings changes or reset. Status reports enabled and paused, plus the timeout, never the count. A tab sends a rephrase request only while its cached status says enabled and not paused (spec 15).
 
-- Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker, `recommended-models.json`), `/api/coach/rephrase` in `src/server/parent/routes.ts` (moved by spec 15; do not extend the parent routes)
+- Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker and pause log, `recommended-models.json`), `src/server/commands.ts` (`coachStatusLine`, `runCommand`), `/api/coach/rephrase` in `src/server/parent/routes.ts` (moved by spec 15; do not extend the parent routes)
 - Shared rules: `src/shared/coach/promptBuilder.ts`, `src/shared/coach/validateRephrase.ts`, `src/shared/coach/pieceWords.ts`
 - Client: `src/web/game/useRephrasedMessage.ts`, `src/web/parent/client.ts` (removed by spec 15; do not extend it) over `src/web/backend/http.ts`
 - Measurements: [docs/llm-models.md](../llm-models.md)
-- Tests: `src/server/llm/mockOpenAi.ts`, `tests/e2e/llm.spec.ts`
+- Tests: `src/server/llm/mockOpenAi.ts`, `tests/e2e/llm.spec.ts`, `tests/e2e/cli.spec.ts`
 
 ## First run and grown-up commands
 
-Spec 15 removes the wizard, the parent area and the PIN. The first run opens on the player picker, and the coach model, Wi-Fi access, reset and player removal are terminal commands. The code below is what runs at the moment; the build for spec 15 replaces it and updates this list. Do not extend it.
+Spec 15 removes the wizard, the parent area and the PIN. The first run opens on the player picker, and the coach model, Wi-Fi access, reset and player removal are terminal commands. The current build adds those commands while retaining the wizard, parent area and PIN. Do not extend the parent flow.
 
 - Gate: `src/server/parent/gate.ts`, `src/server/parent/routes.ts`
 - Screens: `src/web/parent/ParentScreen.tsx`, `CoachSettings.tsx`, `NetworkSettings.tsx`, wizard flow in `src/web/App.tsx`
 - PIN reset: `reset-pin` in `src/server/cli.ts`
-- Tests: `src/server/parent/parent.test.ts`, `tests/e2e/saved-game.spec.ts`
+- Commands: `src/server/cli.ts`, `src/server/commands.ts` (`runCommand`, `coachStatusLine`), `src/server/db/library.ts` (`household`, `playersWith`)
+- Tests: `src/server/parent/parent.test.ts`, `tests/e2e/saved-game.spec.ts`, `tests/e2e/cli.spec.ts` and `startServer` in `tests/e2e/helpers.ts`
 
 ## Pip, stars, badges and read-aloud
 
@@ -123,11 +124,11 @@ Pip has five moods. Each computer game ends with 0 to 3 stars and sometimes a ba
 
 The parent starts with `--lan` and the tablet scans a QR code (spec 15). The tablet runs its own engine against the same profiles.
 
-- Server: `src/server/network.ts` (`requestAllowed`, `lanUrls`), `GET /api/network` and the Wi-Fi switch `PUT /api/parent/settings/network` in `src/server/parent/routes.ts` (spec 15 keeps and changes `GET /api/network` and replaces the switch with `npx pawnpal --lan`; do not extend the parent routes)
-- Screen: `src/web/parent/NetworkSettings.tsx` (removed by spec 15; do not extend it)
+- Server: `src/server/cli.ts` (`--lan` per run), `src/server/network.ts` (`requestAllowed`, `lanUrls`, `lanDevices`), `GET /api/network` and the Wi-Fi switch `PUT /api/parent/settings/network` in `src/server/parent/routes.ts` (spec 15 replaces the switch with `npx pawnpal --lan`; do not extend the parent routes)
+- Screen: picker banner in `src/web/screens/ProfileScreens.tsx`, network state in `src/web/App.tsx`, `src/web/parent/NetworkSettings.tsx` (removed by spec 15; do not extend it)
 - Home screen install: `public/pawnpal.webmanifest`, `public/icons/`
 - Layout: the phone media queries in `src/web/styles/app.css`, the kid-row and quiet-strip classes in `src/web/screens/GameScreen.tsx`.
-- Tests: `tests/e2e/phone.spec.ts`, `tests/e2e/result.spec.ts`, `src/server/network.test.ts`, `tests/e2e/tablet.spec.ts` and its snapshots, `layout.spec.ts`
+- Tests: `tests/e2e/phone.spec.ts`, `tests/e2e/result.spec.ts`, `src/server/network.test.ts`, `tests/e2e/tablet.spec.ts` and its snapshots, `layout.spec.ts`, `cli.spec.ts`
 
 ## Install from npm
 

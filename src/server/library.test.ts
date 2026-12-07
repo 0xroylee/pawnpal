@@ -294,7 +294,7 @@ describe("profile game storage", () => {
     }
   });
 
-  it("exports finished games for a quoted profile name and hides deleted profiles", async () => {
+  it("exports finished games with the animal name and hides deleted profiles", async () => {
     const { app, library } = openApp(temporaryHome());
     try {
       const profile = library.createProfile({
@@ -302,10 +302,7 @@ describe("profile game storage", () => {
         avatar: "fox",
       });
       const game = await finish(app, profile.id, "loss");
-      const headers = await parentHeaders(app);
-      const exported = await app.request(`/api/profiles/${profile.id}/export`, {
-        headers,
-      });
+      const exported = await app.request(`/api/profiles/${profile.id}/export`);
       const board = new Chess();
       expect(exported.headers.get("Content-Disposition")).toContain(
         "pawnpal-games.pgn",
@@ -316,7 +313,8 @@ describe("profile game storage", () => {
         Result: "0-1",
         PawnpalLevel: "1",
       });
-      expect(board.getHeaders().White).toContain("Mina");
+      expect(board.getHeaders().White).toBe("Fox");
+      const headers = await parentHeaders(app);
       expect(
         await (await app.request(`/api/profiles/${profile.id}/stats`)).json(),
       ).toEqual({

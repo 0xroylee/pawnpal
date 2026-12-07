@@ -120,6 +120,7 @@ export function ProfilePicker({
   onGuest,
   onParent,
   networkOn,
+  networkDevices,
   onAbout,
 }: {
   profiles: Profile[];
@@ -128,6 +129,7 @@ export function ProfilePicker({
   onGuest: () => void;
   onParent: () => void;
   networkOn?: boolean;
+  networkDevices: { url: string; qr: string }[];
   onAbout: () => void;
 }) {
   return (
@@ -141,7 +143,19 @@ export function ProfilePicker({
       </IconButton>
       <Pip mood="happy" className="pp-hero__pip" />
       <h1>{t("library.who")}</h1>
-      {networkOn && <p className="pp-network__banner">{t("network.banner")}</p>}
+      {networkOn && (
+        <div className="pp-network__banner">
+          <p>{t("network.banner")}</p>
+          <ul className="pp-network__devices">
+            {networkDevices.map(({ url, qr }) => (
+              <li key={url}>
+                <img src={qr} alt={t("network.qr", { url })} />
+                <span>{url}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="pp-picker__tiles">
         {profiles.map((profile) => (
           <Tile
@@ -460,6 +474,13 @@ export function ProfileHistory({
         </ul>
       )}
       <div className="pp-library__actions">
+        <a
+          className="pp-btn pp-btn--secondary"
+          href={`/api/profiles/${encodeURIComponent(profile.id)}/export`}
+          download
+        >
+          {t("library.export")}
+        </a>
         {page?.nextCursor && (
           <Button
             kind="secondary"

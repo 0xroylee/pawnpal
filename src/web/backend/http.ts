@@ -117,7 +117,10 @@ export const httpBackend: Backend = {
       });
     },
   },
-  network: () => request<{ showBanner: boolean }>("network"),
+  network: () =>
+    request<{ showBanner: boolean; devices: { url: string; qr: string }[] }>(
+      "network",
+    ),
   friends: {
     createInvite: friendsUnavailable,
     lookup: friendsUnavailable,

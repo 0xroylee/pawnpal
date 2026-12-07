@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -126,6 +126,19 @@ export function openLibrary({
   }
 }
 
+export function previewLibrary({ home }: { home?: string } = {}) {
+  const directory = resolve(home || join(homedir(), ".pawnpal"));
+  const path = join(directory, "pawnpal.db");
+  if (!existsSync(path)) return undefined;
+  return new Library(new DatabaseSync(path, { readOnly: true }), directory);
+}
+
+export function emptyCoachLibrary() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  return new Library(db, "");
+}
+
 export class Library {
   readonly #db: DatabaseSync;
   readonly dataFolder: string;
@@ -144,6 +157,37 @@ export class Library {
       .prepare(`${profileQuery} ORDER BY p.created_at, p.rowid`)
       .all() as ProfileRow[];
     return rows.map(profileFromRow);
+  }
+
+  household(): { players: number; games: number; settings: number } {
+    return this.#db
+      .prepare(
+        `SELECT (SELECT count(*) FROM profiles) AS players,
+          (SELECT count(*) FROM games) AS games,
+          (SELECT count(*) FROM settings) AS settings`,
+      )
+      .get() as { players: number; games: number; settings: number };
+  }
+
+  playersWith(avatar: Profile["avatar"]): {
+    id: string;
+    avatar: Profile["avatar"];
+    createdAt: string;
+    games: number;
+  }[] {
+    return this.#db
+      .prepare(
+        `SELECT p.id, p.avatar, p.created_at AS createdAt,
+          (SELECT count(*) FROM games g WHERE g.profile_id = p.id) AS games
+        FROM profiles p WHERE p.deleted_at IS NULL AND p.avatar = ?
+        ORDER BY p.created_at, p.rowid`,
+      )
+      .all(avatar) as {
+      id: string;
+      avatar: Profile["avatar"];
+      createdAt: string;
+      games: number;
+    }[];
   }
 
   #profile(id: string): Profile {
@@ -479,8 +523,7 @@ export class Library {
         "SELECT * FROM games WHERE profile_id = ? AND status = 'finished' ORDER BY rowid",
       )
       .all(profileId) as GameRow[];
-    // chess.js cannot parse escaped quotes in PGN tag values.
-    const name = profile.name.replace(/[\r\n]+/g, " ").replaceAll('"', "＂");
+    const name = profile.avatar[0]!.toUpperCase() + profile.avatar.slice(1);
     return games
       .map((game) => {
         const board = new Chess();

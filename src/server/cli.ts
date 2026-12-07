@@ -5,10 +5,12 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import type { Hono } from "hono";
+import { toString as qrToString } from "qrcode";
 import { isNodeVersionSupported } from "../../bin/node-version.js";
 import { createApp } from "./app.ts";
+import { coachStatusLine, runCommand } from "./commands.ts";
 import { parentPinKey } from "./parent/gate.ts";
-import { lanSetting, lanUrls, type NetworkMode } from "./network.ts";
+import { lanUrls, type NetworkMode } from "./network.ts";
 
 export type ParsedArgs = {
   port: number | null;
@@ -31,8 +33,14 @@ export type CliDeps = {
   installSignals?: boolean;
 };
 
-const usage =
-  "Usage: pawnpal [--port <port>] [--no-open] [--lan] [--help]\n       pawnpal reset-pin";
+const usage = `Usage: npx pawnpal [--port <port>] [--no-open] [--lan] [--help]
+       npx pawnpal coach [--model <name>] [--url <base-url>] [--off]
+       npx pawnpal remove <animal> [--yes]
+       npx pawnpal remove --id <id> --yes
+       npx pawnpal reset [--yes]
+       npx pawnpal reset-pin
+
+Wi-Fi access needs --lan on every start. Stop Pawnpal before running reset.`;
 const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
 // How long a stopping server waits for requests in flight before it drops
 // the remaining connections.
@@ -179,6 +187,19 @@ export async function run(
 ): Promise<ServerHandle | null> {
   const log = dependencies.log ?? console.log;
   const reportError = dependencies.error ?? console.error;
+  if (argv[0] === "coach" || argv[0] === "remove" || argv[0] === "reset") {
+    const { openLibrary, previewLibrary, emptyCoachLibrary } =
+      await loadLibrary();
+    process.exitCode = await runCommand(argv, {
+      env: dependencies.env ?? process.env,
+      log,
+      error: reportError,
+      openLibrary,
+      previewLibrary,
+      emptyCoachLibrary,
+    });
+    return null;
+  }
   if (argv.length === 1 && argv[0] === "reset-pin") {
     const { openLibrary } = await loadLibrary();
     const library = openLibrary({
@@ -208,7 +229,7 @@ export async function run(
   const env = dependencies.env ?? process.env;
   const { openLibrary } = await loadLibrary();
   const library = openLibrary({ home: env.PAWNPAL_HOME });
-  let enabled = args.lan === true || library.getSetting(lanSetting) === "true";
+  let enabled = args.lan === true;
   const hostFor = (lan: boolean) => (lan ? "0.0.0.0" : "127.0.0.1");
   let port = args.port ?? 4747;
   let listening: ServerHandle | undefined;
@@ -216,8 +237,11 @@ export async function run(
   let closed: Promise<void> | undefined;
   let failed = false;
   const listen = dependencies.serveApp ?? serveApp;
-  const printLan = () => {
-    for (const url of lanUrls(port)) log(`Pawnpal on your Wi-Fi: ${url}`);
+  const printLan = async () => {
+    for (const url of lanUrls(port)) {
+      log(`Pawnpal on your Wi-Fi: ${url}`);
+      log(await qrToString(url, { type: "terminal", small: true }));
+    }
   };
   const network: NetworkMode = {
     current: () => ({
@@ -238,9 +262,8 @@ export async function run(
             await old?.close();
             listening = undefined;
             listening = await listen(app, port, hostFor(next));
-            library.setSetting(lanSetting, String(next));
             enabled = next;
-            if (enabled) printLan();
+            if (enabled) await printLan();
           } catch (error) {
             failed = true;
             reportError(
@@ -274,7 +297,6 @@ export async function run(
     });
     listening = await listen(app, port, hostFor(enabled));
     port = listening.port;
-    if (args.lan) library.setSetting(lanSetting, "true");
   } catch (error) {
     await listening?.close();
     library.close();
@@ -291,7 +313,9 @@ export async function run(
   };
   const url = `http://127.0.0.1:${server.port}`;
   log(`pawnpal is running at ${url}`);
-  if (enabled) printLan();
+  log(`Your games and settings: ${library.dataFolder}`);
+  log(coachStatusLine(library.getLlmSettings()));
+  if (enabled) await printLan();
   log("Press Ctrl+C to stop");
   if (args.open) {
     try {

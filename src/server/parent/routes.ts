@@ -5,8 +5,7 @@ import type { Library } from "../db/library.ts";
 import { llmSettingsSchema, rephraseSchema } from "../db/schemas.ts";
 import type { CoachBrain } from "../llm/brain.ts";
 import type { ParentGate } from "./gate.ts";
-import { toDataURL } from "qrcode";
-import { isLocalRequest, lanUrls, type NetworkMode } from "../network.ts";
+import { isLocalRequest, lanDevices, type NetworkMode } from "../network.ts";
 import { jsonBody } from "./jsonBody.ts";
 
 export { jsonBody } from "./jsonBody.ts";
@@ -91,22 +90,17 @@ export function installParentRoutes(
     return context.json(await brain.test(input));
   });
   api.get("/coach/status", (context) => context.json(brain.status()));
-  api.get("/network", (context) =>
-    context.json({
-      showBanner:
-        network?.current().enabled === true && isLocalRequest(context),
-    }),
-  );
+  api.get("/network", async (context) => {
+    const state = network?.current();
+    const showBanner = state?.enabled === true && isLocalRequest(context);
+    return context.json({
+      showBanner,
+      devices: showBanner ? await lanDevices(state.port) : [],
+    });
+  });
   api.get("/parent/settings/network", async (context) => {
     const state = network?.current();
-    const devices = state?.enabled
-      ? await Promise.all(
-          lanUrls(state.port).map(async (url) => ({
-            url,
-            qr: await toDataURL(url, { width: 160, margin: 3 }),
-          })),
-        )
-      : [];
+    const devices = state?.enabled ? await lanDevices(state.port) : [];
     return context.json({
       enabled: state?.enabled ?? false,
       changing: state?.changing ?? false,

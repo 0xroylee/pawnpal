@@ -41,6 +41,7 @@ function ollamaReasoning(settings: LlmSettings): "none" | undefined {
 export class CoachBrain {
   #failures = 0;
   #generation = 0;
+  #announced = false;
   readonly #library: Library;
   readonly #fetcher: typeof globalThis.fetch;
 
@@ -82,6 +83,12 @@ export class CoachBrain {
     if (generation === this.#generation && this.#failures < 3) {
       this.#failures =
         result.reason && failures.has(result.reason) ? this.#failures + 1 : 0;
+      if (this.#failures === 3 && !this.#announced) {
+        this.#announced = true;
+        console.warn(
+          "The coach brain was too slow, so Pip is using built-in messages.",
+        );
+      }
     }
     return result;
   }
