@@ -68,6 +68,15 @@ for (const viewport of [
   });
 }
 
+test("the install section does not mention a PIN", async ({ page }) => {
+  await page.goto("/#install");
+  const install = page.getByRole("region", {
+    name: "Get Pawnpal for your computer",
+  });
+  await expect(install).toBeVisible();
+  await expect(install).not.toContainText(/\bPIN\b/i);
+});
+
 test("explains friend game privacy", async ({ page }) => {
   await page.goto("/");
   const privacy = page.getByRole("region", { name: "Privacy" });

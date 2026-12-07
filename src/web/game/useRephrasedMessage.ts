@@ -3,7 +3,7 @@ import type { Color } from "chess.js";
 import type { RephraseMode, RephraseResult } from "../../shared/coach/types.js";
 import type { CoachMessage } from "../coach/coachState.js";
 import { t } from "../i18n/t.js";
-import { coachApi, type BrainStatus } from "../parent/client.js";
+import { backend, type BrainStatus } from "../backend/index.js";
 
 const modes: Record<CoachMessage["mode"], RephraseMode> = {
   nudge: "nudge",
@@ -38,7 +38,7 @@ export function useRephrasedMessage(
       controller.abort();
       fallback("timeout");
     }, timeoutMs);
-    void coachApi
+    void backend.coach
       .phrase(
         {
           fact: message.fact,

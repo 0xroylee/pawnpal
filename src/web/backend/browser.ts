@@ -2,9 +2,7 @@ import type { Backend } from "./types.js";
 import { friendsClient } from "../friends/client.js";
 
 function unavailable(): Promise<never> {
-  return Promise.reject(
-    new Error("The demo has no profiles, parent settings or coach model"),
-  );
+  return Promise.reject(new Error("The demo has no profiles or coach model"));
 }
 
 // Dev hooks such as ?fen= stay on this machine, as PAWNPAL_DEV does on the
@@ -31,23 +29,6 @@ export const browserBackend: Backend = {
     badges: unavailable,
     suggestion: unavailable,
     respond: unavailable,
-  },
-  parent: {
-    status: async () => ({
-      pinSet: false,
-      unlocked: false,
-      retryAfterMs: 0,
-    }),
-    pin: unavailable,
-    unlock: unavailable,
-    coach: unavailable,
-    updateCoach: unavailable,
-    testCoach: unavailable,
-    models: unavailable,
-    data: unavailable,
-    network: unavailable,
-    updateNetwork: unavailable,
-    reset: unavailable,
   },
   coach: {
     status: async () => ({ enabled: false, paused: false, timeoutMs: 3000 }),

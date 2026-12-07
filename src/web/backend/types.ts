@@ -15,36 +15,11 @@ import type { Badge } from "../../shared/game/rewards.js";
 import type { GameState } from "../../shared/game/types.js";
 
 export type Health = { dev?: boolean };
-export type ParentStatus = {
-  pinSet: boolean;
-  unlocked: boolean;
-  retryAfterMs: number;
-};
-export type BrainSettings = {
-  enabled: boolean;
-  baseUrl: string;
-  apiKey?: string;
-  model: string;
-  timeoutMs: number;
-};
-export type ModelList = {
-  connected: boolean;
-  models: string[];
-  suggested: string;
-};
-export type BrainTest = RephraseResult & { elapsedMs: number };
 export type BrainStatus = {
   enabled: boolean;
   paused: boolean;
   timeoutMs: number;
 };
-export type TabletSettings = {
-  enabled: boolean;
-  changing: boolean;
-  failed: boolean;
-  devices: { url: string; qr: string }[];
-};
-
 export type LibraryClient = {
   listProfiles: () => Promise<Profile[]>;
   createProfile: (
@@ -75,20 +50,6 @@ export type LibraryClient = {
     id: number,
     response: "accepted" | "declined",
   ) => Promise<Profile>;
-};
-
-export type ParentClient = {
-  status: () => Promise<ParentStatus>;
-  pin: (pin: string, confirm: string) => Promise<unknown>;
-  unlock: (pin: string) => Promise<unknown>;
-  coach: () => Promise<BrainSettings & { paused: boolean; hasApiKey: boolean }>;
-  updateCoach: (settings: BrainSettings) => Promise<unknown>;
-  testCoach: (settings: BrainSettings) => Promise<BrainTest>;
-  models: (settings: BrainSettings) => Promise<ModelList>;
-  data: () => Promise<{ dataFolder: string }>;
-  network: () => Promise<TabletSettings>;
-  updateNetwork: (enabled: boolean) => Promise<unknown>;
-  reset: (confirm: string) => Promise<unknown>;
 };
 
 export type CoachClient = {
@@ -164,7 +125,6 @@ export type FriendsClient = {
 export type Backend = {
   health: () => Promise<Health>;
   library: LibraryClient;
-  parent: ParentClient;
   coach: CoachClient;
   network: () => Promise<{
     showBanner: boolean;

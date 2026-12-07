@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Plus, Settings, UserRound } from "lucide-react";
+import { Plus, UserRound } from "lucide-react";
 import { Button } from "../ui/Button.js";
-import { IconButton } from "../ui/IconButton.js";
 import { Tile } from "../ui/Tile.js";
 import { Card } from "../ui/Card.js";
 import { Pip } from "./Pip.js";
@@ -113,7 +112,6 @@ export function ProfilePicker({
   onSelect,
   onCreate,
   onGuest,
-  onParent,
   networkOn,
   networkDevices,
   onAbout,
@@ -122,7 +120,6 @@ export function ProfilePicker({
   onSelect: (profile: Profile) => void;
   onCreate: () => void;
   onGuest: () => void;
-  onParent: () => void;
   networkOn?: boolean;
   networkDevices: { url: string; qr: string }[];
   onAbout: () => void;
@@ -135,13 +132,6 @@ export function ProfilePicker({
   );
   return (
     <main className="pp-app pp-hero pp-picker">
-      <IconButton
-        className="pp-hero__corner"
-        label={t("parent.title")}
-        onPress={onParent}
-      >
-        <Settings aria-hidden="true" focusable="false" />
-      </IconButton>
       <Pip mood="happy" className="pp-hero__pip" />
       <h1>{t("library.who")}</h1>
       {profiles.length === 0 && <p>{t("library.privacy")}</p>}

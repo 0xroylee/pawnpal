@@ -34,7 +34,6 @@ import { useOpponent } from "./game/useOpponent.js";
 import { gameReducer, initialGame } from "./game/reducer.js";
 import { createGameSaver, type SaveStatus } from "./game/autosave.js";
 import { library } from "./game/libraryClient.js";
-import { backend } from "./backend/index.js";
 import { parseStartParams } from "./dev/startParams.js";
 import { replayAnalystFactory } from "./dev/replayAnalyst.js";
 import {
@@ -61,8 +60,7 @@ import { Pip } from "./screens/Pip.js";
 import { SetupScreen } from "./screens/SetupScreen.js";
 import { levelSuggestionText } from "./screens/levelSuggestion.js";
 import { t } from "./i18n/t.js";
-import { ParentScreen } from "./parent/ParentScreen.js";
-import { coachApi, localNetwork, type BrainStatus } from "./parent/client.js";
+import { backend, type BrainStatus } from "./backend/index.js";
 
 const guestLevelKey = "pawnpal.level";
 const guestCarriedKey = "pawnpal.guestCarried";
@@ -272,7 +270,7 @@ function AppContent() {
   const [startingGame, setStartingGame] = useState(false);
   const [dev, setDev] = useState(false);
   const [menu, setMenu] = useState<
-    "picker" | "animals" | "parent" | "continue" | "setup" | "history" | "about"
+    "picker" | "animals" | "continue" | "setup" | "history" | "about"
   >(backend.capabilities.profiles ? "picker" : "setup");
   const [profiles, setProfiles] = useState<Profile[]>();
   const profileRequest = useRef(0);
@@ -453,13 +451,14 @@ function AppContent() {
       .catch(() => {
         if (!cancelled) setFailed(true);
       });
-    void coachApi
+    void backend.coach
       .status()
       .then((status) => {
         if (!cancelled) setBrain(status);
       })
       .catch(() => undefined);
-    void localNetwork()
+    void backend
+      .network()
       .then((status) => {
         if (!cancelled) setNetwork(status);
       })
@@ -518,11 +517,12 @@ function AppContent() {
     setFailed(false);
     setMenu("picker");
     void refreshProfiles().catch(() => setFailed(true));
-    void coachApi
+    void backend.coach
       .status()
       .then(setBrain)
       .catch(() => undefined);
-    void localNetwork()
+    void backend
+      .network()
       .then(setNetwork)
       .catch(() => undefined);
   };
@@ -726,7 +726,6 @@ function AppContent() {
           </Button>
         </ProfileCard>
       );
-    if (menu === "parent") return <ParentScreen onDone={picker} />;
     if (menu === "animals" && profiles) {
       return (
         <AnimalPicker
@@ -827,7 +826,6 @@ function AppContent() {
             setProfiles(undefined);
             void perform(() => refreshProfiles());
           }}
-          onParent={() => setMenu("parent")}
           networkOn={network.showBanner}
           networkDevices={network.devices}
           onAbout={() => setMenu("about")}

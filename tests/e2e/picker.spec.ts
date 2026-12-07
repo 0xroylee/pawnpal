@@ -23,7 +23,7 @@ const isolatedTest = test.extend<{ ownServer: string }>({
 });
 
 isolatedTest(
-  "shows players, the guest and Add a player as big tiles",
+  "shows players, the guest and Add a player as big tiles and no gear",
   async ({ page, ownServer }) => {
     const viewport = { width: 1280, height: 800 };
     await page.setViewportSize(viewport);
@@ -42,24 +42,9 @@ isolatedTest(
       expect(box.height, "tile height").toBeGreaterThanOrEqual(160);
     }
 
-    const gear = page.getByRole("button", {
-      name: "Parent settings",
-      exact: true,
-    });
+    await expect(page.getByRole("button")).toHaveCount(4);
     await expect(
-      tiles.getByRole("button", { name: "Parent settings" }),
-    ).toHaveCount(0);
-    await expect(gear).toBeVisible();
-    const corner = (await gear.boundingBox())!;
-    expect(corner.y, "distance from the top").toBeLessThan(48);
-    expect(
-      viewport.width - (corner.x + corner.width),
-      "distance from the right edge",
-    ).toBeLessThan(48);
-    expect(corner.width, "gear width").toBeLessThan(80);
-    await gear.click();
-    await expect(
-      page.getByRole("heading", { name: "Choose a parent PIN" }),
+      page.getByRole("button", { name: "About pawnpal", exact: true }),
     ).toBeVisible();
   },
 );
