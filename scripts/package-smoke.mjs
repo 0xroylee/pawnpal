@@ -72,7 +72,7 @@ async function smoke() {
       scratch,
     );
     const help = npm(["exec", "--offline", "--", "pawnpal", "--help"], scratch);
-    if (!help.includes("Usage: pawnpal"))
+    if (!help.includes("Usage: npx pawnpal"))
       throw new Error("The installed npm executable did not start");
 
     // Windows has no signal delivery for child.kill('SIGINT'). Emit SIGINT
