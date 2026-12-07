@@ -40,7 +40,6 @@ function ollamaReasoning(settings: LlmSettings): "none" | undefined {
 
 export class CoachBrain {
   #failures = 0;
-  #generation = 0;
   #announced = false;
   readonly #library: Library;
   readonly #fetcher: typeof globalThis.fetch;
@@ -59,16 +58,10 @@ export class CoachBrain {
     };
   }
 
-  reset() {
-    this.#failures = 0;
-    this.#generation++;
-  }
-
   async phrase(input: RephraseRequestInput): Promise<RephraseResult> {
     const settings = this.#library.getLlmSettings();
     if (!settings.enabled || !settings.model || this.#failures >= 3)
       return { source: "template", text: input.templateText };
-    const generation = this.#generation;
     const result = await rephrase({
       client: createLlmClient({
         ...settings,
@@ -80,7 +73,7 @@ export class CoachBrain {
       log: (reason) =>
         console.warn(`Pawnpal coach used its built-in message (${reason})`),
     });
-    if (generation === this.#generation && this.#failures < 3) {
+    if (this.#failures < 3) {
       this.#failures =
         result.reason && failures.has(result.reason) ? this.#failures + 1 : 0;
       if (this.#failures === 3 && !this.#announced) {

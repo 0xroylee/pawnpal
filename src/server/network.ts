@@ -1,20 +1,16 @@
 import { isIP } from "node:net";
 import { networkInterfaces } from "node:os";
 import { getConnInfo } from "@hono/node-server/conninfo";
-import type { Context } from "hono";
+import type { Context, Hono } from "hono";
 import { toDataURL } from "qrcode";
 
 export type NetworkState = {
   enabled: boolean;
   port: number;
-  changing: boolean;
-  failed: boolean;
 };
 export type NetworkMode = {
   current: () => NetworkState;
-  set: (enabled: boolean) => void;
 };
-export const lanSetting = "lan-enabled";
 
 function ipv4Address(address: string) {
   if (isIP(address) === 4) return address;
@@ -110,4 +106,15 @@ export function lanDevices(port: number) {
       qr: await toDataURL(url, { width: 160, margin: 3 }),
     })),
   );
+}
+
+export function networkRoute(api: Hono, network?: NetworkMode) {
+  api.get("/network", async (context) => {
+    const state = network?.current();
+    const showBanner = state?.enabled === true && isLocalRequest(context);
+    return context.json({
+      showBanner,
+      devices: showBanner ? await lanDevices(state.port) : [],
+    });
+  });
 }

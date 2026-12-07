@@ -4,7 +4,7 @@ import { streamSSE } from "hono/streaming";
 import type { Color } from "chess.js";
 import type { FriendRecord } from "../../shared/friends/types.ts";
 import { LibraryFault } from "../db/fault.ts";
-import { jsonBody } from "../parent/jsonBody.ts";
+import { jsonBody } from "../db/jsonBody.ts";
 import { FriendFault } from "./fault.ts";
 import {
   applyMove,

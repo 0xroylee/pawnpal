@@ -24,7 +24,7 @@ The house style, taken from the code as it stands. When this file and the code d
 - There is no `any`. Take `unknown` and narrow it, or write a type guard like `isDifficulty(value): value is Difficulty`.
 - Actions and events are discriminated unions on `type`, as in `GameAction` and `CoachEvent`.
 - Lookup tables use `as const satisfies Record<Key, MessageKey>`, so a missing entry fails typecheck.
-- Shared shapes live in `src/shared/**/types.ts`. Shared zod schemas for installed-app HTTP bodies live in `src/server/db/schemas.ts`; the legacy parent routes still define small inline PIN, reset and Wi-Fi schemas, which spec 15 removes. Friend routes use `src/server/friends/schemas.ts` (spec 16).
+- Shared shapes live in `src/shared/**/types.ts`. Shared zod schemas for installed-app HTTP bodies live in `src/server/db/schemas.ts`. Friend routes use `src/server/friends/schemas.ts` (spec 16).
 
 ## Functions and state
 
@@ -33,7 +33,7 @@ The house style, taken from the code as it stands. When this file and the code d
 - Reducers own transitions. `gameReducer` and `coachReducer` switch on `action.type`, return new objects, and return the old `state` for input they reject, such as an invalid FEN.
 - Computer-game async replies carry the `turnToken` or `gameToken` from when they started, and the reducer drops stale ones. Friend clients check a session token for async results, a snapshot version for views and a round guard for analysis jobs (spec 16).
 - Stateful helpers are factory functions that return closures: `createAnalysisPipeline`, `createEngines`, `createGameSaver`, `createSounds`, `createVariantPicker`.
-- Classes appear where there is a lifecycle or a contract: `EngineClient`, the `EngineTransport` implementations, `CoachBrain`, `ParentGate` (removed by spec 15; do not extend it), `Library`, and errors. They keep state in `#private` fields.
+- Classes appear where there is a lifecycle or a contract: `EngineClient`, the `EngineTransport` implementations, `CoachBrain`, `Library`, and errors. They keep state in `#private` fields.
 - Each area has its own error class extending `Error`: `GradingError`, `EngineError`, `LlmError`, `ApiError`, `LibraryFault`, `FriendFault`. The installed app server throws `new LibraryFault(status, message)` and `api.onError` turns it into a response.
 - Leave out an optional field instead of setting it to `undefined`. The reducer spreads it in conditionally: `...(level === undefined ? {} : { level })`.
 
@@ -50,12 +50,11 @@ The house style, taken from the code as it stands. When this file and the code d
 
 ## Server
 
-- `createApp` in `src/server/app.ts` builds the Hono app and mounts the API under `/api`. Routes are grouped by area in `db/routes.ts` and `parent/routes.ts`.
+- `createApp` in `src/server/app.ts` builds the Hono app and mounts the API under `/api`. The installed app mounts routes in `db/routes.ts`, including `llm/routes.ts` and `network.ts`.
 - Read bodies with `jsonBody(context, schema)`. It rejects a non-JSON content type or a body that fails the schema with a 400.
-- Protected parent routes check `ParentGate`. Status and unlock are legacy bootstrap exceptions, as is first PIN setup when no PIN exists. Spec 15 removes the parent routes and gate; until then, do not extend them.
 - For friend work, follow [spec 16](../specs/16-play-a-friend-online.md) and `src/server/friends/` first. Its relay routes use `schemas.ts` and `FriendFault`, and pass injected `now` and `random` dependencies to the game logic. The store seam has a memory store and an Upstash store.
 - Installed-app SQL lives in `Library` (`db/library.ts`) and in numbered migrations under `db/migrations/`. Use `transaction()` from `db/migrate.ts` for multi-statement writes. Installed-app storage uses `node:sqlite`.
-- Installed-app route modules take their dependencies (`fetch`, `now`, `network`) as an optional argument, so tests can call `app.request()` without a real network. Friend relay routes require a dependency seam for the store, time and randomness. LLM tests use the in-process server in `llm/mockOpenAi.ts`.
+- Installed-app route modules take their dependencies (`fetch`, `network`) as an optional argument, so tests can call `app.request()` without a real network. Friend relay routes require a dependency seam for the store, time and randomness. LLM tests use the in-process server in `llm/mockOpenAi.ts`.
 
 ## Strings and wording
 

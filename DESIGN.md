@@ -4,13 +4,13 @@ How the system fits together and the rules for what kids see and grown-ups do. T
 
 ## Where code runs
 
-Chess work happens in the browser. The installed app server owns storage, settings and gameplay LLM calls. The `npx pawnpal coach` command arrives with spec 15 and makes its own probe and test calls from a separate process.
+Chess work happens in the browser. The installed app server owns storage, settings and gameplay LLM calls. The `npx pawnpal coach` command makes its own probe and test calls from a separate process.
 
 ```
 Browser (computer or tablet)                  Node server (npx pawnpal)
   React screens                       JSON      Hono under /api
   game/    reducer over chess.js   ---------->  db/      profiles, games (node:sqlite)
-  coach/   grading, detectors,                  parent/  PIN gate, settings, network (spec 15 removes it; until then do not extend)
+  coach/   grading, detectors,                  network  Wi-Fi request filter
            templates (pure TS)                  llm/     client, rephrase, circuit breaker ---> OpenAI-compatible API
   engine/  Stockfish WASM workers                        static files from dist/web
            "opponent" and "analyst"            ~/.pawnpal/pawnpal.db
@@ -32,7 +32,7 @@ In computer games, a kid move turns into Pip's words in these steps. Each one is
 3. The detectors in `coach/detectors/` read the boards and engine lines and return `CoachFact` objects. `see.ts`, `material.ts` and `boardQueries.ts` do the board math. A detector that can't prove its claim from the lines returns nothing.
 4. `priority.ts` picks one fact per message. The `MoveAnalysis` keeps every fact for the post-game review.
 5. `templates.ts` renders the fact with a message key from `en.json`, picks among 2 or 3 variants, and avoids repeating the last one. `annotations.ts` turns the same fact into arrows and rings for `BoardOverlay`.
-6. If the grown-up connected a model (`npx pawnpal coach` arrives with spec 15), `useRephrasedMessage` posts the fact and template text to `/api/coach/rephrase`. `CoachBrain` builds the prompt, calls the model, and runs `validateRephrase`. The validator rejects replies that mention a square or move outside the fact, give away the better move during a nudge or hint, run past two sentences, or contain URLs or emoji. On a rejected reply, an error, a timeout, or after three failures in a row, the server returns the template text.
+6. If the grown-up connected a model using `npx pawnpal coach`, `useRephrasedMessage` posts the fact and template text to `/api/coach/rephrase`. `CoachBrain` builds the prompt, calls the model, and runs `validateRephrase`. The validator rejects replies that mention a square or move outside the fact, give away the better move during a nudge or hint, run past two sentences, or contain URLs or emoji. On a rejected reply, an error, a timeout, or after three failures in a row, the server returns the template text.
 
 The template text is always ready before any LLM call starts. The kid never waits on a model to see what went wrong.
 
@@ -54,9 +54,9 @@ The eight levels live in `engine/levels.ts`. Below Stockfish's 1320 floor, `choo
 
 ## Storage and settings
 
-The installed app server stores its data in SQLite through the built-in `node:sqlite`, so the package has no native modules. `Library` in `db/library.ts` holds the SQL. Schema changes are numbered files in `db/migrations/`, applied in order at startup. Shared request and response shapes are zod schemas in `db/schemas.ts`; the legacy parent routes still define small inline PIN, reset and Wi-Fi schemas, which spec 15 removes. Errors that should reach the client are `LibraryFault` with an HTTP status. Friend records live in the relay's store (spec 16).
+The installed app server stores its data in SQLite through the built-in `node:sqlite`, so the package has no native modules. `Library` in `db/library.ts` holds the SQL. Schema changes are numbered files in `db/migrations/`, applied in order at startup. Shared request and response shapes are zod schemas in `db/schemas.ts`. Errors that should reach the client are `LibraryFault` with an HTTP status. Friend records live in the relay's store (spec 16).
 
-`ParentGate` protects parent settings routes with the PIN. Status and unlock are legacy bootstrap exceptions, as is first PIN setup when no PIN exists. Spec 15 removes the parent routes and gate; they remain in the code until its build lands, and new work must not extend them. The server listens on `127.0.0.1` by default. Network mode is opt-in, and `requestAllowed` limits it to private addresses.
+The server listens on `127.0.0.1` by default. The `--lan` flag enables network access for one run, and `requestAllowed` limits it to private addresses.
 
 ## Kid-facing design rules
 
@@ -73,7 +73,7 @@ The design kit has the full set and the research behind each one. These are the 
 - In computer games on tablets and desktops, the quiet coach is a 240px card showing Pip and the current status.
 - In computer games, feedback offers a way forward: try again, see the answer, or read why. Praise names what the kid did, never how smart they are. [Pip's voice](docs/pip-voice.md) has the wording rules.
 - Rewards come at the end of a computer game: 0 to 3 stars and a few badges. No spin wheels, streak pressure, or other variable rewards.
-- Spec 15 removes the parent area. Grown-ups use terminal commands and receive plain text output.
+- Grown-ups use terminal commands and receive plain text output.
 
 ## Deliberate choices that look odd
 

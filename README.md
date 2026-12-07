@@ -20,7 +20,7 @@ bun run build
 bun run start
 ```
 
-The first run opens your browser. Choose a parent PIN, create a kid profile, and choose a color and level. You can skip the coach-model step and still get hints and explanations from Pip. Guest play is available on the welcome screen.
+The first run opens your browser. Choose **Add a player**, pick an animal, and choose a color and level. You can also play as a guest. Pip gives hints and explanations without a model.
 
 ## Local development
 
@@ -47,7 +47,7 @@ The contributing guide covers browser tests, package checks, and how to add ches
 
 ## Coach rephrasing
 
-Open **Parent settings → Coach brain** to connect a model. In Ollama, start the local server and download the suggested Qwen3 1.7B model using the command shown in the app, then select it. The 1.7B model produced more valid replies and responded faster than the 4B model in the local benchmark. For LM Studio or another OpenAI-compatible server, choose **Use another server** and enter its API base URL, model, and API key if needed. Use **Test** to see an example and its response time before saving. The built-in coach is always available if the model is slow or its answer fails validation. [Measured models](docs/llm-models.md)
+Start Ollama and install a model, then run `npx pawnpal coach` to list models and see the suggested model. Run `npx pawnpal coach --model <name>` to connect and test it. For another OpenAI-compatible server, add `--url <base-url>`; set `PAWNPAL_COACH_KEY` in the environment if it needs an API key. Run `npx pawnpal coach --off` to return to built-in wording. The built-in coach also takes over when a model is slow or its answer fails validation. [Measured models](docs/llm-models.md)
 
 ### Try the locally trained model
 
@@ -57,7 +57,11 @@ On the computer that has the pilot model, start Ollama if it is stopped.
 OLLAMA_HOST=127.0.0.1:11434 ollama serve
 ```
 
-In Pawnpal, open **Parent settings → Coach brain**. If you were using a custom server, select **Use local Ollama**. Choose **Check again**, then select `qwen3:pilot-pawnpal-q4-stock-1126` under **Model**. Choose **Test** and look for **Model reply**. Turn on **Use a language model** and choose **Save settings**.
+Connect the pilot model and check the printed model reply:
+
+```sh
+npx pawnpal coach --model qwen3:pilot-pawnpal-q4-stock-1126
+```
 
 The pilot tag is stored in the Ollama installation where it was exported. Use your own Q4 tag if you followed the export guide. The pilot benchmark used experimental prompt v3. Pawnpal uses its standard prompt and falls back to its built-in replies when needed. [Fine-tuning and export guide](training/py/README.md) · [Pilot measurements](docs/llm-models.md#local-pip-fine-tuning-pilot)
 
@@ -78,18 +82,18 @@ The pilot's trained Q4 passed 99 of 100 held-out cases. The matched untrained mo
 
 ## Tablet play
 
-Keep Pawnpal running on your computer and connect the tablet to the same Wi-Fi. Phones on the same Wi-Fi work the same way, in portrait or landscape. In **Parent settings → Play on other devices**, enable Wi-Fi access and scan the QR code or open the displayed address. On an iPad, use Safari’s **Share → Add to Home Screen** for a full-screen shortcut. To enable Wi-Fi access at startup, run `bun run start --lan`.
+Start Pawnpal with `npx pawnpal --lan` each time you want Wi-Fi access. Keep it running and connect the tablet or phone to the same Wi-Fi. The terminal prints addresses and QR codes; scan a code or open an address on the device. On an iPad, use Safari's **Share → Add to Home Screen** for a full-screen shortcut.
 
 ## Saved data and privacy
 
-Profiles and games live in the `.pawnpal` folder in your user directory. See **Parent settings → Data and export** for its exact path and PGN downloads. Stop Pawnpal before copying the entire folder for a backup. If you forget the parent PIN, run `bun run start reset-pin` on the computer and set a new one in Parent settings.
+Profiles and games live in the `.pawnpal` folder in your user directory. Pawnpal prints the exact data folder at startup. Download a player's PGN from History. Stop Pawnpal before copying the folder for a backup or resetting data. Run `npx pawnpal remove <animal>` to preview a player removal, or `npx pawnpal reset` to preview removing all players, games and settings. Each command prints the confirmation command.
 
-Pawnpal has no account or telemetry. Stockfish runs in the browser. The guest demo on the Pawnpal website saves no games, and its host, Vercel, receives the usual request details such as IP address and browser. If you enable rephrasing, the configured server receives only the chess facts, the built-in wording, the mode, and the age when set. It never receives the profile name, games, or database.
+Pawnpal has no account or telemetry. Stockfish runs in the browser. The guest demo on the Pawnpal website saves no games, and its host, Vercel, receives the usual request details such as IP address and browser. If you enable rephrasing, the configured server receives only the chess facts, the built-in wording, and the mode. The prompt describes the player as a child aged about eight. It never receives a player identity, games, or database.
 
 ## FAQ
 
 - **The opponent feels too easy or hard.** Pick another named level at game setup. A profile remembers the last choice and can suggest a change after a streak.
-- **The coach takes too long.** Try a smaller model in Parent settings or disable model rephrasing to use the instant built-in wording.
+- **The coach takes too long.** Run `npx pawnpal coach --model <name>` with a smaller model, or run `npx pawnpal coach --off` to use built-in wording. If Pawnpal has already paused the coach after three failed model calls in a row, restart Pawnpal to use the new model.
 
 ## Licenses and credits
 

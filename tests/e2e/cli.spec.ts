@@ -184,6 +184,12 @@ test.describe("terminal commands", () => {
     expect(server.output()).not.toContain("SQLite is an experimental feature");
   });
 
+  test("reset-pin is gone", async () => {
+    const result = await command(home, ["reset-pin"]);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("Unknown option: reset-pin");
+  });
+
   test("previews never create the data folder", async () => {
     const absent = join(home, "absent-household");
     const reset = await command(absent, ["reset"]);

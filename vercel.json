@@ -6,7 +6,7 @@
   "functions": {
     "api/friends.ts": {
       "maxDuration": 300,
-      "includeFiles": "src/{server/friends/**,server/db/fault.ts,server/parent/jsonBody.ts,shared/coach/types.ts,shared/friends/types.ts,shared/game/{difficulty,types}.ts}"
+      "includeFiles": "src/{server/friends/**,server/db/fault.ts,server/db/jsonBody.ts,shared/coach/types.ts,shared/friends/types.ts,shared/game/{difficulty,types}.ts}"
     }
   },
   "rewrites": [

@@ -16,16 +16,16 @@ Read this before you change anything in the repository. It says who Pawnpal is f
 
 ## Scope and audience
 
-Pawnpal is a chess coach for kids. `npx pawnpal` starts an offline local Node server and opens the browser. Stockfish plays the opponent and grades every kid move. Pip the Pawn explains mistakes using facts the engine confirmed. A grown-up can connect an optional local model to reword Pip's lines. The `npx pawnpal coach` command arrives with spec 15. The hosted site offers a guest demo (spec 14). The hosted site also lets two kids play each other online (spec 16).
+Pawnpal is a chess coach for kids. `npx pawnpal` starts an offline local Node server and opens the browser. Stockfish plays the opponent and grades every kid move. Pip the Pawn explains mistakes using facts the engine confirmed. A grown-up can connect an optional local model to reword Pip's lines. The `npx pawnpal coach` command configures optional rephrasing. The hosted site offers a guest demo (spec 14). The hosted site also lets two kids play each other online (spec 16).
 
 Pawnpal has two audiences.
 
 - Kids, about 6 to 12 years old, who know how the pieces move and play at up to about 1200. They never type. Everything they touch is a button, a piece move or a picker.
-- Parents, who run one terminal command. Spec 15 moves their settings to terminal commands and removes the parent screen, wizard and PIN. The current code still has them; do not extend them.
+- Parents, who start Pawnpal and manage settings with terminal commands.
 
 This guide is for coding agents and the people who review their work, and it covers the whole repository. For the slice it describes, a spec in `docs/specs/` overrides this guide. If the two disagree, follow the spec and point out the conflict in your summary.
 
-Version 1 leaves out teaching the rules, accounts and sync between computers, puzzles, pins and skewers, clocks against the computer, languages other than English, free-form questions to the coach, and native apps. The parent area and PIN are removed with spec 15. Playing a friend online from the hosted site is in scope and has a fixed three-minute per-move timer (spec 16). The overview spec has the full list. Don't build toward any of the excluded features without asking.
+Version 1 leaves out teaching the rules, accounts and sync between computers, puzzles, pins and skewers, clocks against the computer, languages other than English, free-form questions to the coach, and native apps. The parent area and PIN are out of scope (spec 15). Playing a friend online from the hosted site is in scope and has a fixed three-minute per-move timer (spec 16). The overview spec has the full list. Don't build toward any of the excluded features without asking.
 
 ## Principles
 
@@ -33,7 +33,7 @@ These come from the overview spec. A change that breaks one is wrong even when t
 
 1. Stockfish is the only source of chess truth. Every coach claim traces back to engine output or a chess.js rule check. The LLM rewords facts. It never calculates.
 2. It works offline on modest hardware. After install it needs no GPU, LLM, account or internet connection. Playing a friend online needs the internet and lives on the hosted site, not in the installed app (spec 16).
-3. Data stays private. There is no telemetry and no account. The installed app's only outbound call goes to the LLM endpoint the grown-up configured, and sends nothing about the kid beyond chess facts. Profiles hold no name. These are spec 15 targets: until its build lands, profiles still store names and ages, and the coach prompt receives the age. The kid's name and games stay on the machine, or reach devices on the home network when the grown-up turns on Wi-Fi play (spec 11); none of it goes to the internet. A hosted friend game talks to the same-origin friend relay. Its game record holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, and is deleted within an hour of the game's end or after 24 hours for an unused invite. Spec 16 lists the relay's other keys: the invite code index and one-minute rate-limit counters keyed by a salted address hash. The relay never receives a name, account, game history, analysis, grade or telemetry (spec 16).
+3. Data stays private. There is no telemetry and no account. The installed app's only outbound call goes to the LLM endpoint the grown-up configured, and sends nothing about the kid beyond chess facts. Profiles hold no name or age. Games stay on the machine, or reach devices on the home network when the grown-up turns on Wi-Fi play (spec 11); none of them goes to the internet. A hosted friend game talks to the same-origin friend relay. Its game record holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, and is deleted within an hour of the game's end or after 24 hours for an unused invite. Spec 16 lists the relay's other keys: the invite code index and one-minute rate-limit counters keyed by a salted address hash. The relay never receives a name, account, game history, analysis, grade or telemetry (spec 16).
 4. Kids can't type free text.
 5. Pip is a quiet coach. Pip speaks on mistakes and blunders, praises a great move now and then, and stays silent about small inaccuracies.
 6. The built-in templates always work. The LLM can fail, time out or be switched off, and the kid still sees the same facts.

@@ -258,3 +258,26 @@ household("removed profile routes return 404", async ({ page }) => {
   ).toBe(404);
   expect((await page.request.delete("/api/profiles/fox-1")).status()).toBe(404);
 });
+
+household("removed parent routes return 404", async ({ page }) => {
+  expect((await page.request.get("/api/health")).ok()).toBe(true);
+  for (const [method, path] of [
+    ["GET", "/api/parent/status"],
+    ["POST", "/api/parent/pin"],
+    ["POST", "/api/parent/unlock"],
+    ["GET", "/api/parent/settings/data"],
+    ["POST", "/api/parent/settings/finish-setup"],
+    ["POST", "/api/parent/settings/reset"],
+    ["GET", "/api/parent/settings/coach"],
+    ["PUT", "/api/parent/settings/coach"],
+    ["POST", "/api/parent/settings/coach/models"],
+    ["POST", "/api/parent/settings/coach/test"],
+    ["GET", "/api/parent/settings/network"],
+    ["PUT", "/api/parent/settings/network"],
+  ] as const) {
+    expect(
+      (await page.request.fetch(path, { method })).status(),
+      `${method} ${path}`,
+    ).toBe(404);
+  }
+});
