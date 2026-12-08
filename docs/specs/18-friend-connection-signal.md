@@ -2,7 +2,7 @@
 
 **Depends on:** 14, 16
 
-The relay half of this spec is built (unit R): the report route, the per-round keys and `otherSignal` on the state GET and the stream. No shipped phone sends a report yet, and the indicator is not built; both land with unit P, with the doc edits that become true with it. The owner set the scope on 2026-12-07 (issue #51), approved the split into this spec and spec 17 (issue #52) and approved the simplified design on 2026-12-08 (issue #54).
+The owner set the scope on 2026-12-07 (issue #51), approved the split into this spec and spec 17 (issue #52) and approved the simplified design on 2026-12-08 (issue #54). Both Delivery units have landed.
 
 ## Goal
 

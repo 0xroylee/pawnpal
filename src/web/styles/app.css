@@ -655,6 +655,56 @@ body {
   display: none;
 }
 
+.pp-signal {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.pp-signal__bars {
+  display: flex;
+  align-items: end;
+  gap: var(--pp-space-1);
+  color: var(--pp-good);
+}
+
+.pp-signal__bars i {
+  width: var(--pp-space-2);
+  height: var(--pp-space-2);
+  border: 2px solid currentColor;
+  background: currentColor;
+}
+
+.pp-signal__bars i:nth-child(2) {
+  height: var(--pp-space-3);
+}
+.pp-signal__bars i:nth-child(3) {
+  height: var(--pp-space-4);
+}
+.pp-signal[data-signal="slow"] .pp-signal__bars {
+  color: var(--pp-sun-edge);
+}
+.pp-signal[data-signal="slow"] .pp-signal__bars i:not(:first-child) {
+  background: var(--pp-surface-sunken);
+}
+.pp-signal[data-signal="reconnecting"] .pp-signal__bars {
+  color: var(--pp-ink-3);
+}
+.pp-signal[data-signal="reconnecting"] .pp-signal__bars i {
+  background: var(--pp-surface-sunken);
+  border-style: dashed;
+}
+.pp-signal__label {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  right: 0;
+  padding: var(--pp-space-2);
+  background: var(--pp-surface-sunken);
+  color: var(--pp-ink);
+  white-space: nowrap;
+}
+
 @media (orientation: portrait) and (min-width: 768px) {
   .pp-game__title {
     position: absolute;
@@ -1437,10 +1487,10 @@ body {
   }
   .pp-friend-game .pp-game__topbar {
     display: flex;
-    gap: 4px;
+    gap: 0;
   }
   .pp-friend-game .pp-game__topbar .pp-friend-clock {
-    gap: 4px;
+    gap: 0;
   }
   .pp-friend-game .pp-game__topbar > span:first-child {
     display: none;
@@ -1448,9 +1498,19 @@ body {
   .pp-friend-game .pp-game__opponent--top {
     flex: 1 1 auto;
     justify-self: auto;
+    gap: 0;
+    overflow: visible;
   }
   .pp-friend-game .pp-game__opponent--top .pp-player__name {
     flex: 1 1 auto;
+  }
+  .pp-friend-game .pp-game__opponent--top .pp-profile-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .pp-friend-game .pp-friend-own-clock--top .pp-friend-clock__avatar--empty {
+    width: 28px;
+    height: 28px;
   }
   .pp-friend-own-clock--board {
     display: none;

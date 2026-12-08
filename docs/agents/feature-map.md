@@ -156,8 +156,8 @@ Two kids use the hosted site to share an invite, play, rematch and privately rev
 - Shared types: `src/shared/friends/types.ts`
 - Relay: `src/server/friends/` (`friendGame.ts`, `routes.ts`, `schemas.ts`, `store.ts`, `memoryStore.ts`, `upstashStore.ts`, `fault.ts`), with the connection-signal route and keys of spec 18
 - Hosting: `api/friends.ts` and the functions block and rewrite in `vercel.json`
-- Phone flow and private analysis: `src/web/friends/` (`friendMachine.ts`, `useFriendGame.ts`, `client.ts`, `useFriendAnalysis.ts`, `FriendStartScreen`, `GrownUpCheck`, `ShareInvite`, `JoinScreen`, `FriendJoinScreen`, `FriendGameScreen`, `FriendClock`, `FriendResultScreen`, `FriendReviewScreen`), and the friend entry in `src/web/App.tsx`
-- Local relay for development and tests: `scripts/serve-friends.mjs`
+- Phone flow and private analysis: `src/web/friends/` (`friendMachine.ts`, `useFriendGame.ts`, `client.ts`, `useFriendAnalysis.ts`, `signal.ts`, `FriendStartScreen`, `GrownUpCheck`, `ShareInvite`, `JoinScreen`, `FriendJoinScreen`, `FriendGameScreen`, `SignalIndicator`, `FriendClock`, `FriendResultScreen`, `FriendReviewScreen`), and the friend entry in `src/web/App.tsx`
+- Local relay for development and tests: `scripts/serve-friends.mjs` (dev clock, next-code and close-streams hooks)
 - Tests: the `friends` and `friends-webkit` projects in `playwright.config.ts`, `tests/e2e/friends/`; friend privacy text in `tests/e2e/site/landing.spec.ts`
 
 ## Play in Simplified Chinese

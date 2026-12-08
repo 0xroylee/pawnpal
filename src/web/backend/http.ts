@@ -94,6 +94,7 @@ export const httpBackend: Backend = {
     join: friendsUnavailable,
     cancel: friendsUnavailable,
     state: friendsUnavailable,
+    signal: friendsUnavailable,
     events: friendsUnavailable,
     move: friendsUnavailable,
     draw: friendsUnavailable,

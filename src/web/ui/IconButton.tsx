@@ -3,12 +3,14 @@ export function IconButton({
   label,
   onPress,
   disabled,
+  pressed,
   className,
   children,
 }: {
   label: string;
   onPress?: () => void;
   disabled?: boolean;
+  pressed?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -17,6 +19,7 @@ export function IconButton({
       type="button"
       className={["pp-iconbtn", className].filter(Boolean).join(" ")}
       aria-label={label}
+      aria-pressed={pressed}
       onClick={onPress}
       disabled={disabled}
     >

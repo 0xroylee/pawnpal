@@ -69,6 +69,8 @@ export const friendsClient: FriendsClient = {
       undefined,
       signal,
     ),
+  signal: (id, input, signal) =>
+    request(`${gamePath(id)}/signal`, input, signal),
   events: async (id, secret, onState, onError) => {
     let stream: EventSource;
     try {

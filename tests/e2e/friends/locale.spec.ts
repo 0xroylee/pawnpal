@@ -123,6 +123,14 @@ for (const guestLanguage of ["zh-Hans", "en"] as const) {
           }
           const path = new URL(request.url()).pathname;
           const data = JSON.parse(body) as Record<string, unknown>;
+          if (path.endsWith("/signal")) {
+            expect(Object.keys(data).sort(), path).toEqual(
+              "rttMs" in data
+                ? ["link", "round", "rttMs", "secret"]
+                : ["link", "round", "secret"],
+            );
+            continue;
+          }
           const expected = /\/invites(?:\/\d{6}\/join)?$/.test(path)
             ? ["animal"]
             : path.endsWith("/moves")

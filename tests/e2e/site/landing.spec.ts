@@ -158,10 +158,10 @@ test("explains friend game privacy", async ({ page }) => {
     "The demo runs in your browser tab and saves no games. It only remembers the level, sound, read-aloud and language choices in this browser. Stockfish runs on your device, not on a server.",
   );
   await expect(privacy).toContainText(
-    "Friend games use a small Pawnpal server to pass moves between the two phones. It receives each player's animal, the moves of the game and the usual request details such as IP address. It never receives a name, a game history or anything Pip says.",
+    "Friend games use a small Pawnpal server to pass moves between the two phones. It receives each player's animal, the moves of the game, a few numbers about each phone's connection delay during the game, and the usual request details such as IP address. It never receives a name, a game history or anything Pip says.",
   );
   await expect(privacy).toContainText(
-    "The server deletes a friend game within an hour after it ends, and every invite 24 hours after it was made.",
+    "The server deletes a friend game within an hour after it ends, every invite 24 hours after it was made, and the connection numbers within five minutes.",
   );
 });
 

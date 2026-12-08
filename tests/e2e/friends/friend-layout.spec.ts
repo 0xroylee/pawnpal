@@ -1,13 +1,24 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { AVAILABLE_LOCALES } from "../../../src/web/i18n/locale.js";
 import { playMove } from "../helpers.js";
 import {
   advanceClock,
   createInvite,
   joinInvite,
+  gamePost,
+  gameView,
   move,
   twoPhones,
   withPrivateServer,
 } from "./helpers.js";
+
+const zh = JSON.parse(
+  readFileSync(
+    new URL("../../../src/web/i18n/zh-Hans.json", import.meta.url),
+    "utf8",
+  ),
+) as Record<string, string>;
 
 const sizes = [
   { width: 390, height: 844 },
@@ -64,7 +75,7 @@ async function checkLandscapeHeader(page: Page, opponentName: string) {
   const name = await box(opponent.locator(".pp-player__name"));
   const ring = await box(top.locator(".pp-friend-clock__ring:visible"));
   const time = await box(top.locator(".pp-friend-clock__time:visible"));
-  const sound = await box(top.locator("button"));
+  const sound = await box(top.getByRole("button", { name: "Mute sounds" }));
   for (const item of [avatar, name, ring, time, sound]) {
     expect(item.x).toBeGreaterThanOrEqual(topBox.x);
     expect(item.y).toBeGreaterThanOrEqual(topBox.y);
@@ -487,4 +498,154 @@ for (const viewport of [
       }
     });
   });
+}
+
+for (const locale of ["en", "zh-Hans"] as const) {
+  for (const viewport of sizes) {
+    test(`friend signal fits ${viewport.width}x${viewport.height} in ${locale}`, async ({
+      browser,
+    }, testInfo) => {
+      test.skip(locale === "zh-Hans" && !AVAILABLE_LOCALES.includes("zh-Hans"));
+      test.skip(
+        testInfo.project.name === "friends-webkit" &&
+          ![390, 844].includes(viewport.width),
+      );
+      await withPrivateServer(async (url) => {
+        const context = await browser.newContext({
+          baseURL: url,
+          viewport,
+          locale: locale === "en" ? "en-US" : "zh-CN",
+        });
+        try {
+          const host = await createInvite(context.request);
+          const guest = await joinInvite(context.request, host.code);
+          await context.addInitScript(
+            ({ gameId, secret, locale }) => {
+              localStorage.setItem("pawnpal.locale", locale);
+              localStorage.setItem(
+                `pawnpal.friend.${gameId}`,
+                JSON.stringify({ secret, round: 1, analyses: {} }),
+              );
+            },
+            { ...host, locale },
+          );
+          const page = await context.newPage();
+          await page.goto(`/play/?game=${host.gameId}`);
+          await expect(page.locator(".pp-board")).toBeVisible();
+          for (const clockSide of ["own", "opponent"] as const) {
+            if (clockSide === "opponent") {
+              await playMove(page, "e2e4");
+              await expect
+                .poll(
+                  async () =>
+                    (await gameView(context.request, host)).moves.length,
+                )
+                .toBe(1);
+            }
+            await advanceClock(context.request, host.gameId, 151_000);
+            await gamePost(context.request, guest, "signal", {
+              round: 1,
+              link: "live",
+              rttMs: 320,
+            });
+            const opponent = page.locator(".pp-game__opponent:visible");
+            const indicator = opponent.locator(".pp-signal");
+            await expect(indicator).toHaveAttribute("data-signal", "good");
+            const animal = locale === "en" ? "Owl" : zh["library.avatar.owl"]!;
+            const name =
+              locale === "en"
+                ? "Owl's connection is good"
+                : zh["friends.signal.good"]!.replace("{animal}", animal);
+            const button = indicator.getByRole("button", { name, exact: true });
+            const ring = page.locator(".pp-friend-clock__ring:visible");
+            const time = page.locator(".pp-friend-clock__time:visible");
+            await expect(ring).toBeVisible();
+            await expect(time).toBeVisible();
+            if (clockSide === "opponent")
+              await expect(opponent.locator(".pp-friend-clock")).toBeVisible();
+            else
+              await expect(
+                page.locator(
+                  ".pp-friend-own-clock--top:visible, .pp-friend-own-clock--board:visible",
+                ),
+              ).toBeVisible();
+            const indicatorBox = await box(button);
+            const parentBox = await box(opponent);
+            expect(indicatorBox.width).toBeGreaterThanOrEqual(48);
+            expect(indicatorBox.height).toBeGreaterThanOrEqual(48);
+            expect(indicatorBox.x).toBeGreaterThanOrEqual(parentBox.x - 1);
+            expect(indicatorBox.y).toBeGreaterThanOrEqual(parentBox.y - 1);
+            expect(indicatorBox.x + indicatorBox.width).toBeLessThanOrEqual(
+              parentBox.x + parentBox.width + 1,
+            );
+            expect(indicatorBox.y + indicatorBox.height).toBeLessThanOrEqual(
+              parentBox.y + parentBox.height + 1,
+            );
+            for (const item of [
+              opponent.locator(".pp-profile-avatar"),
+              opponent.locator(".pp-player__name"),
+              ring,
+              time,
+              page.getByRole("button", {
+                name: locale === "en" ? "Mute sounds" : zh["game.soundMute"]!,
+                exact: true,
+              }),
+            ])
+              expect(separated(indicatorBox, await box(item))).toBe(true);
+            await button.click();
+            const label = indicator.locator(".pp-signal__label");
+            await expect(label).toHaveText(
+              locale === "en" ? "320 ms" : "320 毫秒",
+            );
+            const geometry = await label.evaluate((element) => {
+              const rect = element.getBoundingClientRect();
+              const clips: string[] = [];
+              for (
+                let parent = element.parentElement;
+                parent;
+                parent = parent.parentElement
+              ) {
+                const style = getComputedStyle(parent);
+                const bounds = parent.getBoundingClientRect();
+                if (
+                  /(hidden|clip|auto|scroll)/.test(style.overflowX) &&
+                  (rect.left < bounds.left - 1 || rect.right > bounds.right + 1)
+                )
+                  clips.push("horizontal");
+                if (
+                  /(hidden|clip|auto|scroll)/.test(style.overflowY) &&
+                  (rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1)
+                )
+                  clips.push("vertical");
+              }
+              return {
+                left: rect.left,
+                top: rect.top,
+                right: rect.right,
+                bottom: rect.bottom,
+                width: window.innerWidth,
+                height: window.innerHeight,
+                clips,
+              };
+            });
+            expect(geometry.left).toBeGreaterThanOrEqual(0);
+            expect(geometry.top).toBeGreaterThanOrEqual(0);
+            expect(geometry.right).toBeLessThanOrEqual(geometry.width);
+            expect(geometry.bottom).toBeLessThanOrEqual(geometry.height);
+            expect(geometry.clips).toEqual([]);
+            expect(
+              await page.evaluate(
+                () =>
+                  document.documentElement.scrollWidth -
+                  document.documentElement.clientWidth,
+              ),
+            ).toBeLessThanOrEqual(1);
+            await button.click();
+          }
+        } finally {
+          await context.close();
+        }
+      });
+    });
+  }
 }

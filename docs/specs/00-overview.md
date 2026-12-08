@@ -13,7 +13,7 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 
 1. **Stockfish is the only source of chess truth.** Every claim the coach makes comes from engine output or a rule check on the board. The LLM never calculates.
 2. **Works offline on modest hardware.** No LLM, GPU, account or internet connection is required after install. Playing a friend online (spec 16) is the one feature that needs the internet, and it lives on the hosted site, not in the installed app.
-3. **Private by default.** There is no telemetry and no accounts. The installed app's only outbound call is to an LLM endpoint the parent configures, and the Pawnpal web app sends nothing about the kid to it beyond the chess facts. Profiles hold no name. A friend game on the hosted site talks to the Pawnpal friend relay, which holds only the two animals, the moves, the players' hashed secrets, ids and short-lived game metadata, and deletes them within an hour of the game's end (24 hours for an unused invite). Beside the record it can hold one connection report per side and round, a link state and a round-trip time, for five minutes (spec 18). It never receives a name, an account, a game history, an analysis, a grade or telemetry (spec 16).
+3. **Private by default.** There is no telemetry and no accounts. The installed app's only outbound call is to an LLM endpoint the parent configures, and the Pawnpal web app sends nothing about the kid to it beyond the chess facts. Profiles hold no name. A friend game on the hosted site talks to the Pawnpal friend relay, which holds only the two animals, the moves, the players' hashed secrets, ids and short-lived game metadata, and deletes them within an hour of the game's end (24 hours for an unused invite). During a game it also keeps each phone's last connection report, a link state and a round-trip time, for five minutes (spec 18). It never receives a name, an account, a game history, an analysis, a grade or telemetry (spec 16).
 4. **Kids can't type free text.** Every kid-facing input is a button, a piece move or a picker.
 5. **A quiet coach.** Pip speaks up on mistakes, praises now and then, and doesn't nag about small inaccuracies.
 
@@ -42,7 +42,7 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 | Voice | Coach messages read aloud with browser speech in English; kid can mute. In Simplified Chinese Pip's lines show as text with no audio (spec 17) |
 | Devices | Localhost by default; opt-in home-network mode with a QR code for tablets and phones |
 | Hosted site | A static site with a guest demo (spec 14) on Vercel, and a small relay for friend games as Vercel Functions with an Upstash Redis store (spec 16); no accounts or sync |
-| Friend play | Two phones on the hosted site. One friend per 6-digit invite that expires in 24 hours, games in a row with colors swapped while both stay, a grown-up check before an invite exists, 3-minute moves, no coaching and no spoken lines during play, no stars, Pip's review on each phone afterwards (spec 16) |
+| Friend play | Two phones on the hosted site. One friend per 6-digit invite that expires in 24 hours, games in a row with colors swapped while both stay, a grown-up check before an invite exists, 3-minute moves, no coaching and no spoken lines during play, no stars, Pip's review on each phone afterwards (spec 16), and a good / slow / reconnecting signal by the friend's animal (spec 18) |
 | Specs | Markdown files in `docs/specs/`, one per vertical slice |
 | Name | pawnpal (`npx pawnpal`, `~/.pawnpal/`) |
 
@@ -179,7 +179,7 @@ Spec 15 replaces spec 09 and lands after 14. It changes 06, 08 and 11 in place.
 
 Spec 17 lands after 16. It adds Simplified Chinese to the web app and the hosted site, keeps the terminal English, and changes 01, 04, 08, 10, 14, 15 and 16 in place.
 
-Spec 18 lands after 16. It specifies the friend connection signal and will change 14 and 16 in place as its delivery units build.
+Spec 18 lands after 16. It adds the friend connection signal and changes 14 and 16 in place.
 
 ## Quality bar
 
