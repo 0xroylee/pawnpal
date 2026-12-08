@@ -195,6 +195,7 @@ function FriendEntry({
         <>
           <FriendGameScreen
             view={current.view}
+            signal={current.kind === "playing" ? current.signal : undefined}
             ended={current.kind === "result"}
             draw={current.kind === "playing" ? current.draw : "idle"}
             onDraw={friend.draw}

@@ -86,6 +86,11 @@ export type FriendsClient = {
     secret: string,
     signal?: AbortSignal,
   ) => Promise<GameView>;
+  signal: (
+    gameId: string,
+    input: FriendGameRequest & { link: "live" | "recovering"; rttMs?: number },
+    signal?: AbortSignal,
+  ) => Promise<void>;
   events: (
     gameId: string,
     secret: string,

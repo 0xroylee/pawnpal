@@ -169,6 +169,20 @@ export function useFriendGame(
                     signal,
                   ),
                 };
+              case "signal":
+                await client.signal(
+                  effect.creds.gameId,
+                  {
+                    secret: effect.creds.secret,
+                    round: effect.round,
+                    link: effect.link,
+                    ...(effect.rttMs === undefined
+                      ? {}
+                      : { rttMs: effect.rttMs }),
+                  },
+                  signal,
+                );
+                return { kind: "signalled" };
               case "draw":
                 return {
                   kind: "view",

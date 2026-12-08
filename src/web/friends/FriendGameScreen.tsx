@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import { Volume2, VolumeX } from "lucide-react";
 import type { GameView } from "../../shared/friends/types.js";
@@ -11,9 +11,12 @@ import { selectMoveSound, type Sounds } from "../sound/sounds.js";
 import { IconButton } from "../ui/IconButton.js";
 import { Button } from "../ui/Button.js";
 import { FriendClock } from "./FriendClock.js";
+import { SignalIndicator } from "./SignalIndicator.js";
+import type { FriendSignal } from "./signal.js";
 
 export function FriendGameScreen({
   view,
+  signal,
   optimisticFen,
   clock,
   ended = false,
@@ -33,6 +36,7 @@ export function FriendGameScreen({
   onMove,
 }: {
   view: GameView;
+  signal?: FriendSignal;
   optimisticFen?: string;
   clock?: { side: GameView["turn"]; remaining: number };
   ended?: boolean;
@@ -51,6 +55,16 @@ export function FriendGameScreen({
   onToggleSound: () => void;
   onMove: (uci: string) => void;
 }) {
+  const [label, setLabel] = useState<{
+    open: boolean;
+    level?: FriendSignal["level"];
+  }>({ open: false, level: signal?.level });
+  if (label.level !== signal?.level) {
+    setLabel({
+      open: signal && signal.level !== "reconnecting" ? label.open : false,
+      level: signal?.level,
+    });
+  }
   const lastPlayed = useRef({ round: view.round, count: view.moves.length });
   useEffect(() => {
     if (
@@ -117,6 +131,14 @@ export function FriendGameScreen({
         <ProfileAvatar avatar={other} />
       )}
       <span className="pp-player__name">{otherName}</span>
+      {signal && (
+        <SignalIndicator
+          signal={signal}
+          animal={otherName}
+          open={label.open}
+          onToggle={() => setLabel({ open: !label.open, level: signal.level })}
+        />
+      )}
     </div>
   );
   return (

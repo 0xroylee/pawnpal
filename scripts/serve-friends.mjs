@@ -106,6 +106,7 @@ const frozen = new Map();
 const now = (gameId) =>
   frozen.get(gameId) ?? Date.now() + (offsets.get(gameId) ?? 0);
 const store = memoryStore(now);
+const streams = new Map();
 const salt = randomBytes(32);
 let nextCode;
 const app = new Hono();
@@ -119,6 +120,9 @@ const clockSchema = z
   .strict()
   .refine((body) => body.gameId !== undefined || body.code !== undefined);
 const nextCodeSchema = z.object({ code: z.string().regex(/^\d{6}$/) }).strict();
+const closeStreamsSchema = z
+  .object({ gameId: z.string().regex(/^[a-f0-9]{32}$/) })
+  .strict();
 app.onError((error, c) => {
   if (error instanceof LibraryFault)
     return c.json({ error: error.message }, error.status);
@@ -139,6 +143,16 @@ app.post("/api/friends/dev/clock", async (c) => {
 app.post("/api/friends/dev/next-code", async (c) => {
   const body = await jsonBody(c, nextCodeSchema);
   nextCode = body.code;
+  return c.json({ ok: true });
+});
+app.post("/api/friends/dev/close-streams", async (c) => {
+  const { gameId } = await jsonBody(c, closeStreamsSchema);
+  if (!(await store.get(gameId))) return c.json({ error: "Not found" }, 404);
+  const sockets = streams.get(gameId);
+  if (sockets) {
+    streams.delete(gameId);
+    for (const socket of sockets) socket.destroy();
+  }
   return c.json({ ok: true });
 });
 app.route(
@@ -170,6 +184,20 @@ const apiListener = getRequestListener(app.fetch);
 
 const server = createServer(async (request, response) => {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
+  const streamMatch = /^\/api\/friends\/games\/([a-f0-9]{32})\/events$/.exec(
+    path,
+  );
+  if (request.method === "GET" && streamMatch) {
+    const gameId = streamMatch[1];
+    const sockets = streams.get(gameId) ?? new Set();
+    sockets.add(request.socket);
+    streams.set(gameId, sockets);
+    request.socket.once("close", () => {
+      sockets.delete(request.socket);
+      if (sockets.size === 0 && streams.get(gameId) === sockets)
+        streams.delete(gameId);
+    });
+  }
   const headers = headersFor(path);
   if (path.startsWith("/api/friends/")) {
     for (const [key, value] of Object.entries(headers))

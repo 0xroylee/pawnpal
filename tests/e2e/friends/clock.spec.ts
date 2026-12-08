@@ -191,7 +191,7 @@ test("both phones show a silent countdown for the player to move", async ({
                 opponent.locator(".pp-player__name"),
                 ring,
                 clock.locator(".pp-friend-clock__time"),
-                top.locator("button"),
+                top.getByRole("button", { name: "Mute sounds" }),
               ];
               const boxes = await Promise.all(
                 elements.map((element) => element.boundingBox()),

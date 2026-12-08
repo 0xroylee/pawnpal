@@ -1,5 +1,13 @@
 import { randomBytes } from "node:crypto";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Browser,
+  type Page,
+  type Request,
+} from "@playwright/test";
+import { playMove } from "../helpers.js";
 import { friendRoutes } from "../../../src/server/friends/routes.ts";
 import { memoryStore } from "../../../src/server/friends/memoryStore.ts";
 import { createUpstashStore } from "../../../src/server/friends/upstashStore.ts";
@@ -17,6 +25,9 @@ import {
   move,
   rematch,
   resign,
+  twoPhones,
+  withAuditedServer,
+  withPrivateServer,
   type Player,
 } from "./helpers.ts";
 
@@ -477,4 +488,927 @@ test("stream emits changed and absent signals at equal clock and version", async
   } finally {
     await other.cancel();
   }
+});
+
+type SignalWindow = {
+  signalFrames: GameView[];
+  signalFrameTimes: number[];
+  clockShift: number;
+  clockTick: () => void;
+  signalBodies: string[];
+  noticeEvents: string[];
+};
+async function browserGame(browser: Browser, url: string) {
+  const phones = await twoPhones(browser, url, { width: 390, height: 844 });
+  const host = await createInvite(phones.host.request);
+  const guest = await joinInvite(phones.guest.request, host.code);
+  await phones.host.addInitScript(({ gameId, secret }) => {
+    localStorage.setItem(
+      `pawnpal.friend.${gameId}`,
+      JSON.stringify({ secret, round: 1, analyses: {} }),
+    );
+    const w = window as unknown as SignalWindow;
+    w.signalFrames = [];
+    w.signalFrameTimes = [];
+    w.signalBodies = [];
+    w.noticeEvents = [];
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const response = await fetchOriginal(...args);
+      if (response.url.includes("/signal"))
+        void response
+          .clone()
+          .text()
+          .then((body) => w.signalBodies.push(body));
+      return response;
+    };
+    w.clockShift = 0;
+    w.clockTick = () => {};
+    const now = performance.now.bind(performance);
+    Object.defineProperty(performance, "now", {
+      value: () => now() + w.clockShift,
+    });
+    const interval = window.setInterval.bind(window);
+    Object.defineProperty(window, "setInterval", {
+      value: (handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+        if (timeout === 1000 && typeof handler === "function")
+          w.clockTick = () => handler(...args);
+        return interval(handler, timeout, ...args);
+      },
+    });
+    const add = EventSource.prototype.addEventListener;
+    Object.defineProperty(EventSource.prototype, "addEventListener", {
+      value: function (
+        this: EventSource,
+        type: string,
+        listener: EventListenerOrEventListenerObject,
+        options?: boolean | AddEventListenerOptions,
+      ) {
+        if (type === "state")
+          add.call(this, "state", (event: Event) => {
+            w.signalFrames.push(
+              JSON.parse((event as MessageEvent<string>).data) as GameView,
+            );
+            w.signalFrameTimes.push(Date.now());
+          });
+        return add.call(this, type, listener, options);
+      },
+    });
+  }, host);
+  const page = await phones.host.newPage();
+  return { phones, host, guest, page };
+}
+const indicator = (page: Page) =>
+  page.locator(".pp-game__opponent:visible .pp-signal");
+const frames = (page: Page) =>
+  page.evaluate(() => (window as unknown as SignalWindow).signalFrames);
+async function nextFrame(page: Page, count: number) {
+  await expect
+    .poll(async () => (await frames(page)).length, { timeout: 3000 })
+    .toBeGreaterThan(count);
+  return (await frames(page)).at(-1)!;
+}
+async function tick(page: Page, shift: number) {
+  await page.evaluate((value) => {
+    const w = window as unknown as SignalWindow;
+    w.clockShift += value;
+    w.clockTick();
+  }, shift);
+}
+async function recordNotice(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as SignalWindow;
+    const status = document.querySelector(
+      '.pp-friend-strip__status [role="status"]',
+    );
+    if (!status) throw new Error("Friend status not mounted");
+    w.noticeEvents = [];
+    const text = (node: Node) =>
+      node.textContent?.includes("Reconnecting...") ?? false;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === "characterData") {
+          if (record.oldValue?.includes("Reconnecting..."))
+            w.noticeEvents.push("hidden");
+          if (text(record.target)) w.noticeEvents.push("shown");
+        } else {
+          for (const node of record.removedNodes)
+            if (text(node)) w.noticeEvents.push("hidden");
+          for (const node of record.addedNodes)
+            if (text(node)) w.noticeEvents.push("shown");
+        }
+      }
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      characterDataOldValue: true,
+    });
+  });
+}
+const noticeEvents = (page: Page) =>
+  page.evaluate(() => (window as unknown as SignalWindow).noticeEvents);
+async function opened(page: Page, host: Player) {
+  await page.goto(`/play/?game=${host.gameId}`);
+  await expect(page.getByText("Your move!")).toBeVisible();
+  await expect.poll(async () => (await frames(page)).length).toBeGreaterThan(0);
+}
+
+test("phone reports after its first frame and at the specified cadence", async ({
+  browser,
+}) => {
+  test.setTimeout(30000);
+  await withPrivateServer(async (url) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    try {
+      await phones.guest.addInitScript(
+        ({ gameId, secret }) =>
+          localStorage.setItem(
+            `pawnpal.friend.${gameId}`,
+            JSON.stringify({ secret, round: 1, analyses: {} }),
+          ),
+        guest,
+      );
+      const other = await phones.guest.newPage();
+      const path = `/api/friends/games/${host.gameId}/signal`;
+      const observed: {
+        request: Request;
+        start: number;
+        end?: number;
+        status?: number;
+      }[] = [];
+      page.on("request", (request) => {
+        if (
+          new URL(request.url()).pathname === path &&
+          request.method() === "POST"
+        )
+          observed.push({ request, start: Date.now() });
+      });
+      page.on("response", (response) => {
+        const item = observed.find(
+          (entry) => entry.request === response.request(),
+        );
+        if (item) {
+          item.end = Date.now();
+          item.status = response.status();
+        }
+      });
+      await Promise.all([
+        opened(page, host),
+        other.goto(`/play/?game=${host.gameId}`),
+      ]);
+      await expect
+        .poll(() => observed.filter((item) => item.end).length, {
+          timeout: 15000,
+        })
+        .toBeGreaterThanOrEqual(3);
+      expect(observed[0]!.request.postDataJSON()).toEqual({
+        secret: host.secret,
+        round: 1,
+        link: "live",
+      });
+      const firstFrameAt = await page.evaluate(
+        () => (window as unknown as SignalWindow).signalFrameTimes[0]!,
+      );
+      expect(observed[0]!.start - firstFrameAt).toBeGreaterThanOrEqual(0);
+      expect(observed[0]!.start - firstFrameAt).toBeLessThanOrEqual(2000);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as unknown as SignalWindow).signalBodies.length,
+          ),
+        )
+        .toBeGreaterThanOrEqual(3);
+      expect(
+        (
+          await page.evaluate(
+            () => (window as unknown as SignalWindow).signalBodies,
+          )
+        ).slice(0, 3),
+      ).toEqual(["", "", ""]);
+      for (const [i, item] of observed.slice(0, 3).entries()) {
+        expect(item.status).toBe(204);
+        if (i) {
+          const data = item.request.postDataJSON();
+          expect(data).toEqual({
+            secret: host.secret,
+            round: 1,
+            link: "live",
+            rttMs: expect.any(Number),
+          });
+          expect(Number.isInteger(data.rttMs)).toBe(true);
+          expect(data.rttMs).toBeGreaterThanOrEqual(0);
+          expect(data.rttMs).toBeLessThanOrEqual(60000);
+          const delta = item.start - observed[i - 1]!.start;
+          expect(delta).toBeGreaterThanOrEqual(5000);
+          const latency = observed[i - 1]!.end! - observed[i - 1]!.start;
+          // Owner decision on issue #64: allow for browser drift of the 1 s tick.
+          const TIMER_DRIFT_TOLERANCE_MS = 50;
+          expect(delta).toBeLessThanOrEqual(
+            5000 + latency + 1000 + TIMER_DRIFT_TOLERANCE_MS,
+          );
+          expect(delta).toBeLessThanOrEqual(6500);
+        }
+      }
+    } finally {
+      await phones.close();
+    }
+  });
+});
+
+test("friend signal shows good, measuring, delay and slow", async ({
+  browser,
+}) => {
+  await withPrivateServer(async (url) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    try {
+      await opened(page, host);
+      await signal(phones.guest.request, guest, { link: "live" });
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good", {
+        timeout: 3000,
+      });
+      const button = indicator(page).getByRole("button", {
+        name: "Owl's connection is good",
+      });
+      await button.click();
+      await expect(indicator(page)).toContainText("Measuring...");
+      await button.click();
+      await expect(indicator(page).locator(".pp-signal__label")).toHaveCount(0);
+      for (const rttMs of [320, 999, 1000]) {
+        await signal(phones.guest.request, guest, { link: "live", rttMs });
+        await expect
+          .poll(async () => (await frames(page)).at(-1)?.otherSignal?.rttMs)
+          .toBe(rttMs);
+        await expect(indicator(page)).toHaveAttribute(
+          "data-signal",
+          rttMs === 1000 ? "slow" : "good",
+        );
+        if (rttMs === 320) {
+          await button.click();
+          await expect(indicator(page)).toContainText("320 ms");
+          await button.click();
+        }
+      }
+      await indicator(page)
+        .getByRole("button", { name: "Owl's connection is slow" })
+        .click();
+      await expect(indicator(page)).toContainText("1000 ms");
+    } finally {
+      await phones.close();
+    }
+  });
+});
+
+test("same-time stream frames update the friend signal", async ({
+  browser,
+}) => {
+  await withPrivateServer(async (url) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    try {
+      await freezeClock(phones.host.request, host.gameId);
+      await opened(page, host);
+      await signal(phones.guest.request, guest, { link: "live", rttMs: 300 });
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good");
+      for (const link of ["recovering", "live"] as const) {
+        let count = (await frames(page)).length;
+        await advanceClock(phones.host.request, host.gameId, 1);
+        const clock = await nextFrame(page, count);
+        count = (await frames(page)).length;
+        await signal(phones.guest.request, guest, {
+          link,
+          ...(link === "live" ? { rttMs: 300 } : {}),
+        });
+        const changed = await nextFrame(page, count);
+        expect(changed.version).toBe(clock.version);
+        expect(changed.serverTime).toBe(clock.serverTime);
+        expect(changed.otherSignal?.link).toBe(link);
+        await expect(indicator(page)).toHaveAttribute(
+          "data-signal",
+          link === "live" ? "good" : "reconnecting",
+        );
+      }
+    } finally {
+      await phones.close();
+    }
+  });
+});
+
+test("friend recovering closes the delay label", async ({ browser }) => {
+  await withPrivateServer(async (url) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    try {
+      await opened(page, host);
+      await signal(phones.guest.request, guest, { link: "live", rttMs: 300 });
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good");
+      await indicator(page).getByRole("button").click();
+      await expect(indicator(page)).toContainText("300 ms");
+      await signal(phones.guest.request, guest, {
+        link: "recovering",
+        rttMs: 50,
+      });
+      await expect(indicator(page)).toHaveAttribute(
+        "data-signal",
+        "reconnecting",
+      );
+      await expect(indicator(page).locator(".pp-signal__label")).toHaveCount(0);
+      await indicator(page)
+        .getByRole("button", { name: "Owl is reconnecting" })
+        .click();
+      await expect(indicator(page)).toContainText("Reconnecting...");
+    } finally {
+      await phones.close();
+    }
+  });
+});
+
+test("retired reports stay quiet, record the timeout floor and never reach the relay", async ({
+  browser,
+}) => {
+  test.setTimeout(90000);
+  await withAuditedServer(async (url, visits) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    let releaseA = () => {};
+    let releaseB = () => {};
+    let releaseLast = () => {};
+    const gateA = new Promise<void>((r) => {
+      releaseA = r;
+    });
+    const gateB = new Promise<void>((r) => {
+      releaseB = r;
+    });
+    const gateLast = new Promise<void>((r) => {
+      releaseLast = r;
+    });
+    const held: Request[] = [];
+    const starts: number[] = [];
+    const failures = new Map<Request, number>();
+    const finished: Promise<void>[] = [];
+    try {
+      const path = `/api/friends/games/${host.gameId}/signal`;
+      const first = page.waitForResponse(
+        (r) => new URL(r.url()).pathname === path && r.status() === 204,
+      );
+      await opened(page, host);
+      await first;
+      const second = await page.waitForResponse(
+        (r) => new URL(r.url()).pathname === path && r.status() === 204,
+      );
+      const firstSample = second.request().postDataJSON().rttMs;
+      const baseline = visits("POST", path);
+      await recordNotice(page);
+      page.on("requestfailed", (request) => failures.set(request, Date.now()));
+      await page.route(
+        (url) => url.pathname === path,
+        async (route) => {
+          const index = held.push(route.request()) - 1;
+          starts.push(Date.now());
+          let done = () => {};
+          finished.push(
+            new Promise<void>((r) => {
+              done = r;
+            }),
+          );
+          await (index < 3 ? gateA : index === 3 ? gateB : gateLast);
+          try {
+            await route.continue();
+          } catch {
+            // The browser may reject continuation after aborting the request.
+          } finally {
+            done();
+          }
+        },
+      );
+      await expect
+        .poll(() => held.length, { timeout: 35000 })
+        .toBeGreaterThanOrEqual(1);
+      const initial = held[0]!.postDataJSON().rttMs;
+      expect(initial).toBeLessThan(5000);
+      await playMove(page, "e2e4");
+      await expect
+        .poll(() => held.length, { timeout: 35000 })
+        .toBeGreaterThanOrEqual(4);
+      for (const request of held.slice(0, 3))
+        await expect
+          .poll(() => request.failure()?.errorText)
+          .toMatch(/abort|cancel/i);
+      for (const [index, request] of held.slice(0, 3).entries()) {
+        await expect.poll(() => failures.has(request)).toBe(true);
+        const retiredAt = failures.get(request)!;
+        expect(retiredAt - starts[index]!).toBeGreaterThanOrEqual(4900);
+        expect(retiredAt - starts[index]!).toBeLessThan(6500);
+        expect(starts[index + 1]! - retiredAt).toBeGreaterThanOrEqual(0);
+        expect(starts[index + 1]! - retiredAt).toBeLessThan(2500);
+      }
+      const values = held.map((request) => request.postDataJSON().rttMs);
+      expect(values[1]).toBeGreaterThanOrEqual(values[0]);
+      expect(values[0]).toBeLessThanOrEqual(firstSample);
+      expect(values[1]).toBeGreaterThanOrEqual(firstSample);
+      expect([values[0], values[1]]).toContain(firstSample);
+      expect(values[1]).toBeLessThan(5000);
+      expect(values[2]).toBe(5000);
+      expect(values[3]).toBe(5000);
+      expect(
+        await page.getByText("Reconnecting...", { exact: true }).count(),
+      ).toBe(0);
+      expect(await noticeEvents(page)).not.toContain("shown");
+      releaseA();
+      await Promise.all(finished.slice(0, 3));
+      const barrier = "/api/friends/dev/ready";
+      const count = visits("GET", barrier);
+      await phones.host.request.get(barrier);
+      await expect.poll(() => visits("GET", barrier)).toBe(count + 1);
+      expect(visits("POST", path)).toBe(baseline);
+      const response = page.waitForResponse(
+        (r) => new URL(r.url()).pathname === path && r.status() === 204,
+      );
+      expect(Date.now() - starts[3]!).toBeLessThan(5000);
+      releaseB();
+      await response;
+      await expect.poll(() => visits("POST", path)).toBe(baseline + 1);
+      expect(
+        (await gameView(phones.guest.request, guest)).otherSignal,
+      ).toMatchObject({ rttMs: 5000, link: "live" });
+      await expect
+        .poll(() => held.length, { timeout: 8000 })
+        .toBeGreaterThanOrEqual(5);
+      await resign(phones.guest.request, guest, 1);
+      await expect(
+        page.getByRole("button", { name: "Play again" }),
+      ).toBeVisible();
+      const resultAt = Date.now();
+      await expect
+        .poll(() => held[4]?.failure()?.errorText, { timeout: 2000 })
+        .toMatch(/abort|cancel/i);
+      await expect.poll(() => failures.has(held[4]!)).toBe(true);
+      expect(failures.get(held[4]!)! - starts[4]!).toBeLessThan(5000);
+      expect(failures.get(held[4]!)! - resultAt).toBeLessThan(2000);
+      expect(await noticeEvents(page)).not.toContain("shown");
+    } finally {
+      releaseA();
+      releaseB();
+      releaseLast();
+      await phones.close();
+    }
+  });
+});
+
+test("friend signal ages at twelve seconds and disappears on expiry", async ({
+  browser,
+}) => {
+  await withPrivateServer(async (url) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    try {
+      await freezeClock(phones.host.request, host.gameId);
+      await opened(page, host);
+      await signal(phones.guest.request, guest, { link: "live", rttMs: 300 });
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good");
+      await indicator(page).getByRole("button").click();
+      await expect(indicator(page)).toContainText("300 ms");
+      let count = (await frames(page)).length;
+      await advanceClock(phones.host.request, host.gameId, 12000);
+      let view = await nextFrame(page, count);
+      expect(view.serverTime - view.otherSignal!.at).toBe(12000);
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good");
+      count = (await frames(page)).length;
+      await advanceClock(phones.host.request, host.gameId, 1);
+      view = await nextFrame(page, count);
+      expect(view.serverTime - view.otherSignal!.at).toBe(12001);
+      await expect(indicator(page)).toHaveAttribute(
+        "data-signal",
+        "reconnecting",
+      );
+      await expect(indicator(page).locator(".pp-signal__label")).toHaveCount(0);
+      await indicator(page)
+        .getByRole("button", { name: "Owl is reconnecting" })
+        .click();
+      await expect(indicator(page)).toContainText("Reconnecting...");
+      await signal(phones.guest.request, guest, { link: "live", rttMs: 300 });
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good");
+    } finally {
+      await phones.close();
+    }
+  });
+  await withPrivateServer(async (url) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    try {
+      await freezeClock(phones.host.request, host.gameId);
+      await opened(page, host);
+      await signal(phones.guest.request, guest, { link: "live", rttMs: 300 });
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good");
+      await advanceClock(phones.host.request, host.gameId, 150000);
+      await playMove(page, "e2e4");
+      await move(phones.guest.request, guest, 1, 1, "e7e5");
+      let count = (await frames(page)).length;
+      await advanceClock(phones.host.request, host.gameId, 149999);
+      let view = await nextFrame(page, count);
+      expect(view.serverTime - view.otherSignal!.at).toBe(299999);
+      await expect(indicator(page)).toHaveAttribute(
+        "data-signal",
+        "reconnecting",
+      );
+      count = (await frames(page)).length;
+      await advanceClock(phones.host.request, host.gameId, 1);
+      view = await nextFrame(page, count);
+      expect(view.otherSignal).toBeUndefined();
+      await expect(indicator(page)).toHaveCount(0);
+      await expect(page.getByText("Your move!")).toBeVisible();
+    } finally {
+      await phones.close();
+    }
+  });
+});
+
+test("a reloaded board waits for its stream to seed the signal", async ({
+  browser,
+}) => {
+  await withPrivateServer(async (url) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    try {
+      await resign(phones.guest.request, guest, 1);
+      await rematch(phones.host.request, host, 1);
+      await rematch(phones.guest.request, guest, 1);
+      await signal(phones.guest.request, guest, {
+        round: 2,
+        link: "live",
+        rttMs: 450,
+      });
+      await page.route("**/api/friends/games/*/events?*", async (route) => {
+        await gate;
+        await route.continue().catch(() => undefined);
+      });
+      const answer = page.waitForResponse(
+        (r) =>
+          r.request().method() === "GET" &&
+          new URL(r.url()).pathname === `/api/friends/games/${host.gameId}`,
+      );
+      await page.goto(`/play/?game=${host.gameId}`);
+      expect((await (await answer).json()).otherSignal.rttMs).toBe(450);
+      await expect(page.getByText("Owl is thinking...")).toBeVisible();
+      expect(await indicator(page).count()).toBe(0);
+      expect(
+        await page.getByText("Reconnecting...", { exact: true }).count(),
+      ).toBe(0);
+      release();
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good", {
+        timeout: 2000,
+      });
+      await indicator(page).getByRole("button").click();
+      await expect(indicator(page)).toContainText("450 ms");
+    } finally {
+      release();
+      await phones.close();
+    }
+  });
+});
+
+test("a newer round action clears the signal until the reopened stream", async ({
+  browser,
+}) => {
+  await withPrivateServer(async (url) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    let release = () => {};
+    let seen = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const held = new Promise<void>((r) => {
+      seen = r;
+    });
+    try {
+      await opened(page, host);
+      await signal(phones.guest.request, guest, { link: "live", rttMs: 300 });
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good");
+      await indicator(page).getByRole("button").click();
+      await expect(indicator(page)).toContainText("300 ms");
+      await page.route(
+        (url) => url.pathname === `/api/friends/games/${host.gameId}`,
+        async (route) => {
+          if (route.request().method() !== "GET") return route.continue();
+          seen();
+          await gate;
+          await route.continue().catch(() => undefined);
+        },
+      );
+      expect(
+        (
+          await phones.host.request.post("/api/friends/dev/close-streams", {
+            data: { gameId: host.gameId },
+          })
+        ).status(),
+      ).toBe(200);
+      await held;
+      await expect(indicator(page)).toContainText("300 ms");
+      await page.getByRole("button", { name: "Give up", exact: true }).click();
+      await page.getByRole("button", { name: "Yes, give up" }).click();
+      await expect(
+        page.getByRole("button", { name: "Play again" }),
+      ).toBeVisible();
+      await rematch(phones.guest.request, guest, 1);
+      await page.getByRole("button", { name: "Play again" }).click();
+      await expect(page.getByText("Owl is thinking...")).toBeVisible();
+      expect(await indicator(page).count()).toBe(0);
+      expect(
+        await page.getByText("Reconnecting...", { exact: true }).count(),
+      ).toBe(0);
+      await signal(phones.guest.request, guest, {
+        round: 2,
+        link: "live",
+        rttMs: 450,
+      });
+      release();
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good", {
+        timeout: 2000,
+      });
+      await indicator(page).getByRole("button").click();
+      await expect(indicator(page)).toContainText("450 ms");
+      const wrong = await signal(phones.guest.request, guest, {
+        round: 1,
+        link: "live",
+      });
+      expect(wrong.status()).toBe(409);
+      expect(await wrong.json()).toEqual({ error: "conflict" });
+      await expect(indicator(page)).toContainText("450 ms");
+    } finally {
+      release();
+      await phones.close();
+    }
+  });
+});
+
+test("own stream recovery reports recovering without clearing its notice", async ({
+  browser,
+}) => {
+  test.setTimeout(40000);
+  await withPrivateServer(async (url) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    let releaseReport = () => {};
+    const reportGate = new Promise<void>((r) => {
+      releaseReport = r;
+    });
+    let refresh: ReturnType<typeof setInterval> | undefined;
+    try {
+      const path = `/api/friends/games/${host.gameId}/signal`;
+      const first = page.waitForRequest(
+        (r) =>
+          new URL(r.url()).pathname === path &&
+          r.postDataJSON().link === "live",
+      );
+      await opened(page, host);
+      await first;
+      await signal(phones.guest.request, guest, { link: "live", rttMs: 300 });
+      refresh = setInterval(
+        () =>
+          void signal(phones.guest.request, guest, {
+            link: "live",
+            rttMs: 300,
+          }),
+        4000,
+      );
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good");
+      await recordNotice(page);
+      const observedReports: { request: Request; at: number }[] = [];
+      page.on("request", (request) => {
+        if (
+          new URL(request.url()).pathname === path &&
+          request.method() === "POST"
+        )
+          observedReports.push({ request, at: Date.now() });
+      });
+      let navigations = 0;
+      page.on("framenavigated", (frame) => {
+        if (frame === page.mainFrame()) navigations++;
+      });
+      const baseline = navigations;
+      await page.route("**/api/friends/games/*/events?*", async (route) => {
+        await gate;
+        await route.continue().catch(() => undefined);
+      });
+      expect(
+        (
+          await phones.host.request.post("/api/friends/dev/close-streams", {
+            data: { gameId: host.gameId },
+          })
+        ).status(),
+      ).toBe(200);
+      await expect(
+        page.getByText("Reconnecting...", { exact: true }),
+      ).toBeVisible({ timeout: 7000 });
+      const noticeAt = Date.now();
+      expect(await indicator(page).count()).toBe(0);
+      await page.route(
+        (url) => url.pathname === path,
+        async (route) => {
+          await reportGate;
+          await route.continue().catch(() => undefined);
+        },
+      );
+      const report = page.waitForRequest(
+        (r) =>
+          new URL(r.url()).pathname === path &&
+          r.method() === "POST" &&
+          r.postDataJSON().link === "recovering",
+        { timeout: 8000 },
+      );
+      await tick(page, 6000);
+      expect(
+        await page.getByText("Reconnecting...", { exact: true }).isVisible(),
+      ).toBe(true);
+      expect(await noticeEvents(page)).not.toContain("hidden");
+      await tick(page, 1000);
+      const sent = await report;
+      expect(
+        observedReports.find((entry) => entry.request === sent)!.at - noticeAt,
+      ).toBeLessThan(8000);
+      expect(sent.postDataJSON().link).toBe("recovering");
+      expect(
+        await page.getByText("Reconnecting...", { exact: true }).isVisible(),
+      ).toBe(true);
+      const response = page.waitForResponse((r) => r.request() === sent);
+      releaseReport();
+      expect((await response).status()).toBe(204);
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      expect(
+        await page.getByText("Reconnecting...", { exact: true }).isVisible(),
+      ).toBe(true);
+      expect(
+        (await gameView(phones.guest.request, guest)).otherSignal?.link,
+      ).toBe("recovering");
+      const afterAnswer = page.waitForRequest(
+        (r) =>
+          new URL(r.url()).pathname === path &&
+          r !== sent &&
+          r.method() === "POST",
+        { timeout: 2000 },
+      );
+      await tick(page, 6000);
+      const nextReport = await afterAnswer;
+      expect(nextReport.postDataJSON().link).toBe("recovering");
+      expect(
+        await page.getByText("Reconnecting...", { exact: true }).isVisible(),
+      ).toBe(true);
+      expect(await noticeEvents(page)).toContain("shown");
+      expect(await noticeEvents(page)).not.toContain("hidden");
+      release();
+      await expect(
+        page.getByText("Reconnecting...", { exact: true }),
+      ).toHaveCount(0, { timeout: 1000 });
+      await expect(indicator(page)).toHaveAttribute("data-signal", "good", {
+        timeout: 1000,
+      });
+      const live = page.waitForResponse(
+        (r) =>
+          new URL(r.url()).pathname === path &&
+          r.request().postDataJSON().link === "live" &&
+          r.status() === 204,
+        { timeout: 7000 },
+      );
+      await tick(page, 6000);
+      await tick(page, 1000);
+      await live;
+      expect(
+        (await gameView(phones.guest.request, guest)).otherSignal?.link,
+      ).toBe("live");
+      expect(navigations).toBe(baseline);
+    } finally {
+      if (refresh) clearInterval(refresh);
+      releaseReport();
+      release();
+      await phones.close();
+    }
+  });
+});
+
+test("a healthy reload only requests state, stream and signal reports", async ({
+  browser,
+}) => {
+  await withPrivateServer(async (url) => {
+    const { phones, host, page } = await browserGame(browser, url);
+    try {
+      const requests: { request: Request; at: number }[] = [];
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname.startsWith("/api/"))
+          requests.push({ request, at: Date.now() });
+      });
+      const startedAt = Date.now();
+      await opened(page, host);
+      await page.waitForTimeout(Math.max(0, startedAt + 7000 - Date.now()));
+      const captured = requests
+        .filter((item) => item.at <= startedAt + 7000)
+        .map((item) => item.request);
+      expect(
+        captured.filter((r) => new URL(r.url()).pathname.endsWith("/signal"))
+          .length,
+      ).toBeGreaterThan(0);
+      const base = `/api/friends/games/${host.gameId}`;
+      expect(
+        captured
+          .slice(0, 2)
+          .map((r) => [r.method(), new URL(r.url()).pathname]),
+      ).toEqual([
+        ["GET", base],
+        ["GET", `${base}/events`],
+      ]);
+      for (const request of captured.slice(2)) {
+        expect(request.method()).toBe("POST");
+        expect(new URL(request.url()).pathname).toBe(`${base}/signal`);
+        expect(Object.keys(request.postDataJSON()).sort()).toEqual(
+          expect.arrayContaining(["link", "round", "secret"]),
+        );
+        expect(
+          Object.keys(request.postDataJSON()).every((key) =>
+            ["secret", "round", "link", "rttMs"].includes(key),
+          ),
+        ).toBe(true);
+      }
+    } finally {
+      await phones.close();
+    }
+  });
+});
+
+test("friend game request bodies contain only the permitted fields", async ({
+  browser,
+}) => {
+  await withPrivateServer(async (url) => {
+    const { phones, host, guest, page } = await browserGame(browser, url);
+    const requests: Request[] = [];
+    phones.host.on("request", (request) => requests.push(request));
+    phones.guest.on("request", (request) => requests.push(request));
+    try {
+      await phones.guest.addInitScript(
+        ({ gameId, secret }) =>
+          localStorage.setItem(
+            `pawnpal.friend.${gameId}`,
+            JSON.stringify({ secret, round: 1, analyses: {} }),
+          ),
+        guest,
+      );
+      const other = await phones.guest.newPage();
+      const firstSignal = page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/signal") && response.status() === 204,
+      );
+      await Promise.all([
+        opened(page, host),
+        other.goto(`/play/?game=${host.gameId}`),
+      ]);
+      await firstSignal;
+      await page.getByRole("button", { name: "½ Offer a draw" }).click();
+      await playMove(page, "e2e4");
+      await expect(other.getByText("Fox offers a draw")).toBeVisible();
+      await other.getByRole("button", { name: "Keep playing" }).click();
+      await playMove(other, "e7e5");
+      await expect(page.getByText("Your move!")).toBeVisible();
+      await page.getByRole("button", { name: "Give up", exact: true }).click();
+      await page.getByRole("button", { name: "Yes, give up" }).click();
+      await expect(
+        page.getByRole("heading", { name: "You gave up" }),
+      ).toBeVisible();
+      const allowed: Record<string, string[]> = {
+        signal: ["secret", "round", "link", "rttMs"],
+        moves: ["secret", "round", "ply", "uci"],
+        draw: ["secret", "round", "ply", "action"],
+        resign: ["secret", "round"],
+      };
+      const posts = requests.filter(
+        (request) =>
+          request.method() === "POST" &&
+          new URL(request.url()).pathname.startsWith("/api/"),
+      );
+      expect(posts.some((request) => request.url().endsWith("/moves"))).toBe(
+        true,
+      );
+      expect(posts.some((request) => request.url().endsWith("/signal"))).toBe(
+        true,
+      );
+      expect(posts.some((request) => request.url().endsWith("/draw"))).toBe(
+        true,
+      );
+      expect(posts.some((request) => request.url().endsWith("/resign"))).toBe(
+        true,
+      );
+      for (const request of posts) {
+        const route = new URL(request.url()).pathname.split("/").at(-1)!;
+        expect(allowed[route], `Unexpected POST ${route}`).toBeDefined();
+        const keys = Object.keys(request.postDataJSON());
+        expect(keys.every((key) => allowed[route]!.includes(key))).toBe(true);
+        expect(keys).toEqual(expect.arrayContaining(["secret", "round"]));
+      }
+    } finally {
+      await phones.close();
+    }
+  });
 });

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
 import {
   expect,
   type APIRequestContext,
@@ -192,6 +193,64 @@ export async function withPrivateServer<T>(
     await stopServer(child, "SIGTERM");
   }
 }
+// Record requests at the real relay, including requests from both browser and API clients.
+export async function withAuditedServer(
+  run: (
+    url: string,
+    visits: (method: string, path: string) => number,
+  ) => Promise<void>,
+) {
+  const audit = `import { Server } from "node:http";
+const emit = Server.prototype.emit;
+Server.prototype.emit = function(event, ...args) {
+  if (event === "request" && args[0]?.url?.startsWith("/api/friends/"))
+    console.log("AUDIT " + args[0].method + " " + args[0].url.split("?")[0]);
+  return emit.call(this, event, ...args);
+};`;
+  const child = spawn(process.execPath, [
+    "--import",
+    `data:text/javascript,${encodeURIComponent(audit)}`,
+    "scripts/serve-friends.mjs",
+    "site-dist",
+    "--port",
+    "0",
+  ]);
+  const lines: string[] = [];
+  const output = createInterface({ input: child.stdout });
+  let stderr = "";
+  child.stderr.setEncoding("utf8").on("data", (data: string) => {
+    stderr += data;
+  });
+  try {
+    const url = await new Promise<string>((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error(`Friend server did not start: ${stderr}`)),
+        10_000,
+      );
+      child.once("error", reject);
+      child.once("exit", (code) =>
+        reject(new Error(`Friend server exited: ${code} ${stderr}`)),
+      );
+      output.on("line", (line) => {
+        if (line.startsWith("AUDIT ")) lines.push(line.slice(6));
+        const match = / at (http:\/\/127\.0\.0\.1:\d+)/.exec(line);
+        if (match?.[1]) {
+          clearTimeout(timeout);
+          resolve(match[1]);
+        }
+      });
+    });
+    await run(
+      url,
+      (method, path) =>
+        lines.filter((line) => line === `${method} ${path}`).length,
+    );
+  } finally {
+    output.close();
+    await stopServer(child, "SIGTERM");
+  }
+}
+
 export const checkmateMoves = ["f2f3", "e7e5", "g2g4", "d8h4"];
 export const ruleDrawMoves = [
   "g1f3",

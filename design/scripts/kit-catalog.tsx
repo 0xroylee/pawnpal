@@ -140,6 +140,7 @@ export const categories: Category[] = [
           ["label", "string", "required", "Accessible name."],
           ["onPress", "() => void", "none", "Runs when pressed."],
           ["disabled", "boolean", "false", "Disables the button."],
+          ["pressed", "boolean", "none", "Sets aria-pressed for a toggle button."],
           ["className", "string", "none", "Additional classes."],
           ["children", "ReactNode", "required", "An icon marked aria-hidden."],
         ]),

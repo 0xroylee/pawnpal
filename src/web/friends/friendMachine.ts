@@ -1,7 +1,18 @@
 import { Chess } from "chess.js";
 import type { MoveAnalysis } from "../../shared/coach/types.js";
-import type { Animal, GameView } from "../../shared/friends/types.js";
+import {
+  SIGNAL_RTT_MAX_MS,
+  type Animal,
+  type GameView,
+  type SignalReport,
+} from "../../shared/friends/types.js";
 import type { FriendsError } from "./client.js";
+import {
+  SIGNAL_LIVE_MS,
+  SIGNAL_REPORT_MS,
+  SIGNAL_RETIRE_MS,
+} from "./signal.js";
+import { friendSignal, type FriendSignal } from "./signal.js";
 
 export type SavedGame = {
   secret: string;
@@ -43,6 +54,15 @@ type Resign =
 type Rematch =
   | { kind: "idle" | "waiting" | "received" }
   | (Request & { kind: "asking" | "starting"; round: number });
+type Signal = {
+  samples: number[];
+  lastStreamAt?: number;
+  friend?: SignalReport;
+} & (
+  | { phase: "waiting"; by: number }
+  | { phase: "idle"; nextAt: number }
+  | { phase: "pending"; req: number; sentAt: number }
+);
 type Game = {
   kind: "game";
   creds: Credentials;
@@ -50,6 +70,7 @@ type Game = {
   view?: GameView;
   link: Link;
   contactAt: number;
+  signal: Signal;
   move: Move;
   clock: Clock;
   draw: DrawOffer;
@@ -109,6 +130,15 @@ export type Effect =
       secret: string;
     }
   | { kind: "request"; req: number; request: "state"; creds: Credentials }
+  | {
+      kind: "request";
+      req: number;
+      request: "signal";
+      creds: Credentials;
+      round: number;
+      link: "live" | "recovering";
+      rttMs?: number;
+    }
   | {
       kind: "request";
       req: number;
@@ -189,6 +219,7 @@ export type Response =
   | { kind: "lookup"; hostAnimal: Animal }
   | { kind: "joined"; gameId: string; secret: string; view: GameView }
   | { kind: "cancelled" }
+  | { kind: "signalled" }
   | { kind: "view"; view: GameView }
   | { kind: "error"; error: FriendsError };
 
@@ -231,6 +262,7 @@ export function initial(
         session: 1,
         link: { kind: "recovering", req: 1, contactBy: now + 5000 },
         contactAt: now,
+        signal: { phase: "waiting", by: now + SIGNAL_REPORT_MS, samples: [] },
         move: { kind: "idle" },
         clock: { kind: "off" },
         draw: { kind: "idle" },
@@ -278,6 +310,7 @@ function begin(
         session,
         link: { kind: "stream" },
         contactAt: now,
+        signal: { phase: "waiting", by: now + SIGNAL_REPORT_MS, samples: [] },
         move: { kind: "idle" },
         clock: clockSample(view, now),
         draw: drawSample(view),
@@ -328,7 +361,37 @@ function clockSample(view: GameView, now: number): Clock {
   const deadline = now + view.deadlineAt - view.serverTime;
   return { kind: "running", deadline, retryAt: deadline + 2000 };
 }
-function accept(m: Machine, game: Game, view: GameView, now: number): Result {
+function signalData(signal: Signal) {
+  return {
+    samples: signal.samples,
+    ...(signal.lastStreamAt === undefined
+      ? {}
+      : { lastStreamAt: signal.lastStreamAt }),
+    ...(signal.friend === undefined ? {} : { friend: signal.friend }),
+  };
+}
+function waitingSignal(
+  signal: Signal,
+  now: number,
+  clearFriend = false,
+): Signal {
+  return {
+    phase: "waiting",
+    by: now + SIGNAL_REPORT_MS,
+    samples: signal.samples,
+    ...(signal.lastStreamAt === undefined
+      ? {}
+      : { lastStreamAt: signal.lastStreamAt }),
+    ...(!clearFriend && signal.friend ? { friend: signal.friend } : {}),
+  };
+}
+function accept(
+  m: Machine,
+  game: Game,
+  view: GameView,
+  now: number,
+  stream = false,
+): Result {
   const overdue = (move: Move, rematch: Rematch = game.rematch) =>
     Boolean(
       (game.cancel && now >= game.cancel.contactBy) ||
@@ -355,6 +418,14 @@ function accept(m: Machine, game: Game, view: GameView, now: number): Result {
       },
       effects: [],
     };
+  let signal = game.signal;
+  if (previous && view.round > previous.round)
+    signal = waitingSignal(signal, now, true);
+  else if (view.status !== "playing" && previous?.status === "playing")
+    signal = waitingSignal(signal, now);
+  if (stream)
+    signal = { ...signal, friend: view.otherSignal, lastStreamAt: now };
+  game = { ...game, signal };
   if (previous && view.version === previous.version) {
     if (view.serverTime <= previous.serverTime)
       return {
@@ -463,6 +534,7 @@ function gone(m: Machine, state: Game): Result {
       state: {
         ...state,
         link: { kind: "goneWithView" },
+        signal: waitingSignal(state.signal, m.now),
         move: { kind: "terminal" },
         clock: { kind: "off" },
         draw: { kind: "idle" },
@@ -497,6 +569,7 @@ function requests(state: State): number[] {
   if (state.kind !== "game") return [];
   return [
     ...(state.link.kind === "recovering" ? [state.link.req] : []),
+    ...(state.signal.phase === "pending" ? [state.signal.req] : []),
     ...(state.move.kind === "pending" ? [state.move.req] : []),
     ...(state.cancel ? [state.cancel.req] : []),
     ...(state.clock.kind === "checking" ? [state.clock.req] : []),
@@ -511,12 +584,85 @@ function requests(state: State): number[] {
 }
 
 export function step(m: Machine, event: Event): Result {
-  const result = transition(m, event);
+  let result = transition(m, event);
+  if (event.type === "tick") result = reportTick(result, event.now);
   const remaining = new Set(requests(result.m.state));
   const retired: Effect[] = requests(m.state)
     .filter((req) => !remaining.has(req))
     .map((req) => ({ kind: "retire", req }));
   return { ...result, effects: [...retired, ...result.effects] };
+}
+
+function reportTick(result: Result, now: number): Result {
+  const { m } = result;
+  const game = m.state;
+  if (
+    game.kind !== "game" ||
+    game.view?.status !== "playing" ||
+    game.link.kind === "goneWithView"
+  )
+    return result;
+  const signal = game.signal;
+  if (signal.phase === "pending") {
+    if (now < signal.sentAt + SIGNAL_RETIRE_MS) return result;
+    const samples = [...signal.samples, SIGNAL_RETIRE_MS].slice(-3);
+    return {
+      ...result,
+      m: {
+        ...m,
+        state: {
+          ...game,
+          signal: {
+            ...signalData(signal),
+            phase: "idle",
+            nextAt: now,
+            samples,
+          },
+        },
+      },
+    };
+  }
+  if (
+    signal.phase === "waiting"
+      ? signal.lastStreamAt === undefined && now < signal.by
+      : now < signal.nextAt
+  )
+    return result;
+  const sorted = [...signal.samples].sort((a, b) => a - b);
+  const sample = sorted.length === 3 ? sorted[1] : sorted[0];
+  const rttMs =
+    sample === undefined
+      ? undefined
+      : Math.min(SIGNAL_RTT_MAX_MS, Math.max(0, Math.round(sample)));
+  const link =
+    game.link.kind === "stream" &&
+    signal.lastStreamAt !== undefined &&
+    now - signal.lastStreamAt <= SIGNAL_LIVE_MS
+      ? "live"
+      : "recovering";
+  const req = m.nextReq;
+  return {
+    m: {
+      ...m,
+      nextReq: req + 1,
+      state: {
+        ...game,
+        signal: { ...signalData(signal), phase: "pending", req, sentAt: now },
+      },
+    },
+    effects: [
+      ...result.effects,
+      {
+        kind: "request",
+        request: "signal",
+        req,
+        creds: game.creds,
+        round: game.view.round,
+        link,
+        ...(rttMs === undefined ? {} : { rttMs }),
+      },
+    ],
+  };
 }
 
 function transition(m: Machine, event: Event): Result {
@@ -883,7 +1029,7 @@ function transition(m: Machine, event: Event): Result {
     state.session === event.session &&
     state.link.kind !== "goneWithView"
   )
-    return accept(m, state, event.view, event.now);
+    return accept(m, state, event.view, event.now, true);
   if (event.type === "tick") {
     const deadlines: number[] = [];
     if ("contactBy" in state) deadlines.push(state.contactBy);
@@ -1044,6 +1190,31 @@ function transition(m: Machine, event: Event): Result {
   }
   if (state.kind === "game") {
     if (
+      state.signal.phase === "pending" &&
+      state.signal.req === event.req &&
+      (result.kind === "signalled" || result.kind === "error")
+    ) {
+      const samples =
+        result.kind === "signalled"
+          ? [...state.signal.samples, event.now - state.signal.sentAt].slice(-3)
+          : state.signal.samples;
+      return {
+        m: {
+          ...m,
+          state: {
+            ...state,
+            signal: {
+              ...signalData(state.signal),
+              phase: "idle",
+              nextAt: event.now + SIGNAL_REPORT_MS,
+              samples,
+            },
+          },
+        },
+        effects: [],
+      };
+    }
+    if (
       (state.rematch.kind === "asking" || state.rematch.kind === "starting") &&
       state.rematch.req === event.req
     ) {
@@ -1138,7 +1309,15 @@ function transition(m: Machine, event: Event): Result {
       if (result.kind === "view") {
         const accepted = accept(
           m,
-          { ...state, link: { kind: "stream" } },
+          {
+            ...state,
+            link: { kind: "stream" },
+            signal: {
+              ...state.signal,
+              friend: undefined,
+              lastStreamAt: undefined,
+            },
+          },
           result.view,
           event.now,
         );
@@ -1220,6 +1399,7 @@ export type Screen =
   | {
       kind: "playing";
       view: GameView;
+      signal?: FriendSignal;
       optimisticFen?: string;
       gone: boolean;
       reconnecting: boolean;
@@ -1288,6 +1468,7 @@ export function screen(m: Machine): Screen {
       return {
         kind: "playing",
         view: s.view,
+        signal: friendSignal(s, m),
         optimisticFen:
           s.move.kind === "pending" ? s.move.optimisticFen : undefined,
         gone: s.link.kind === "goneWithView",
