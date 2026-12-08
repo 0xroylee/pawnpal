@@ -60,6 +60,9 @@ import { Pip } from "./screens/Pip.js";
 import { SetupScreen } from "./screens/SetupScreen.js";
 import { levelSuggestionText } from "./screens/levelSuggestion.js";
 import { t } from "./i18n/t.js";
+import { safeStorage } from "./safeStorage.js";
+import { useLocale } from "./i18n/useLocale.js";
+import { LocalePicker } from "./screens/LocalePicker.js";
 import { backend, type BrainStatus } from "./backend/index.js";
 
 const guestLevelKey = "pawnpal.level";
@@ -249,6 +252,7 @@ function FriendEntry({
 }
 
 function AppContent() {
+  const locale = useLocale();
   const [friendOpen, setFriendOpen] = useState(() => {
     if (!backend.capabilities.friends) return false;
     const params = new URLSearchParams(window.location.search);
@@ -313,7 +317,7 @@ function AppContent() {
           typeof window.AudioContext === "function"
             ? () => new window.AudioContext() as unknown as AudioContextLike
             : undefined,
-        storage: window.localStorage,
+        storage: safeStorage(),
       }),
     [],
   );
@@ -571,7 +575,7 @@ function AppContent() {
   };
   const resume = () => {
     if (!profile?.activeGameId) return;
-    if (voiceOn) unlockReadAloud();
+    if (voiceOn && locale === "en") unlockReadAloud();
     void perform(async () => {
       const game = await library.getGame(profile.activeGameId!);
       if (game.status !== "active") throw new Error("Game no longer active");
@@ -618,7 +622,7 @@ function AppContent() {
   };
   const toggleVoice = () => {
     const enabled = !voiceOn;
-    if (enabled) unlockReadAloud();
+    if (enabled && locale === "en") unlockReadAloud();
     if (!profile) {
       setGuestVoice(enabled);
       try {
@@ -748,7 +752,7 @@ function AppContent() {
           }
           onBack={() => setMenu(profile.activeGameId ? "continue" : "setup")}
           onReview={async (id) => {
-            if (voiceOn) unlockReadAloud();
+            if (voiceOn && locale === "en") unlockReadAloud();
             const { state, stars } = await library.getGame(id);
             setReview({ state, stars });
           }}
@@ -792,7 +796,7 @@ function AppContent() {
           key={level}
           initialLevel={level}
           onStart={(options) => {
-            if (voiceOn) unlockReadAloud();
+            if (voiceOn && locale === "en") unlockReadAloud();
             void startGame({ ...options, player: profile });
           }}
           disabled={startingGame}
@@ -800,6 +804,7 @@ function AppContent() {
           suggestion={suggestion}
           onSuggestion={answerSuggestion}
         >
+          {!backend.capabilities.profiles && <LocalePicker />}
           {backend.capabilities.friends && (
             <div className="pp-setup__friend">
               <Button

@@ -6,6 +6,16 @@ import {
 } from "../helpers.js";
 import { expectOnlySiteRequests, recordRequests } from "./helpers.js";
 
+test("hides the language picker on the landing hero", async ({ page }) => {
+  await page.goto("/");
+  const hero = page.locator(".pp-landing__hero");
+  await expect(hero.getByRole("heading", { name: "Pawnpal" })).toBeVisible();
+  await expect(hero.getByRole("group", { name: "Language" })).toHaveCount(0);
+  await expect(
+    hero.getByRole("button", { name: "中文", exact: true }),
+  ).toHaveCount(0);
+});
+
 async function box(locator: Locator) {
   const measured = await locator.boundingBox();
   expect(measured, "the element is rendered").not.toBeNull();

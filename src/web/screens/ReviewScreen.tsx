@@ -15,6 +15,7 @@ import type { CoachMessage } from "../coach/coachState.js";
 import { selectFact } from "../coach/detectors/priority.js";
 import { renderMessage } from "../coach/templates.js";
 import { t } from "../i18n/t.js";
+import { useLocale } from "../i18n/useLocale.js";
 import { useRephrasedMessage } from "../game/useRephrasedMessage.js";
 import type { BrainStatus } from "../backend/index.js";
 import { useReadAloud } from "../sound/readAloud.js";
@@ -144,8 +145,9 @@ export function ReviewScreen({
     [analysis, kind, state.kidColor],
   );
   const message = useRephrasedMessage(note?.message, state.kidColor, brain);
+  const locale = useLocale();
   const voiceAvailable = useReadAloud(
-    voiceOn,
+    voiceOn && locale === "en",
     message?.pip !== "thinking" ? message?.text : undefined,
   );
   const fen = wholeGame
@@ -218,7 +220,7 @@ export function ReviewScreen({
             <CoachBubble
               message={message}
               speech={
-                voiceAvailable && onToggleVoice
+                locale === "en" && voiceAvailable && onToggleVoice
                   ? { enabled: voiceOn, onToggle: onToggleVoice }
                   : undefined
               }

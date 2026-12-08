@@ -17,6 +17,7 @@ import { useReadAloud } from "../sound/readAloud.js";
 import type { SaveStatus } from "../game/autosave.js";
 import { DebugPanel } from "../dev/DebugPanel.js";
 import { t, type MessageKey } from "../i18n/t.js";
+import { useLocale } from "../i18n/useLocale.js";
 import { CoachFeedback } from "./CoachFeedback.js";
 import { MoveList } from "./MoveList.js";
 import { ResultScreen } from "./ResultScreen.js";
@@ -100,6 +101,7 @@ export function GameScreen({
   onToggleVoice?: () => void;
   installHref?: string;
 }) {
+  const locale = useLocale();
   const [confirmResign, setConfirmResign] = useState(false);
   const { coach, dismiss } = useCoach(state);
   const coachMessage = useRephrasedMessage(
@@ -167,7 +169,7 @@ export function GameScreen({
     : coachMessage?.pip !== "thinking"
       ? coachMessage?.text
       : undefined;
-  const voiceAvailable = useReadAloud(voiceOn, spoken);
+  const voiceAvailable = useReadAloud(voiceOn && locale === "en", spoken);
   const kidTurn = state.phase === "kidToMove";
   const opponentThinking =
     state.phase === "opponentToMove" || state.phase === "grading";
@@ -367,7 +369,7 @@ export function GameScreen({
                       message={coachMessage}
                       onDismiss={dismissCoach}
                       speech={
-                        voiceAvailable && onToggleVoice
+                        locale === "en" && voiceAvailable && onToggleVoice
                           ? { enabled: voiceOn, onToggle: onToggleVoice }
                           : undefined
                       }

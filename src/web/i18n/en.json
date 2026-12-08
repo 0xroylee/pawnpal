@@ -397,5 +397,8 @@
   "site.credits.license": "GPL-3.0 license",
   "site.credits.notices": "Third-party notices",
   "site.credits.horseyLicense": "Horsey piece license",
-  "site.credits.nunito": "Nunito font license"
+  "site.credits.nunito": "Nunito font license",
+  "locale.pick": "Language",
+  "locale.en": "EN",
+  "locale.zh-Hans": "中文"
 }

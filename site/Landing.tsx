@@ -3,6 +3,8 @@ import { Check, Copy, Play } from "lucide-react";
 import { t, type MessageKey } from "../src/web/i18n/t.js";
 import { Button, ButtonGroup } from "../src/web/ui/index.js";
 import { Pip } from "../src/web/screens/Pip.js";
+import { LocalePicker } from "../src/web/screens/LocalePicker.js";
+import { useLocale } from "../src/web/i18n/useLocale.js";
 
 const installCommand = "npx pawnpal";
 const repositoryUrl = "https://github.com/0xroylee/pawnpal";
@@ -30,6 +32,7 @@ const licenses: Array<{ href: string; label: MessageKey }> = [
 ];
 
 export function Landing() {
+  useLocale();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     // The browser looks for the #install target before React renders it.
@@ -43,6 +46,7 @@ export function Landing() {
   return (
     <main className="pp-app pp-landing">
       <section className="pp-landing__hero" aria-labelledby="site-title">
+        <LocalePicker />
         <Pip mood="happy" className="pp-landing__pip" />
         <h1 id="site-title">{t("site.heading")}</h1>
         <p className="pp-landing__tagline">{t("site.tagline")}</p>
