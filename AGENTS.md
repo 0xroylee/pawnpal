@@ -2,17 +2,18 @@
 
 Read this before you change anything in the repository. It says who Pawnpal is for, which rules don't bend, and how a change gets made. Details live in the linked files so this one stays short.
 
-| File                                                                           | Read it when                                                        |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| [DESIGN.md](DESIGN.md)                                                         | You touch architecture, data flow, or anything a kid or parent sees |
-| [REVIEW.md](REVIEW.md)                                                         | You review a change, including your own before you hand it back     |
-| [docs/agents/code-patterns.md](docs/agents/code-patterns.md)                   | You write or edit code                                              |
-| [docs/agents/feature-map.md](docs/agents/feature-map.md)                       | You need the spec, code and tests behind a user feature             |
-| [docs/agents/workflow.md](docs/agents/workflow.md)                             | You need the steps for a common change                              |
-| [docs/specs/00-overview.md](docs/specs/00-overview.md)                         | You need product decisions, the glossary, or what is out of scope   |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                                             | You need the full list of CI checks                                 |
-| [docs/specs/14-hosted-site.md](docs/specs/14-hosted-site.md)                   | You touch the landing page, the guest demo or `vercel.json`         |
-| [docs/specs/16-play-a-friend-online.md](docs/specs/16-play-a-friend-online.md) | You touch friend play, the relay, `api/` or the invite flow         |
+| File                                                                                   | Read it when                                                        |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [DESIGN.md](DESIGN.md)                                                                 | You touch architecture, data flow, or anything a kid or parent sees |
+| [REVIEW.md](REVIEW.md)                                                                 | You review a change, including your own before you hand it back     |
+| [docs/agents/code-patterns.md](docs/agents/code-patterns.md)                           | You write or edit code                                              |
+| [docs/agents/feature-map.md](docs/agents/feature-map.md)                               | You need the spec, code and tests behind a user feature             |
+| [docs/agents/workflow.md](docs/agents/workflow.md)                                     | You need the steps for a common change                              |
+| [docs/specs/00-overview.md](docs/specs/00-overview.md)                                 | You need product decisions, the glossary, or what is out of scope   |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                                                     | You need the full list of CI checks                                 |
+| [docs/specs/14-hosted-site.md](docs/specs/14-hosted-site.md)                           | You touch the landing page, the guest demo or `vercel.json`         |
+| [docs/specs/16-play-a-friend-online.md](docs/specs/16-play-a-friend-online.md)         | You touch friend play, the relay, `api/` or the invite flow         |
+| [docs/specs/18-friend-connection-signal.md](docs/specs/18-friend-connection-signal.md) | You touch the friend connection signal, its relay route or its keys |
 
 ## Scope and audience
 
@@ -25,7 +26,7 @@ Pawnpal has two audiences.
 
 This guide is for coding agents and the people who review their work, and it covers the whole repository. For the slice it describes, a spec in `docs/specs/` overrides this guide. If the two disagree, follow the spec and point out the conflict in your summary.
 
-Version 1 leaves out teaching the rules, accounts and sync between computers, puzzles, pins and skewers, clocks against the computer, languages other than English, free-form questions to the coach, and native apps. The parent area and PIN are out of scope (spec 15). Playing a friend online from the hosted site is in scope and has a fixed three-minute per-move timer (spec 16). The overview spec has the full list. Don't build toward any of the excluded features without asking.
+Version 1 leaves out teaching the rules, accounts and sync between computers, puzzles, pins and skewers, clocks against the computer, languages other than English, free-form questions to the coach, and native apps. The parent area and PIN are out of scope (spec 15). Playing a friend online from the hosted site is in scope and has a fixed three-minute per-move timer (spec 16). A friend connection signal is specified in spec 18 and not built yet. The overview spec has the full list. Don't build toward any of the excluded features without asking.
 
 ## Principles
 
