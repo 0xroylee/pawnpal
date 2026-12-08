@@ -15,6 +15,7 @@ export type FriendDeps = {
 type Action = { color: Color; round: number };
 type PlyAction = Action & { ply: number };
 export const MOVE_LIMIT_MS = 180000;
+export const SIGNAL_TTL_MS = 300000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const other = (color: Color): Color => (color === "w" ? "b" : "w");
 const hash = (secret: string) =>

@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import { createHash, randomBytes } from "node:crypto";
 import { Hono } from "hono";
 import { friendRoutes } from "../../../src/server/friends/routes.ts";
+import { createInvite, join } from "../../../src/server/friends/friendGame.ts";
 import { expect, test } from "@playwright/test";
 import { createUpstashStore } from "../../../src/server/friends/upstashStore.ts";
 import type { FriendRecord } from "../../../src/shared/friends/types.ts";
@@ -97,13 +98,15 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
           ? malformedRecord && String(command[1]).startsWith("friends:game:")
             ? JSON.stringify(outcomeRecord)
             : null
-          : script.includes("local record = redis.call('GET', ARGV[1] .. id)")
-            ? [outcomeRecord.gameId, JSON.stringify(outcomeRecord)]
-            : script.includes("local count = redis.call('INCR'")
-              ? 1
-              : command[2] === 2
-                ? "codeTaken"
-                : "conflict";
+          : script.includes("local function slot(color)")
+            ? [JSON.stringify(outcomeRecord), false, false]
+            : script.includes("local record = redis.call('GET', ARGV[1] .. id)")
+              ? [outcomeRecord.gameId, JSON.stringify(outcomeRecord)]
+              : script.includes("local count = redis.call('INCR'")
+                ? 1
+                : command[2] === 2
+                  ? "codeTaken"
+                  : "conflict";
       return res.end(JSON.stringify({ result }));
     }
     if (requests.length === 5)
@@ -296,6 +299,14 @@ test("Vercel handler uses the private Upstash REST boundary", async () => {
       console.error = originalError;
       process.stderr.write = originalWrite;
     }
+    outcomeRecord = record;
+    const validState = await app.request(
+      `/api/friends/games/${record.gameId}?secret=${invite.secret}`,
+    );
+    expect(validState.status).toBe(200);
+    const validView = await validState.json();
+    expect(validView).toMatchObject({ gameId: record.gameId });
+    expect(validView.otherSignal).toBeUndefined();
     const commands = JSON.stringify(requests.map((request) => request.body));
     expect(commands).toContain("friends:game:");
     expect(commands).toContain("friends:code:");
@@ -406,13 +417,14 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
     const game = '/api/friends/games/' + a.record.gameId + '?secret=' + b.secret;
     const invite = '/api/friends/invites/123456';
     const cases = [
-      { name: 'wrong-game', path: game, replies: [record(b.record)] },
-      { name: 'bad-game-id', path: game, replies: [record({ ...a.record, gameId: 'NOT-A-128-BIT-ID' })] },
+      { name: 'wrong-game', path: game, replies: [[record(b.record), false, false]] },
+      { name: 'bad-game-id', path: game, replies: [[record({ ...a.record, gameId: 'NOT-A-128-BIT-ID' }), false, false]] },
       { name: 'bad-index-id', path: invite, replies: [null, ['NOT-A-128-BIT-ID', false]] },
       { name: 'wrong-index-record', path: invite, replies: [null, [a.record.gameId, record(b.record)]] },
       { name: 'wrong-code', path: invite, replies: [null, [a.record.gameId, record({ ...a.record, code: '654321' })]] },
-      { name: 'bad-move-format', path: game, replies: [record({ ...a.record, moves: ['XXYY'] })] },
-      { name: 'illegal-move', path: game, replies: [record({ ...a.record, moves: ['e2e5'] })] },
+      { name: 'bad-move-format', path: game, replies: [[record({ ...a.record, moves: ['XXYY'] }), false, false]] },
+      { name: 'illegal-move', path: game, replies: [[record({ ...a.record, moves: ['e2e5'] }), false, false]] },
+      { name: 'valid-game', path: '/api/friends/games/' + a.record.gameId + '?secret=' + a.secret, replies: [[record(a.record), false, false]], control: true, gameId: a.record.gameId },
       { name: 'empty-error', path: invite, replies: [[a.record.gameId, record(a.record)]], special: { error: '', result: '1' } },
       { name: 'empty-error-control', path: invite, replies: [[a.record.gameId, record(a.record)]], special: { result: '1' }, control: true },
       { name: 'raw-create', path: '/api/friends/invites', post: true, raw: 'BODY123', marker: 'BODY123' },
@@ -444,7 +456,7 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
           method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ animal: 'fox' })
         } : {});
         const response = await (item.post ? POST(request) : GET(request));
-        results.push({ name: item.name, control: item.control, commands: item.commands, marker: item.marker ?? 'MARKER-' + item.name, status: response.status, body: await response.text(), output: output.join(' ') });
+        results.push({ name: item.name, control: item.control, gameId: item.gameId, commands: item.commands, marker: item.marker ?? 'MARKER-' + item.name, status: response.status, body: await response.text(), output: output.join(' ') });
       } finally {
         console.error = oldError;
         process.stderr.write = oldWrite;
@@ -467,13 +479,14 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
   const cases: {
     name: string;
     control?: boolean;
+    gameId?: string;
     commands: number;
     marker: string;
     status: number;
     body: string;
     output: string;
   }[] = JSON.parse(result.stdout);
-  expect(cases).toHaveLength(15);
+  expect(cases).toHaveLength(16);
   for (const item of cases) {
     const captured = item.body + item.output + result.stderr;
     assertNoLeak(captured, [url, token]);
@@ -482,8 +495,14 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
     }
     if (item.control) {
       expect(item.status, item.name).toBe(200);
-      expect(item.commands, item.name).toBe(2);
-      expect(JSON.parse(item.body)).toEqual({ hostAnimal: "fox" });
+      if (item.name === "valid-game") {
+        expect(item.commands).toBe(1);
+        expect(JSON.parse(item.body)).toMatchObject({ gameId: item.gameId });
+        expect(JSON.parse(item.body).otherSignal).toBeUndefined();
+      } else {
+        expect(item.commands, item.name).toBe(2);
+        expect(JSON.parse(item.body)).toEqual({ hostAnimal: "fox" });
+      }
       continue;
     }
     expect(item.status, item.name).toBe(500);
@@ -491,4 +510,324 @@ test("Vercel handler rejects malformed store replies without leaking them", asyn
     if (item.name === "empty-error") expect(item.commands).toBe(1);
     expect(captured, item.name).not.toContain(item.marker);
   }
+});
+
+test("signal adapter and handler use atomic commands and preserve receipt times", async () => {
+  let now = 100;
+  const deps = { now: () => now, random: randomBytes };
+  const host = createInvite("fox", { ...deps, code: "123456" });
+  const guest = join(host.record, "owl", deps);
+  const record = guest.record;
+  const raw = JSON.stringify(record);
+  const commands: (string | number)[][] = [];
+  let answer: unknown = "stored";
+  let getAnswer = raw;
+  let readAnswer: unknown = [raw, false, false];
+  let holdGet: (() => void) | undefined;
+  let holdNextGet = false;
+  let holdRead: (() => void) | undefined;
+  let holdNextRead = false;
+  let rejectInvalidReport = false;
+  let simulatedSlot: unknown;
+  const store = createUpstashStore({
+    url: "http://fake.invalid",
+    token,
+    fetch: async (_url, init) => {
+      const command = JSON.parse(String(init?.body)) as (string | number)[];
+      commands.push(command);
+      if (command[0] === "GET") {
+        if (holdNextGet) {
+          holdNextGet = false;
+          await new Promise<void>((resolve) => {
+            holdGet = resolve;
+          });
+        }
+        return Response.json({ result: getAnswer });
+      }
+      if (String(command[1]).includes("local function slot(color)")) {
+        if (holdNextRead) {
+          holdNextRead = false;
+          await new Promise<void>((resolve) => {
+            holdRead = resolve;
+          });
+        }
+        return Response.json(
+          readAnswer instanceof Error
+            ? { error: readAnswer.message }
+            : { result: readAnswer },
+        );
+      }
+      if (rejectInvalidReport) {
+        const payload: unknown = JSON.parse(String(command[8]));
+        if (
+          typeof payload !== "object" ||
+          payload === null ||
+          Array.isArray(payload)
+        )
+          return Response.json({ error: "invalid report" });
+        simulatedSlot = payload;
+      }
+      return Response.json(
+        answer instanceof Error
+          ? { error: answer.message }
+          : { result: answer },
+      );
+    },
+  });
+  const write = {
+    round: 1,
+    color: "b" as const,
+    report: { at: 100, link: "live" as const, rttMs: 40 },
+    ttlMs: 300000,
+  };
+  for (const outcome of [
+    "stored",
+    "older",
+    "tie",
+    "no-record",
+    "bad-record",
+    "wrong-round",
+    "not-playing",
+    "expired",
+  ]) {
+    answer = outcome;
+    await expect(store.putSignal(record.gameId, write)).resolves.toBe(outcome);
+  }
+  const command = commands[0]!;
+  expect(command.slice(0, 1)).toEqual(["EVAL"]);
+  expect(command.slice(2)).toEqual([
+    2,
+    `friends:game:${record.gameId}`,
+    `friends:signal:${record.gameId}:1:b`,
+    1,
+    100,
+    180000,
+    JSON.stringify(write.report),
+    300000,
+  ]);
+  expect(command[1]).toContain("if old.at > now then return 'older' end");
+  expect(command[1]).toContain("return 'bad-record'");
+  expect(command[1]).toContain("'PX'");
+  answer = "stored";
+  const extendedReport = { ...write.report, extra: "discard" };
+  await store.putSignal(record.gameId, {
+    ...write,
+    report: extendedReport,
+  });
+  expect(JSON.parse(String(commands.at(-1)![8]))).toEqual(write.report);
+  const objectWithToJSON = {
+    ...write.report,
+    toJSON: () => ({ at: 1, link: "recovering" }),
+  };
+  await store.putSignal(record.gameId, { ...write, report: objectWithToJSON });
+  expect(JSON.parse(String(commands.at(-1)![8]))).toEqual(write.report);
+  rejectInvalidReport = true;
+  for (const report of [
+    Object.assign([], { at: 100, link: "live" as const }),
+    Object.assign([], {
+      at: 100,
+      link: "live" as const,
+      toJSON: () => ({ at: 100, link: "live" }),
+    }),
+    7 as unknown as typeof write.report,
+  ]) {
+    await expect(
+      store.putSignal(record.gameId, { ...write, report }),
+    ).rejects.toThrow("friend store unavailable");
+    const payload: unknown = JSON.parse(String(commands.at(-1)![8]));
+    expect(payload).toBeNull();
+    expect(simulatedSlot).toBeUndefined();
+    expect(
+      typeof payload !== "object" || payload === null || Array.isArray(payload),
+    ).toBe(true);
+  }
+  rejectInvalidReport = false;
+  for (const clause of [
+    "record.round < 1",
+    "record.round > 9007199254740991",
+    "record.status ~= 'waiting'",
+    "record.turnStartedAt < 0",
+    "record.turnStartedAt % 1 ~= 0",
+  ])
+    expect(command[1]).toContain(clause);
+  answer = new Error(
+    "WRONGTYPE Operation against a key holding the wrong kind of value",
+  );
+  await expect(store.putSignal(record.gameId, write)).rejects.toThrow(
+    "friend store unavailable",
+  );
+  for (const ttlMs of [0, -1, 1.5, 100000000000001])
+    await expect(
+      store.putSignal(record.gameId, { ...write, ttlMs }),
+    ).rejects.toThrow("Invalid expiry");
+  for (const [value, expected] of [
+    [[raw, false, "{not json"], {}],
+    [
+      [raw, '{"at":5,"link":"live","rttMs":40}', null],
+      { w: { at: 5, link: "live", rttMs: 40 } },
+    ],
+    [[raw, '{"at":5,"link":"live","rttMs":70000}', false], {}],
+    [[raw, '{"at":5.5,"link":"live"}', false], {}],
+  ] as const) {
+    readAnswer = value;
+    expect((await store.getWithSignals(record.gameId))?.signals).toEqual(
+      expected,
+    );
+  }
+  const readCommand = commands.at(-1)!;
+  expect(readCommand[0]).toBe("EVAL");
+  expect(readCommand.slice(2)).toEqual([
+    1,
+    `friends:game:${record.gameId}`,
+    `friends:signal:${record.gameId}:`,
+  ]);
+  for (const value of [
+    [false, false, false],
+    [null, null, null],
+  ]) {
+    readAnswer = value;
+    expect(await store.getWithSignals(record.gameId)).toBeUndefined();
+  }
+  for (const value of [["42", false, false], new Error("WRONGTYPE")]) {
+    readAnswer = value;
+    await expect(store.getWithSignals(record.gameId)).rejects.toThrow(
+      "friend store unavailable",
+    );
+  }
+  const app = new Hono();
+  app.route(
+    "/api/friends",
+    friendRoutes({ store, ...deps, rateKey: () => "test" }),
+  );
+  const path = `/api/friends/games/${record.gameId}`;
+  const post = (secret: string, round = 1, rttMs?: number) =>
+    app.request(`${path}/signal`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        secret,
+        round,
+        link: "live",
+        ...(rttMs === undefined ? {} : { rttMs }),
+      }),
+    });
+  for (const outcome of [
+    "stored",
+    "older",
+    "tie",
+    "no-record",
+    "bad-record",
+    "wrong-round",
+    "not-playing",
+    "expired",
+  ]) {
+    answer = outcome;
+    commands.length = 0;
+    expect((await post(host.secret)).status).toBe(204);
+    expect(commands.map((item) => item[0])).toEqual(["GET", "EVAL"]);
+  }
+  for (const [secret, round, status] of [
+    [host.secret, 2, 409],
+    ["0".repeat(32), 1, 403],
+  ] as const) {
+    commands.length = 0;
+    expect((await post(secret, round)).status).toBe(status);
+    expect(commands.map((item) => item[0])).toEqual(["GET"]);
+  }
+  answer = "not-playing";
+  for (const changed of [
+    { ...host.record },
+    {
+      ...record,
+      status: "over" as const,
+      result: { winner: "w" as const, reason: "resign" as const },
+      endedAt: 100,
+    },
+    { ...record, turnStartedAt: 0 },
+  ]) {
+    now = changed.turnStartedAt === 0 ? 183000 : 100;
+    getAnswer = JSON.stringify(changed);
+    commands.length = 0;
+    expect((await post(host.secret)).status).toBe(204);
+    expect(commands.map((item) => item[0])).toEqual(["GET", "EVAL"]);
+  }
+  now = 100;
+  getAnswer = raw;
+  const report = JSON.stringify({ at: 100, link: "live", rttMs: 40 });
+  readAnswer = [raw, false, report];
+  expect(
+    await (await app.request(`${path}?secret=${host.secret}`)).json(),
+  ).toMatchObject({ otherSignal: { at: 100, rttMs: 40 } });
+  expect(
+    (await (await app.request(`${path}?secret=${guest.secret}`)).json())
+      .otherSignal,
+  ).toBeUndefined();
+  answer = new Error("sensitive store error");
+  const failed = await post(host.secret);
+  expect(failed.status).toBe(500);
+  const failedBody = await failed.text();
+  expect(failedBody).not.toContain("sensitive store error");
+  expect(failedBody).not.toContain(host.secret);
+  for (const value of [
+    new Error("sensitive store error"),
+    ["42", false, false],
+  ]) {
+    readAnswer = value;
+    for (const endpoint of [path, `${path}/events`]) {
+      const response = await app.request(`${endpoint}?secret=${host.secret}`);
+      expect(response.status).toBe(500);
+      const body = await response.text();
+      expect(body).not.toContain("sensitive store error");
+      expect(body).not.toContain(host.secret);
+    }
+  }
+  answer = "stored";
+  commands.length = 0;
+  holdNextGet = true;
+  const first = post(host.secret, 1, 40);
+  await expect.poll(() => Boolean(holdGet)).toBe(true);
+  now = 200;
+  expect((await post(host.secret, 1, 60)).status).toBe(204);
+  answer = "older";
+  holdGet!();
+  expect((await first).status).toBe(204);
+  const writes = commands.filter((item) => item[0] === "EVAL");
+  expect(writes.map((item) => item[6])).toEqual([200, 100]);
+  expect(writes.map((item) => item[4])).toEqual([
+    `friends:signal:${record.gameId}:1:w`,
+    `friends:signal:${record.gameId}:1:w`,
+  ]);
+  expect(writes.map((item) => JSON.parse(String(item[8])).rttMs)).toEqual([
+    60, 40,
+  ]);
+  now = 100;
+  readAnswer = [raw, false, report];
+  const response = await app.request(`${path}/events?secret=${host.secret}`);
+  const reader = response.body!.getReader();
+  const initial = await reader.read();
+  expect(new TextDecoder().decode(initial.value)).toContain('"at":100');
+  holdNextRead = true;
+  await expect.poll(() => Boolean(holdRead), { timeout: 2000 }).toBe(true);
+  now = 5100;
+  const heartbeat = new TextDecoder().decode((await reader.read()).value);
+  expect(heartbeat).toContain('"serverTime":5100');
+  expect(heartbeat).toContain('"at":100');
+  holdRead!();
+  await reader.cancel();
+  now = 100;
+  readAnswer = [raw, false, report];
+  const failingStream = await app.request(
+    `${path}/events?secret=${host.secret}`,
+  );
+  expect(failingStream.status).toBe(200);
+  const failingReader = failingStream.body!.getReader();
+  expect((await failingReader.read()).done).toBe(false);
+  readAnswer = new Error("sensitive store error");
+  const ended = await Promise.race([
+    failingReader.read(),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("stream did not close")), 3000),
+    ),
+  ]);
+  expect(ended.done).toBe(true);
 });
