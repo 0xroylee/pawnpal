@@ -4,7 +4,7 @@
 
 ## Goal
 
-A parent who hears about Pawnpal can read what it is, let their kid play a real game in the browser, and copy the install command. The pages are static. The one server-side piece is the friend relay that spec 16 defines, which passes moves between two phones and holds only the animals, the moves, hashed player secrets, ids and short-lived game metadata, deleted within an hour of a game's end (24 hours for an unused invite). It never holds a name, a grade, an analysis or a game history. There are no accounts and no sync, and the npm package stays the product.
+A parent who hears about Pawnpal can read what it is, let their kid play a real game in the browser, and copy the install command. The pages are static. The one server-side piece is the friend relay that spec 16 defines, which passes moves between two phones and holds only the animals, the moves, hashed player secrets, ids and short-lived game metadata, deleted within an hour of a game's end (24 hours for an unused invite), plus one five-minute connection report per side and round (spec 18). It never holds a name, a grade, an analysis or a game history. There are no accounts and no sync, and the npm package stays the product.
 
 ## Scope
 
@@ -34,7 +34,7 @@ A parent who hears about Pawnpal can read what it is, let their kid play a real 
 - Saving games or kid profiles in the browser, and any setting other than the level, sound, read-aloud and language choices (spec 17). The one exception is a friend game's own resume data and Pip analyses, which spec 16 keeps in `localStorage` under the game id.
 - A coach model called from the browser.
 - A service worker, offline play from the site, or installing the site as an app.
-- Accounts, sync between computers, or any server-side storage beyond the friend relay's short-lived game records and its rate-limit counters, short-lived keys beside them (spec 16).
+- Accounts, sync between computers, or any server-side storage beyond the friend relay's short-lived game records, its rate-limit counters and its five-minute connection-signal keys, short-lived keys beside them (specs 16 and 18).
 - Analytics, beacons, remote fonts, CDNs or any request to another origin.
 
 ## Design

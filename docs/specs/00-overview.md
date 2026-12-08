@@ -13,7 +13,7 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 
 1. **Stockfish is the only source of chess truth.** Every claim the coach makes comes from engine output or a rule check on the board. The LLM never calculates.
 2. **Works offline on modest hardware.** No LLM, GPU, account or internet connection is required after install. Playing a friend online (spec 16) is the one feature that needs the internet, and it lives on the hosted site, not in the installed app.
-3. **Private by default.** There is no telemetry and no accounts. The installed app's only outbound call is to an LLM endpoint the parent configures, and the Pawnpal web app sends nothing about the kid to it beyond the chess facts. Profiles hold no name. A friend game on the hosted site talks to the Pawnpal friend relay, which holds only the two animals, the moves, the players' hashed secrets, ids and short-lived game metadata, and deletes them within an hour of the game's end (24 hours for an unused invite). It never receives a name, an account, a game history, an analysis, a grade or telemetry (spec 16).
+3. **Private by default.** There is no telemetry and no accounts. The installed app's only outbound call is to an LLM endpoint the parent configures, and the Pawnpal web app sends nothing about the kid to it beyond the chess facts. Profiles hold no name. A friend game on the hosted site talks to the Pawnpal friend relay, which holds only the two animals, the moves, the players' hashed secrets, ids and short-lived game metadata, and deletes them within an hour of the game's end (24 hours for an unused invite). Beside the record it can hold one connection report per side and round, a link state and a round-trip time, for five minutes (spec 18). It never receives a name, an account, a game history, an analysis, a grade or telemetry (spec 16).
 4. **Kids can't type free text.** Every kid-facing input is a button, a piece move or a picker.
 5. **A quiet coach.** Pip speaks up on mistakes, praises now and then, and doesn't nag about small inaccuracies.
 
@@ -143,7 +143,7 @@ interface CoachFact {
 - **Network mode:** opt-in home-network access for tablets.
 - **Friend game:** a game between two phones through the hosted site's relay (spec 16). Each phone grades only its own kid, and Pip stays quiet until the review.
 - **Invite code:** the 6 digits that let one friend's phone join a friend game. It expires after 24 hours; the two can then play games in a row in the same invite.
-- **Relay:** the server module that checks and passes moves in a friend game. It holds animals, moves, hashed player secrets, ids and short-lived game metadata, never names, grades or history.
+- **Relay:** the server module that checks and passes moves in a friend game. It holds animals, moves, hashed player secrets, ids, short-lived game metadata and a five-minute connection report per side and round (spec 18), never names, grades or history.
 
 ## Out of scope for v1
 

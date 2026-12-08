@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { Color } from "chess.js";
-import type { FriendRecord } from "../../shared/friends/types.ts";
+import type { FriendRecord, SignalReport } from "../../shared/friends/types.ts";
 import { LibraryFault } from "../db/fault.ts";
 import { jsonBody } from "../db/jsonBody.ts";
 import { FriendFault } from "./fault.ts";
@@ -15,6 +15,7 @@ import {
   offerDraw,
   requestRematch,
   resign,
+  SIGNAL_TTL_MS,
   settleClock,
   view,
   type FriendDeps,
@@ -25,6 +26,7 @@ import {
   gameSchema,
   inviteSchema,
   moveSchema,
+  signalSchema,
 } from "./schemas.ts";
 import type { FriendStore } from "./store.ts";
 
@@ -189,34 +191,47 @@ export function friendRoutes(deps: Dependencies) {
   });
   async function readSettled(id: string, secret: string) {
     for (let attempt = 0; attempt < 3; attempt++) {
-      const record = await deps.store.get(id);
-      if (!record) return absent();
+      const found = await deps.store.getWithSignals(id);
+      if (!found) return absent();
+      const { record, signals } = found;
       const color = colorFor(record, secret);
       const settled = settleClock(record, gameDeps);
       if (
         settled === record ||
         (await deps.store.put(settled, keepUntil(settled))) === "ok"
       )
-        return { record: settled, color };
+        return { record: settled, color, signals };
     }
-    const record = await deps.store.get(id);
-    if (!record) return absent();
-    return { record, color: colorFor(record, secret) };
+    const found = await deps.store.getWithSignals(id);
+    if (!found) return absent();
+    return { ...found, color: colorFor(found.record, secret) };
+  }
+  function projected(
+    record: FriendRecord,
+    color: Color,
+    signals: Partial<Record<Color, SignalReport>>,
+  ) {
+    const otherSignal = signals[color === "w" ? "b" : "w"];
+    return {
+      ...view(record, color, gameDeps),
+      ...(record.status === "playing" && otherSignal ? { otherSignal } : {}),
+    };
   }
   app.get("/games/:id", async (c) => {
-    const { record, color } = await readSettled(
+    const { record, color, signals } = await readSettled(
       c.req.param("id"),
       c.req.query("secret") ?? "",
     );
-    return c.json(view(record, color, gameDeps));
+    return c.json(projected(record, color, signals));
   });
   app.get("/games/:id/events", async (c) => {
     const id = c.req.param("id");
     const secret = c.req.query("secret") ?? "";
     const first = await readSettled(id, secret);
     const response = streamSSE(c, async (stream) => {
-      let state = view(first.record, first.color, gameDeps);
+      let state = projected(first.record, first.color, first.signals);
       let last = performance.now();
+      let lastSignal = JSON.stringify(state.otherSignal ?? null);
       const emit = async () => {
         await stream.writeSSE({
           event: "state",
@@ -224,6 +239,7 @@ export function friendRoutes(deps: Dependencies) {
           data: JSON.stringify(state),
         });
         last = performance.now();
+        lastSignal = JSON.stringify(state.otherSignal ?? null);
       };
       await emit();
       while (!stream.aborted) {
@@ -250,14 +266,15 @@ export function friendRoutes(deps: Dependencies) {
             continue;
           }
           if (!result.current) return;
-          const next = view(
+          const next = projected(
             result.current.record,
             result.current.color,
-            gameDeps,
+            result.current.signals,
           );
           if (
             next.version !== state.version ||
-            next.serverTime !== state.serverTime
+            next.serverTime !== state.serverTime ||
+            JSON.stringify(next.otherSignal ?? null) !== lastSignal
           ) {
             state = next;
             await emit();
@@ -357,6 +374,22 @@ export function friendRoutes(deps: Dependencies) {
       409,
     );
   }
+  app.post("/games/:id/signal", async (c) => {
+    const { secret, round, link, rttMs } = await jsonBody(c, signalSchema);
+    const id = c.req.param("id");
+    const at = deps.now(id);
+    const record = await deps.store.get(id);
+    if (!record) return absent();
+    const color = colorFor(record, secret);
+    if (round !== record.round) throw new FriendFault(409, "conflict");
+    await deps.store.putSignal(id, {
+      round,
+      color,
+      report: { at, link, ...(rttMs === undefined ? {} : { rttMs }) },
+      ttlMs: SIGNAL_TTL_MS,
+    });
+    return c.body(null, 204);
+  });
   app.post("/games/:id/moves", async (c) =>
     perform(c, await jsonBody(c, moveSchema), "move"),
   );

@@ -154,7 +154,7 @@ A parent reads the landing page and copies `npx pawnpal`. A kid plays the guest 
 Two kids use the hosted site to share an invite, play, rematch and privately review their own moves. [Spec 16](../specs/16-play-a-friend-online.md) defines it, including the grown-up check before an invite; it is not in the installed app.
 
 - Shared types: `src/shared/friends/types.ts`
-- Relay: `src/server/friends/` (`friendGame.ts`, `routes.ts`, `schemas.ts`, `store.ts`, `memoryStore.ts`, `upstashStore.ts`, `fault.ts`)
+- Relay: `src/server/friends/` (`friendGame.ts`, `routes.ts`, `schemas.ts`, `store.ts`, `memoryStore.ts`, `upstashStore.ts`, `fault.ts`), with the connection-signal route and keys of spec 18
 - Hosting: `api/friends.ts` and the functions block and rewrite in `vercel.json`
 - Phone flow and private analysis: `src/web/friends/` (`friendMachine.ts`, `useFriendGame.ts`, `client.ts`, `useFriendAnalysis.ts`, `FriendStartScreen`, `GrownUpCheck`, `ShareInvite`, `JoinScreen`, `FriendJoinScreen`, `FriendGameScreen`, `FriendClock`, `FriendResultScreen`, `FriendReviewScreen`), and the friend entry in `src/web/App.tsx`
 - Local relay for development and tests: `scripts/serve-friends.mjs`
