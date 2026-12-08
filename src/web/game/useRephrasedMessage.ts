@@ -3,6 +3,7 @@ import type { Color } from "chess.js";
 import type { RephraseMode, RephraseResult } from "../../shared/coach/types.js";
 import type { CoachMessage } from "../coach/coachState.js";
 import { t } from "../i18n/t.js";
+import { useLocale } from "../i18n/useLocale.js";
 import { backend, type BrainStatus } from "../backend/index.js";
 
 const modes: Record<CoachMessage["mode"], RephraseMode> = {
@@ -24,7 +25,8 @@ export function useRephrasedMessage(
     message: CoachMessage;
     answer: RephraseResult;
   }>();
-  const enabled = Boolean(brain?.enabled && !brain.paused);
+  const locale = useLocale();
+  const enabled = Boolean(brain?.enabled && !brain.paused && locale === "en");
   const timeoutMs = brain?.timeoutMs ?? 3000;
   useEffect(() => {
     if (!enabled || !message?.fact) return;

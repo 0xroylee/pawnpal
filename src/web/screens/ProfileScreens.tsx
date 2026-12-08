@@ -16,6 +16,7 @@ import { t } from "../i18n/t.js";
 import type { Badge } from "../../shared/game/rewards.js";
 import { BadgeShelf } from "./Rewards.js";
 import { playerLabels } from "./playerLabels.js";
+import { LocalePicker } from "./LocalePicker.js";
 
 const animals: Record<Avatar, [string, string, string?]> = {
   bear: [
@@ -134,6 +135,7 @@ export function ProfilePicker({
     <main className="pp-app pp-hero pp-picker">
       <Pip mood="happy" className="pp-hero__pip" />
       <h1>{t("library.who")}</h1>
+      <LocalePicker />
       {profiles.length === 0 && <p>{t("library.privacy")}</p>}
       {networkOn && (
         <div className="pp-network__banner">

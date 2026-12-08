@@ -7,6 +7,17 @@ import {
 } from "../helpers.js";
 import { expectOnlySiteRequests, recordRequests } from "./helpers.js";
 
+test("hides the language picker on the demo setup", async ({ page }) => {
+  await page.goto("/play/");
+  await expect(
+    page.getByRole("heading", { name: "Let's play chess!" }),
+  ).toBeVisible();
+  await expect(page.getByRole("group", { name: "Language" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "中文", exact: true }),
+  ).toHaveCount(0);
+});
+
 test("opens the demo on the color and level picker with no profiles or parent settings", async ({
   page,
 }) => {

@@ -1,6 +1,15 @@
 @import url("../../../design/tokens.css");
 @import url("../../../design/components.css");
 
+:lang(zh-Hans) {
+  --pp-font:
+    "Nunito Variable", "Nunito", "PingFang SC", "Hiragino Sans GB",
+    "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  --pp-font-parent:
+    system-ui, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC",
+    "Microsoft YaHei", sans-serif;
+}
+
 html,
 body,
 #root {

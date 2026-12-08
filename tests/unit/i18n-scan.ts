@@ -26,10 +26,15 @@ async function tsxFiles(directory: string): Promise<string[]> {
 }
 
 export async function scanWebStrings(root = defaultRoot): Promise<Finding[]> {
-  const messages = JSON.parse(
-    await readFile(resolve(root, "src/web/i18n/en.json"), "utf8"),
-  ) as Record<string, string>;
-  const keys = new Set(Object.keys(messages));
+  const locales = ["en", "zh-Hans"] as const;
+  const messages = await Promise.all(
+    locales.map(
+      async (locale) =>
+        JSON.parse(
+          await readFile(resolve(root, `src/web/i18n/${locale}.json`), "utf8"),
+        ) as Record<string, string>,
+    ),
+  );
   const files = (
     await Promise.all(
       ["src/web", "site"].map((directory) =>
@@ -38,6 +43,37 @@ export async function scanWebStrings(root = defaultRoot): Promise<Finding[]> {
     )
   ).flat();
   const findings: Finding[] = [];
+  const [en, zh] = messages;
+  const placeholders = (message: string) =>
+    [
+      ...new Set(
+        [...message.matchAll(/\{([\w.-]+)\}/g)].map((match) => match[1]),
+      ),
+    ]
+      .sort()
+      .join(",");
+  for (const key of new Set([...Object.keys(en), ...Object.keys(zh)])) {
+    for (const [index, locale] of locales.entries()) {
+      if (!Object.hasOwn(messages[index]!, key)) {
+        findings.push({
+          file: `src/web/i18n/${locale}.json`,
+          line: 1,
+          message: `Missing ${locale} message key: ${key}`,
+        });
+      }
+    }
+    if (
+      Object.hasOwn(en, key) &&
+      Object.hasOwn(zh, key) &&
+      placeholders(en[key]!) !== placeholders(zh[key]!)
+    ) {
+      findings.push({
+        file: "src/web/i18n/zh-Hans.json",
+        line: 1,
+        message: `Placeholder mismatch: ${key}`,
+      });
+    }
+  }
 
   for (const file of files) {
     const text = await readFile(file, "utf8");
@@ -56,7 +92,7 @@ export async function scanWebStrings(root = defaultRoot): Promise<Finding[]> {
     };
 
     const visit = (node: ts.Node) => {
-      if (ts.isJsxText(node) && /[A-Za-z]/.test(node.text.trim())) {
+      if (ts.isJsxText(node) && /\p{L}/u.test(node.text.trim())) {
         addFinding(node, `Untranslated JSX text: ${node.text.trim()}`);
       }
       if (
@@ -74,13 +110,14 @@ export async function scanWebStrings(root = defaultRoot): Promise<Finding[]> {
         ts.isIdentifier(node.expression) &&
         node.expression.text === "t" &&
         node.arguments[0] &&
-        ts.isStringLiteral(node.arguments[0]) &&
-        !keys.has(node.arguments[0].text)
+        ts.isStringLiteral(node.arguments[0])
       ) {
-        addFinding(
-          node,
-          `Missing English message key: ${node.arguments[0].text}`,
-        );
+        const key = node.arguments[0].text;
+        for (const [index, locale] of locales.entries()) {
+          if (!Object.hasOwn(messages[index]!, key)) {
+            addFinding(node, `Missing ${locale} message key: ${key}`);
+          }
+        }
       }
       ts.forEachChild(node, visit);
     };
