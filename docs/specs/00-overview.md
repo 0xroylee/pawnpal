@@ -29,7 +29,7 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 | LLM backend | Any OpenAI-compatible API, with Ollama (`http://127.0.0.1:11434/v1`) as the default |
 | LLM role | Rewords verified facts only. Output is checked against the facts and falls back to the template on failure or timeout; after three failures in a row calls entering after the trip use the template until the server restarts |
 | Players | Knows the rules, up to ~1200. Teaching the rules is out of scope |
-| Language | English only, with every string in `i18n/en.json` so translations can be added |
+| Language | English today. Simplified Chinese is specified in spec 17 and not built yet. Web strings live in `i18n/en.json`, so a second file can follow. Terminal output is English and stays English (spec 17); its text lives in `bin/pawnpal.js`, `src/server/cli.ts`, `src/server/commands.ts`, the coach brain's two warnings in `src/server/llm/brain.ts` and the migration-failure wrapper in `src/server/db/migrate.ts` |
 | Coach timing | Speaks on mistakes and blunders, short praise on great moves, Hint button always available, post-game review of 3–5 key moments |
 | Mistakes | "Try again" with a nudge. The better move is shown after a second miss or when the kid taps "Show me" |
 | Difficulty | About 8 named levels. The app suggests moving up or down after a streak and never changes the level on its own |
@@ -79,7 +79,7 @@ pawnpal/
 │   │   ├── engine/         # Stockfish worker wrapper (UCI)
 │   │   ├── coach/          # grading, detectors, templates — no React imports
 │   │   ├── game/           # game state machine
-│   │   └── i18n/en.json    # every user-facing string
+│   │   └── i18n/en.json    # every user-facing web string
 │   └── shared/             # types + zod schemas used by web and server
 ├── site/                   # landing page for the hosted site (spec 14)
 ├── tests/e2e/              # Playwright
@@ -152,7 +152,7 @@ interface CoachFact {
 - Puzzle mode, including puzzles made from the kid's own mistakes.
 - Pins, skewers, discovered attacks, back-rank threats, opening principles.
 - Chess clocks and time controls against the computer. Friend games have a fixed per-move timer (spec 16).
-- Languages other than English.
+- Languages other than English and Simplified Chinese. Simplified Chinese is specified in spec 17 and not built yet; Traditional Chinese, any third language, spoken Pip lines in any language but English, and terminal output in any language but English stay out.
 - Downloading LLM models from inside the app.
 - A parent area, a PIN or any other in-app gate (spec 15). The friend-play spec keeps its own number-pad check in front of invites.
 - Free-form questions to the coach.
@@ -169,12 +169,15 @@ interface CoachFact {
      ├── 06 ────────┼── 07   │
      │              └── 10   │
      └── 11 ─────────────────┘
-all ── 12 ── 14 ── 16 ── 18
+all ── 12 ── 14 ── 16 ──┬── 17
+                        └── 18
 ```
 
 Suggested sequence: **01 → 03 → 04 → 08 (client, prompt builder, validator) → 13 → 05 → 06 → 02 → 07 → 09 → 10 → 11 → 12 → 14.** The coach loop (03–05) is the riskiest part, so it gets played early. Spec 13 follows 03, 04 and 08. It uses facts from that pipeline and the exact inference prompt and validator. The parts of 08 that need the settings table land after 06. Until 02 lands, the opponent uses the placeholder strength from 01.
 
 Spec 15 replaces spec 09 and lands after 14. It changes 06, 08 and 11 in place.
+
+Spec 17 lands after 16. It specifies Simplified Chinese for the web app and the hosted site, keeps the terminal English, and changes 04, 08, 10, 14 and 16 in place as its delivery units build.
 
 Spec 18 lands after 16. It specifies the friend connection signal and will change 14 and 16 in place as its delivery units build.
 
@@ -182,7 +185,7 @@ Spec 18 lands after 16. It specifies the friend connection signal and will chang
 
 - Test-driven with Vitest. `coach/` has a position-fixture suite of FEN + kid move + fixed-depth engine output → expected grade and facts. Single-threaded Stockfish at fixed depth is deterministic, so fixtures can use the real engine.
 - Playwright end-to-end tests for the flows listed in each spec. A dev-only `?fen=` parameter (enabled by `PAWNPAL_DEV=1`) starts a game from any position.
-- Every user-facing string lives in `i18n/en.json`, enforced by a test.
+- Every user-facing web string lives in `i18n/en.json`, enforced by a test.
 - CI runs typecheck, lint, unit and end-to-end tests. Spec 12 widens CI to macOS, Windows and Linux.
 
 ## Spec format
