@@ -494,67 +494,125 @@ type SignalWindow = {
   signalFrames: GameView[];
   signalFrameTimes: number[];
   clockShift: number;
+  clockFrozen?: number;
+  clockRaw: () => number;
   clockTick: () => void;
+  ticks: number;
+  signalStarts: { at: number; tick: number }[];
+  signalAnswers: { index: number; at: number }[];
+  signalAborts: { index: number; at: number; tick: number }[];
   signalBodies: string[];
   noticeEvents: string[];
 };
-async function browserGame(browser: Browser, url: string) {
+async function browserGame(
+  browser: Browser,
+  url: string,
+  options?: { frozenAt?: number },
+) {
   const phones = await twoPhones(browser, url, { width: 390, height: 844 });
   const host = await createInvite(phones.host.request);
   const guest = await joinInvite(phones.guest.request, host.code);
-  await phones.host.addInitScript(({ gameId, secret }) => {
-    localStorage.setItem(
-      `pawnpal.friend.${gameId}`,
-      JSON.stringify({ secret, round: 1, analyses: {} }),
-    );
-    const w = window as unknown as SignalWindow;
-    w.signalFrames = [];
-    w.signalFrameTimes = [];
-    w.signalBodies = [];
-    w.noticeEvents = [];
-    const fetchOriginal = window.fetch.bind(window);
-    window.fetch = async (...args) => {
-      const response = await fetchOriginal(...args);
-      if (response.url.includes("/signal"))
-        void response
-          .clone()
-          .text()
-          .then((body) => w.signalBodies.push(body));
-      return response;
-    };
-    w.clockShift = 0;
-    w.clockTick = () => {};
-    const now = performance.now.bind(performance);
-    Object.defineProperty(performance, "now", {
-      value: () => now() + w.clockShift,
-    });
-    const interval = window.setInterval.bind(window);
-    Object.defineProperty(window, "setInterval", {
-      value: (handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
-        if (timeout === 1000 && typeof handler === "function")
-          w.clockTick = () => handler(...args);
-        return interval(handler, timeout, ...args);
-      },
-    });
-    const add = EventSource.prototype.addEventListener;
-    Object.defineProperty(EventSource.prototype, "addEventListener", {
-      value: function (
-        this: EventSource,
-        type: string,
-        listener: EventListenerOrEventListenerObject,
-        options?: boolean | AddEventListenerOptions,
-      ) {
-        if (type === "state")
-          add.call(this, "state", (event: Event) => {
-            w.signalFrames.push(
-              JSON.parse((event as MessageEvent<string>).data) as GameView,
-            );
-            w.signalFrameTimes.push(Date.now());
-          });
-        return add.call(this, type, listener, options);
-      },
-    });
-  }, host);
+  await phones.host.addInitScript(
+    ({ gameId, secret, frozenAt }) => {
+      localStorage.setItem(
+        `pawnpal.friend.${gameId}`,
+        JSON.stringify({ secret, round: 1, analyses: {} }),
+      );
+      const w = window as unknown as SignalWindow;
+      w.signalFrames = [];
+      w.signalFrameTimes = [];
+      w.signalBodies = [];
+      w.signalStarts = [];
+      w.signalAnswers = [];
+      w.signalAborts = [];
+      w.ticks = 0;
+      w.noticeEvents = [];
+      if (frozenAt !== undefined) w.clockFrozen = frozenAt;
+      const fetchOriginal = window.fetch.bind(window);
+      window.fetch = async (...args) => {
+        const input = args[0];
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        const index = url.includes("/signal")
+          ? w.signalStarts.push({ at: performance.now(), tick: w.ticks }) - 1
+          : undefined;
+        let response: Response;
+        try {
+          response = await fetchOriginal(...args);
+        } catch (error) {
+          if (
+            index !== undefined &&
+            error instanceof Error &&
+            error.name === "AbortError"
+          )
+            w.signalAborts.push({
+              index,
+              at: performance.now(),
+              tick: w.ticks,
+            });
+          throw error;
+        }
+        if (response.url.includes("/signal")) {
+          try {
+            w.signalBodies.push(await response.clone().text());
+          } catch {
+            // A failed body read must not prevent the response reaching the app.
+          }
+        }
+        if (index !== undefined)
+          w.signalAnswers.push({ index, at: performance.now() });
+        return response;
+      };
+      w.clockShift = 0;
+      w.clockTick = () => {};
+      const now = performance.now.bind(performance);
+      w.clockRaw = now;
+      Object.defineProperty(performance, "now", {
+        value: () => w.clockFrozen ?? now() + w.clockShift,
+      });
+      const interval = window.setInterval.bind(window);
+      Object.defineProperty(window, "setInterval", {
+        value: (
+          handler: TimerHandler,
+          timeout?: number,
+          ...args: unknown[]
+        ) => {
+          if (timeout === 1000 && typeof handler === "function") {
+            const wrapped = (...a: unknown[]) => {
+              w.ticks++;
+              handler(...a);
+            };
+            w.clockTick = () => wrapped(...args);
+            return interval(wrapped, timeout, ...args);
+          }
+          return interval(handler, timeout, ...args);
+        },
+      });
+      const add = EventSource.prototype.addEventListener;
+      Object.defineProperty(EventSource.prototype, "addEventListener", {
+        value: function (
+          this: EventSource,
+          type: string,
+          listener: EventListenerOrEventListenerObject,
+          options?: boolean | AddEventListenerOptions,
+        ) {
+          if (type === "state")
+            add.call(this, "state", (event: Event) => {
+              w.signalFrames.push(
+                JSON.parse((event as MessageEvent<string>).data) as GameView,
+              );
+              w.signalFrameTimes.push(Date.now());
+            });
+          return add.call(this, type, listener, options);
+        },
+      });
+    },
+    { ...host, frozenAt: options?.frozenAt },
+  );
   const page = await phones.host.newPage();
   return { phones, host, guest, page };
 }
@@ -574,6 +632,40 @@ async function tick(page: Page, shift: number) {
     w.clockShift += value;
     w.clockTick();
   }, shift);
+}
+async function setPageClock(page: Page, value: number) {
+  return page.evaluate((frozenAt) => {
+    const w = window as unknown as SignalWindow;
+    const counts = { frames: w.signalFrames.length, ticks: w.ticks };
+    w.clockFrozen = frozenAt;
+    w.clockTick();
+    return counts;
+  }, value);
+}
+async function freezePageClock(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const w = window as unknown as SignalWindow;
+    const at = performance.now();
+    w.clockFrozen = at;
+    return at;
+  });
+}
+async function thawPageClock(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as SignalWindow;
+    if (w.clockFrozen !== undefined) {
+      w.clockShift = w.clockFrozen - w.clockRaw();
+      w.clockFrozen = undefined;
+    }
+  });
+}
+async function painted(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
 }
 async function recordNotice(page: Page) {
   await page.evaluate(() => {
@@ -619,7 +711,9 @@ test("phone reports after its first frame and at the specified cadence", async (
 }) => {
   test.setTimeout(30000);
   await withPrivateServer(async (url) => {
-    const { phones, host, guest, page } = await browserGame(browser, url);
+    const { phones, host, guest, page } = await browserGame(browser, url, {
+      frozenAt: 100000,
+    });
     try {
       await phones.guest.addInitScript(
         ({ gameId, secret }) =>
@@ -658,10 +752,8 @@ test("phone reports after its first frame and at the specified cadence", async (
         other.goto(`/play/?game=${host.gameId}`),
       ]);
       await expect
-        .poll(() => observed.filter((item) => item.end).length, {
-          timeout: 15000,
-        })
-        .toBeGreaterThanOrEqual(3);
+        .poll(() => observed[0]?.status, { timeout: 15000 })
+        .toBe(204);
       expect(observed[0]!.request.postDataJSON()).toEqual({
         secret: host.secret,
         round: 1,
@@ -672,6 +764,60 @@ test("phone reports after its first frame and at the specified cadence", async (
       );
       expect(observed[0]!.start - firstFrameAt).toBeGreaterThanOrEqual(0);
       expect(observed[0]!.start - firstFrameAt).toBeLessThanOrEqual(2000);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => (window as unknown as SignalWindow).signalAnswers.length,
+            ),
+          { timeout: 15000 },
+        )
+        .toBeGreaterThanOrEqual(1);
+      for (let i = 1; i <= 2; i++) {
+        const base = 100000 + 5000 * i;
+        const before = await setPageClock(page, base - 1);
+        await nextFrame(page, before.frames);
+        await expect
+          .poll(() =>
+            page.evaluate(() => (window as unknown as SignalWindow).ticks),
+          )
+          .toBeGreaterThanOrEqual(before.ticks + 2);
+        expect(
+          await page.evaluate(
+            () => (window as unknown as SignalWindow).signalStarts.length,
+          ),
+        ).toBe(i);
+        await setPageClock(page, base);
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                () => (window as unknown as SignalWindow).signalAnswers.length,
+              ),
+            { timeout: 15000 },
+          )
+          .toBeGreaterThanOrEqual(i + 1);
+        await expect
+          .poll(
+            () => observed.filter((item) => item.status !== undefined).length,
+            {
+              timeout: 15000,
+            },
+          )
+          .toBeGreaterThanOrEqual(i + 1);
+        const { starts, answers } = await page.evaluate(() => {
+          const w = window as unknown as SignalWindow;
+          return { starts: w.signalStarts, answers: w.signalAnswers };
+        });
+        const delta = starts[i]!.at - starts[i - 1]!.at;
+        const latency =
+          answers.find((answer) => answer.index === i - 1)!.at -
+          starts[i - 1]!.at;
+        expect(starts[i]!.at).toBe(base);
+        expect(delta).toBeGreaterThanOrEqual(5000);
+        expect(delta).toBeLessThanOrEqual(5000 + latency + 1000);
+        expect(delta).toBeLessThanOrEqual(6500);
+      }
       await expect
         .poll(() =>
           page.evaluate(
@@ -699,15 +845,6 @@ test("phone reports after its first frame and at the specified cadence", async (
           expect(Number.isInteger(data.rttMs)).toBe(true);
           expect(data.rttMs).toBeGreaterThanOrEqual(0);
           expect(data.rttMs).toBeLessThanOrEqual(60000);
-          const delta = item.start - observed[i - 1]!.start;
-          expect(delta).toBeGreaterThanOrEqual(5000);
-          const latency = observed[i - 1]!.end! - observed[i - 1]!.start;
-          // Owner decision on issue #64: allow for browser drift of the 1 s tick.
-          const TIMER_DRIFT_TOLERANCE_MS = 50;
-          expect(delta).toBeLessThanOrEqual(
-            5000 + latency + 1000 + TIMER_DRIFT_TOLERANCE_MS,
-          );
-          expect(delta).toBeLessThanOrEqual(6500);
         }
       }
     } finally {
@@ -845,6 +982,16 @@ test("retired reports stay quiet, record the timeout floor and never reach the r
     const finished: Promise<void>[] = [];
     try {
       const path = `/api/friends/games/${host.gameId}/signal`;
+      const matcher = (url: URL) => url.pathname === path;
+      let signalCount = 0;
+      await page.route(matcher, async (route) => {
+        signalCount++;
+        if (signalCount === 2) {
+          const delay = route.request().postDataJSON().rttMs + 1000;
+          await new Promise<void>((resolve) => setTimeout(resolve, delay));
+        }
+        await route.continue();
+      });
       const first = page.waitForResponse(
         (r) => new URL(r.url()).pathname === path && r.status() === 204,
       );
@@ -853,6 +1000,7 @@ test("retired reports stay quiet, record the timeout floor and never reach the r
       const second = await page.waitForResponse(
         (r) => new URL(r.url()).pathname === path && r.status() === 204,
       );
+      await page.unroute(matcher);
       const firstSample = second.request().postDataJSON().rttMs;
       const baseline = visits("POST", path);
       await recordNotice(page);
@@ -885,6 +1033,9 @@ test("retired reports stay quiet, record the timeout floor and never reach the r
       expect(initial).toBeLessThan(5000);
       await playMove(page, "e2e4");
       await expect
+        .poll(async () => (await gameView(phones.guest.request, guest)).moves)
+        .toEqual(["e2e4"]);
+      await expect
         .poll(() => held.length, { timeout: 35000 })
         .toBeGreaterThanOrEqual(4);
       for (const request of held.slice(0, 3))
@@ -899,7 +1050,27 @@ test("retired reports stay quiet, record the timeout floor and never reach the r
         expect(starts[index + 1]! - retiredAt).toBeGreaterThanOrEqual(0);
         expect(starts[index + 1]! - retiredAt).toBeLessThan(2500);
       }
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as unknown as SignalWindow).signalAborts.length,
+          ),
+        )
+        .toBeGreaterThanOrEqual(3);
+      const { signalStarts, signalAborts } = await page.evaluate(() => {
+        const w = window as unknown as SignalWindow;
+        return { signalStarts: w.signalStarts, signalAborts: w.signalAborts };
+      });
+      expect(signalStarts).toHaveLength(held.length + 2);
+      for (let j = 0; j < 3; j++) {
+        const k = j + 2;
+        const abort = signalAborts.find((item) => item.index === k)!;
+        expect(signalStarts[k + 1]!.tick - abort.tick).toBe(1);
+        expect(signalStarts[k + 1]!.at - abort.at).toBeGreaterThanOrEqual(0);
+      }
       const values = held.map((request) => request.postDataJSON().rttMs);
+      expect(values[0]).toBe(firstSample);
+      expect(values[1]).toBeGreaterThanOrEqual(firstSample + 1000);
       expect(values[1]).toBeGreaterThanOrEqual(values[0]);
       expect(values[0]).toBeLessThanOrEqual(firstSample);
       expect(values[1]).toBeGreaterThanOrEqual(firstSample);
@@ -947,6 +1118,92 @@ test("retired reports stay quiet, record the timeout floor and never reach the r
       releaseA();
       releaseB();
       releaseLast();
+      await phones.close();
+    }
+  });
+});
+
+test("a held report retires on the first tick at its 5 s deadline", async ({
+  browser,
+}) => {
+  test.setTimeout(30000);
+  await withPrivateServer(async (url) => {
+    const { phones, host, page } = await browserGame(browser, url, {
+      frozenAt: 100000,
+    });
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    try {
+      const path = `/api/friends/games/${host.gameId}/signal`;
+      let seen = 0;
+      await page.route(
+        (url) => url.pathname === path,
+        async (route) => {
+          const first = seen++ === 0;
+          if (first) await gate;
+          await route.continue().catch(() => undefined);
+        },
+      );
+      await opened(page, host);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => (window as unknown as SignalWindow).signalStarts.length,
+            ),
+          { timeout: 15000 },
+        )
+        .toBe(1);
+      expect(
+        await page.evaluate(
+          () => (window as unknown as SignalWindow).signalStarts[0]!.at,
+        ),
+      ).toBe(100000);
+      const before = await setPageClock(page, 100000 + 4999);
+      await expect
+        .poll(
+          () => page.evaluate(() => (window as unknown as SignalWindow).ticks),
+          { timeout: 15000 },
+        )
+        .toBeGreaterThanOrEqual(before.ticks + 2);
+      const pending = await page.evaluate(() => {
+        const w = window as unknown as SignalWindow;
+        return { aborts: w.signalAborts.length, starts: w.signalStarts.length };
+      });
+      expect(pending.aborts).toBe(0);
+      expect(pending.starts).toBe(1);
+      await setPageClock(page, 100000 + 5000);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => (window as unknown as SignalWindow).signalAborts.length,
+            ),
+          { timeout: 5000 },
+        )
+        .toBe(1);
+      const abort = await page.evaluate(
+        () => (window as unknown as SignalWindow).signalAborts[0]!,
+      );
+      expect(abort.index).toBe(0);
+      expect(abort.at).toBe(100000 + 5000);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => (window as unknown as SignalWindow).signalStarts.length,
+            ),
+          { timeout: 5000 },
+        )
+        .toBe(2);
+      const retry = await page.evaluate(
+        () => (window as unknown as SignalWindow).signalStarts[1]!,
+      );
+      expect(retry.tick - abort.tick).toBe(1);
+    } finally {
+      release();
       await phones.close();
     }
   });
@@ -1231,18 +1488,53 @@ test("own stream recovery reports recovering without clearing its notice", async
       expect(
         await page.getByText("Reconnecting...", { exact: true }).isVisible(),
       ).toBe(true);
+      const answered = await page.evaluate(
+        () => (window as unknown as SignalWindow).signalAnswers.length,
+      );
+      const frozenAt = await freezePageClock(page);
       const response = page.waitForResponse((r) => r.request() === sent);
       releaseReport();
       expect((await response).status()).toBe(204);
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
-      );
+      await expect
+        .poll(
+          async () =>
+            page.evaluate(
+              () => (window as unknown as SignalWindow).signalAnswers.length,
+            ),
+          { timeout: 10000 },
+        )
+        .toBeGreaterThan(answered);
+      const snapshot = await page.evaluate(() => {
+        const w = window as unknown as SignalWindow;
+        return { answers: w.signalAnswers.length, ticks: w.ticks };
+      });
+      expect(snapshot.answers).toBeGreaterThan(answered);
+      await expect
+        .poll(
+          async () =>
+            page.evaluate(() => (window as unknown as SignalWindow).ticks),
+          { timeout: 10000 },
+        )
+        .toBeGreaterThanOrEqual(snapshot.ticks + 2);
+      await painted(page);
       expect(
         await page.getByText("Reconnecting...", { exact: true }).isVisible(),
       ).toBe(true);
+      expect(await noticeEvents(page)).not.toContain("hidden");
+      const starts = await page.evaluate(
+        () => (window as unknown as SignalWindow).signalStarts.length,
+      );
+      await setPageClock(page, frozenAt + 4999);
+      await painted(page);
+      expect(
+        await page.getByText("Reconnecting...", { exact: true }).isVisible(),
+      ).toBe(true);
+      expect(await noticeEvents(page)).not.toContain("hidden");
+      expect(
+        await page.evaluate(
+          () => (window as unknown as SignalWindow).signalStarts.length,
+        ),
+      ).toBe(starts);
       expect(
         (await gameView(phones.guest.request, guest)).otherSignal?.link,
       ).toBe("recovering");
@@ -1253,7 +1545,7 @@ test("own stream recovery reports recovering without clearing its notice", async
           r.method() === "POST",
         { timeout: 2000 },
       );
-      await tick(page, 6000);
+      await setPageClock(page, frozenAt + 5000);
       const nextReport = await afterAnswer;
       expect(nextReport.postDataJSON().link).toBe("recovering");
       expect(
@@ -1261,6 +1553,7 @@ test("own stream recovery reports recovering without clearing its notice", async
       ).toBe(true);
       expect(await noticeEvents(page)).toContain("shown");
       expect(await noticeEvents(page)).not.toContain("hidden");
+      await thawPageClock(page);
       release();
       await expect(
         page.getByText("Reconnecting...", { exact: true }),
