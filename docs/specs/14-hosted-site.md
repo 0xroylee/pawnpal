@@ -12,16 +12,16 @@ A parent who hears about Pawnpal can read what it is, let their kid play a real 
 - What Pawnpal is, who it's for, and what a kid gets.
 - A Try the demo link to `/play/`.
 - An install section (`#install`) with `npx pawnpal`, a Copy command button and the Node.js 22.13 requirement.
-- A privacy section. The demo saves no games, it remembers only the guest's level and sound choices in the browser, and the host receives the usual request details such as IP address and browser. Two more lines cover friend games: what the relay receives and when it deletes a game (spec 16 has the exact strings).
+- A privacy section. The demo saves no games, it remembers only the guest's level, sound, read-aloud and language choices in the browser, and the host receives the usual request details such as IP address and browser. Two more lines cover friend games: what the relay receives and when it deletes a game (spec 16 has the exact strings).
 - Credits and licenses with links to the source on GitHub, the GPL-3.0 text, `THIRD_PARTY_NOTICES`, the horsey license and the Nunito license. The site serves every license file itself.
-- Strings live in `src/web/i18n/en.json` under `site.*` and go through `t()`. The i18n scan covers `site/`.
+- Strings live in `src/web/i18n/en.json` and `src/web/i18n/zh-Hans.json` under `site.*` and go through `t()` (spec 17). The i18n scan covers `site/`.
 
 **Guest demo at `/play/`**
 - The same app as the npm package, built from the same source with the browser backend.
 - It opens on the color and level picker, with a Play a friend button under Play! (spec 16). There is no profile picker, Add a player, Back button or game history.
 - Full games against Stockfish in the browser with grading, Pip, hints, Try again, stars and the post-game review.
 - Pip uses the built-in wording. The demo has no coach model and never calls one.
-- The demo saves no games. Like the npm guest, it keeps the level, sound and read-aloud choices in `localStorage`.
+- The demo saves no games. Like the npm guest, it keeps the level, sound, read-aloud and language choices in `localStorage` (spec 17).
 - Home goes back to the color and level picker.
 - The result screen offers Play again and a "Get Pawnpal for your computer" link to `/#install` in place of Home. It shows no save status.
 
@@ -31,7 +31,7 @@ A parent who hears about Pawnpal can read what it is, let their kid play a real 
 
 ## Out of scope
 
-- Saving games or kid profiles in the browser, and any setting other than the level, sound and read-aloud choices. The one exception is a friend game's own resume data and Pip analyses, which spec 16 keeps in `localStorage` under the game id.
+- Saving games or kid profiles in the browser, and any setting other than the level, sound, read-aloud and language choices (spec 17). The one exception is a friend game's own resume data and Pip analyses, which spec 16 keeps in `localStorage` under the game id.
 - A coach model called from the browser.
 - A service worker, offline play from the site, or installing the site as an app.
 - Accounts, sync between computers, or any server-side storage beyond the friend relay's short-lived game records and its rate-limit counters, short-lived keys beside them (spec 16).

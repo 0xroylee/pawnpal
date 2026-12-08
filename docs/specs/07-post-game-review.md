@@ -24,7 +24,7 @@ After each game, Pip walks the kid through up to five key moments in under a min
 **Review screen**
 - Board at the moment's position, before the kid's move.
 - The kid's move as a dashed orange arrow (`--pp-arrow-threat`) and the better move as a solid blue arrow (`--pp-arrow-better`), both with a white halo. A legend under the board reads "Your move" (dashed orange) and "Better idea" (solid blue), as in the design kit's Review screen.
-- Coach text from the explain and reveal templates (or praise for great moves). Spec 08 rewords it when an LLM is connected.
+- Coach text from the explain and reveal templates (or praise for great moves). In English spec 08 rewords it when an LLM is connected; in Simplified Chinese the template shows (spec 17).
 - Previous / Next, and Done.
 - "See whole game": move list with a grade icon on each kid move. Tapping a move shows that position.
 

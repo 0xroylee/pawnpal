@@ -1,6 +1,8 @@
 import { LockKeyhole, Star } from "lucide-react";
 import { badgeIds, type Badge } from "../../shared/game/rewards.js";
 import { t } from "../i18n/t.js";
+import { formatDate } from "../i18n/dates.js";
+import { useLocale } from "../i18n/useLocale.js";
 
 export function RewardStars({
   count,
@@ -27,6 +29,7 @@ export function RewardStars({
 }
 
 export function BadgeShelf({ badges }: { badges: Badge[] }) {
+  const locale = useLocale();
   return (
     <section className="pp-rewards__shelf">
       <h2>{t("rewards.shelf")}</h2>
@@ -43,7 +46,7 @@ export function BadgeShelf({ badges }: { badges: Badge[] }) {
               <span>{t(`rewards.badge.${id}`)}</span>
               {badge ? (
                 <time dateTime={badge.earnedAt}>
-                  {new Date(badge.earnedAt).toLocaleDateString()}
+                  {formatDate(badge.earnedAt, locale)}
                 </time>
               ) : (
                 <span>{t("rewards.locked")}</span>

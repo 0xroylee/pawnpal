@@ -61,6 +61,19 @@ body {
   text-align: center;
 }
 
+.pp-landing__hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pp-space-4);
+}
+
+.pp-landing__hero-top .pp-segment button {
+  justify-content: center;
+  min-width: var(--pp-tap-kid-2);
+  padding-inline: var(--pp-space-2);
+}
+
 .pp-landing__pip {
   width: 120px;
   height: 140px;

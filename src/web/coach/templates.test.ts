@@ -49,12 +49,13 @@ describe("coach templates", () => {
       threatMoveUci: "f8f3",
     });
 
-    expect(factParams(fact, "w")).toEqual({
+    expect(factParams(fact, "w", "en")).toEqual({
       piece: "knight",
       attacker: "rook",
       betterPiece: "knight",
     });
     const message = renderMessage({
+      locale: "en",
       kind: fact.kind,
       mode: "explain",
       fact,

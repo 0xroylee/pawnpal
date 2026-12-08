@@ -1,5 +1,6 @@
 import { Chess, type Color, type Square } from "chess.js";
-import messages from "../i18n/en.json";
+import { messagesFor } from "../i18n/messages.js";
+import type { Locale } from "../i18n/locale.js";
 import {
   isCoachedGrade,
   type EngineLine,
@@ -60,7 +61,11 @@ export type CoachEvent =
   | { type: "PRAISE_EXPIRED" }
   | { type: "NEW_GAME" };
 
-export type CoachDependencies = { variantSeed: number; kidColor: Color };
+export type CoachDependencies = {
+  variantSeed: number;
+  kidColor: Color;
+  locale: Locale;
+};
 
 const EMPTY_ANNOTATIONS: BoardAnnotations = {
   danger: [],
@@ -192,6 +197,7 @@ function gradedState(
       history: state.variantHistory,
       variantSeed: deps.variantSeed,
       kidColor: deps.kidColor,
+      locale: deps.locale,
     });
 
     if (analysis.late) {
@@ -236,7 +242,7 @@ function gradedState(
     return {
       ...state,
       message: {
-        text: messages["coach.retryBetter"],
+        text: messagesFor(deps.locale)["coach.retryBetter"],
         mode: "praise",
         grade: "good",
         pip: "cheering",
@@ -257,6 +263,7 @@ function gradedState(
       history: state.variantHistory,
       variantSeed: deps.variantSeed,
       kidColor: deps.kidColor,
+      locale: deps.locale,
     });
     return {
       ...state,
@@ -292,7 +299,7 @@ function hintState(
       ...state,
       annotations: emptyAnnotations(),
       message: {
-        text: messages["coach.thinking"],
+        text: messagesFor(deps.locale)["coach.thinking"],
         mode: `hint${event.tier}`,
         pip: "thinking",
       },
@@ -315,10 +322,13 @@ function hintState(
     kind,
     mode: messageMode,
     fact: templateFact,
-    params: movingPiece ? { piece: pieceWord(movingPiece) } : undefined,
+    params: movingPiece
+      ? { piece: pieceWord(movingPiece, deps.locale) }
+      : undefined,
     history: state.variantHistory,
     variantSeed: deps.variantSeed,
     kidColor: deps.kidColor,
+    locale: deps.locale,
   });
 
   return {

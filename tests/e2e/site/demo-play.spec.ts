@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+
 import {
   expectNoSidewaysScroll,
   phoneViewports,
@@ -7,15 +9,62 @@ import {
 } from "../helpers.js";
 import { expectOnlySiteRequests, recordRequests } from "./helpers.js";
 
-test("hides the language picker on the demo setup", async ({ page }) => {
+const zh = JSON.parse(
+  readFileSync(
+    new URL("../../../src/web/i18n/zh-Hans.json", import.meta.url),
+    "utf8",
+  ),
+) as Record<string, string>;
+
+test("plays the demo in Chinese", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("pawnpal.locale", "zh-Hans"),
+  );
+  const requests = recordRequests(page);
   await page.goto("/play/");
   await expect(
-    page.getByRole("heading", { name: "Let's play chess!" }),
-  ).toBeVisible();
-  await expect(page.getByRole("group", { name: "Language" })).toHaveCount(0);
-  await expect(
     page.getByRole("button", { name: "中文", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: zh["friends.play"] }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: zh["setup.play"] }).click();
+  await expect(page.locator(".pp-board")).toBeVisible();
+  await playMove(page, "e2e4");
+  const grade = page.locator('tr[data-ply="1"] [data-testid="debug-grade"]');
+  await expect
+    .poll(async () => grade.textContent(), { timeout: 8_000 })
+    .toMatch(
+      new RegExp(
+        `^(${[zh["debug.gradeBest"], zh["debug.gradeGood"], zh["debug.gradeInaccuracy"], zh["debug.gradeMistake"], zh["debug.gradeBlunder"]].join("|")})$`,
+      ),
+    );
+  let released = false;
+  await expect
+    .poll(
+      async () => {
+        const keep = page.getByRole("button", {
+          name: zh["coach.keepMove"],
+          exact: true,
+        });
+        if (!released && (await keep.isVisible())) {
+          released = true;
+          await keep.click();
+        }
+        return page.getByTestId("move").count();
+      },
+      { timeout: 5_000 },
+    )
+    .toBe(2);
+  await page.getByRole("button", { name: zh["game.giveUp"] }).click();
+  await page.getByRole("button", { name: zh["game.yesGiveUp"] }).click();
+  await expect(
+    page.getByRole("heading", { name: zh["result.loss.resign"] }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: zh["result.getPawnpal"] }),
+  ).toHaveAttribute("href", "/#install");
+  expectOnlySiteRequests(requests, page);
 });
 
 test("opens the demo on the color and level picker with no profiles or parent settings", async ({

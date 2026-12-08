@@ -13,6 +13,7 @@ import {
   type CoachState,
 } from "../coach/coachState.js";
 import type { GameState } from "./reducer.js";
+import { useLocale } from "../i18n/useLocale.js";
 
 type GameTracker = {
   gameToken: number;
@@ -28,14 +29,16 @@ export function useCoach(
   coach: CoachState;
   dismiss: () => void;
 } {
+  const locale = useLocale();
   const [variantSeed] = useState(() => rng());
   const reducer = useCallback(
     (state: CoachState, event: CoachEvent) =>
       coachReducer(state, event, {
         variantSeed,
         kidColor: game.kidColor,
+        locale,
       }),
-    [game.kidColor, variantSeed],
+    [game.kidColor, variantSeed, locale],
   );
   const [coach, dispatchCoach] = useReducer(reducer, initialCoachState);
   const tracker = useRef<GameTracker | null>(null);

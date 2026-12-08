@@ -95,7 +95,7 @@ test("connects with pawnpal coach, rewords a blunder, and keeps the kid private"
   try {
     server = await startServer(home);
     const root = server.url;
-    context = await browser.newContext({ baseURL: root });
+    context = await browser.newContext({ locale: "en-US", baseURL: root });
     const page = await context.newPage();
     mock.cli.push({ reply: { text: "Move your knight somewhere safe." } });
     const command = await coach(home, mock.url, "local-model");
@@ -188,7 +188,7 @@ test("pauses after three counted failures until restart", async ({
   try {
     server = await startServer(home);
     const root = server.url;
-    context = await browser.newContext({ baseURL: root });
+    context = await browser.newContext({ locale: "en-US", baseURL: root });
     const page = await context.newPage();
     const fixture = loadDetectorFixture("missed-fork-1");
     const started = gameReducer(initialGame(), {

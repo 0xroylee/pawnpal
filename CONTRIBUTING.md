@@ -32,10 +32,10 @@ On macOS, install the Playwright WebKit browser and run the `tablet` project wit
 
 ## Add a chess detector
 
-Start with a replay fixture in `tests/fixtures/coach/detectors.json` that records the position, the player’s move, and Stockfish’s fixed-depth lines. Include a position where the detector should stay quiet. Follow the public detector contract in `src/web/coach/detectors/`, register the detector in `index.ts`, and add the templates it uses to `src/web/i18n/en.json`. Run the fixture and wording suites, then replay one of the fixtures in an e2e spec.
+Start with a replay fixture in `tests/fixtures/coach/detectors.json` that records the position, the player’s move, and Stockfish’s fixed-depth lines. Include a position where the detector should stay quiet. Follow the public detector contract in `src/web/coach/detectors/`, register the detector in `index.ts`, and add the templates it uses to `src/web/i18n/en.json` and, with the same keys and placeholders, to `src/web/i18n/zh-Hans.json` (spec 17). Run the fixture and wording suites, then replay one of the fixtures in an e2e spec.
 
 ## Add a translation
 
-Copy `src/web/i18n/en.json` with the new locale code, keep its keys and placeholders, and translate the values. Register the locale in the message loader at `src/web/i18n/t.ts` and extend the language and validator contracts before offering it in the UI. Run the i18n scan and the coach wording tests. English is the current app language.
+Copy `src/web/i18n/en.json` with the new locale code, keep its keys and placeholders, and translate the values. Import it in `src/web/i18n/messages.ts` with the same two-way key check as `zh-Hans.json`, add the code to `Locale` and `AVAILABLE_LOCALES` in `src/web/i18n/locale.ts`, add its date tag in `src/web/i18n/dates.ts`, and add its picker label. Run the i18n scan and the coach wording tests. Pawnpal ships English and Simplified Chinese (spec 17).
 
 If you change a shipping dependency, regenerate the bundled notices with `node scripts/check-licenses.mjs --write` and review the changes.

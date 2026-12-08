@@ -11,7 +11,7 @@ When a kid makes a mistake or blunder, Pip says in one or two short sentences wh
 - Detectors in `src/web/coach/detectors/`. Each is a pure function `(ctx: DetectorContext) → CoachFact[]`, where `ctx` holds the board before the move, the kid's move, the board after, and the `MoveAnalysis`.
 - A static exchange evaluation helper `see(board, square)` on chess.js boards.
 - Fact priority and selection: one fact per message. All facts are kept on the `MoveAnalysis` for the review.
-- Templates in `en.json`, with 2–3 variants per message. They use piece names, not coordinates, plus board annotations (highlighted squares and arrows).
+- Templates in `en.json` and `zh-Hans.json` with the same keys and placeholders (spec 17), with 2–3 variants per message. They use piece names, not coordinates, plus board annotations (highlighted squares and arrows).
 - Coach bubble beside the board, with a placeholder Pip icon until spec 10.
 - When the coach speaks:
   - **Mistake or blunder:** one message.
@@ -58,7 +58,7 @@ Try-again flow (05), LLM wording (08), pins, skewers, discovered attacks, openin
 
 **Annotations.** Each fact maps to highlights and arrows, drawn by pawnpal's own overlay (react-chessboard v5 arrows have no dashed style and only global width and opacity, so the app draws its own SVG layer, as `design/kit.html` does). A piece in danger gets the white and coral double ring with a "!" badge (`--pp-hl-danger`). The opponent's threat is a dashed orange arrow (`--pp-arrow-threat`, #f97316) with a white halo, drawn from the attacker to its target, so the attacker needs no separate highlight. For `allowed-mate` the arrow follows the mating move to the square where the mate lands, which is often empty; chess.js must confirm the move is legal on the board the kid sees. The better move gets a solid blue arrow (`--pp-arrow-better`, #2563eb) with a white halo, in reveal mode only. Shape comes before color: solid vs dashed, ring plus badge, so nothing depends on color alone (see `design/README.md`, Key rules).
 
-**Wording rules** (enforced by a test over `en.json`):
+**Wording rules** (enforced by a test over `en.json`; `zh-Hans.json` follows spec 17's Chinese writing rules in the same test):
 - No board coordinates and no numbers in template text.
 - At most 25 words per sentence.
 - Second person ("you", "your").

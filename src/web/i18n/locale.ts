@@ -1,7 +1,7 @@
 import type { StorageLike } from "../sound/sounds.js";
 
 export type Locale = "en" | "zh-Hans";
-export const AVAILABLE_LOCALES: readonly Locale[] = ["en"];
+export const AVAILABLE_LOCALES: readonly Locale[] = ["en", "zh-Hans"];
 export const LOCALE_KEY = "pawnpal.locale";
 
 let current: Locale = "en";

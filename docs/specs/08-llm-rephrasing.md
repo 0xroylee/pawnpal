@@ -42,18 +42,18 @@ When a parent connects an LLM, Pip's messages sound warmer and more varied, but 
 **Privacy.** The model writes "you". Profiles have no name or age (spec 15), so the app request carries only the fact, the mode, the template text, the kid's color and the language. The app omits `kidAge`, so its prompt reads "about 8". The route still accepts it; the unchanged CLI test example sends `kidAge: 8`, so its prompt reads "8".
 
 **Coach bubble behavior**
-- Shows "Pip is thinking…" for up to `timeoutMs`, then the final text. Speech (spec 10) starts only once the final text is set.
+- In English, shows "Pip is thinking…" for up to `timeoutMs`, then the final text. Speech (spec 10) starts only once the final text is set. In Simplified Chinese the template shows without a model call or speech (spec 17).
 - **Circuit breaker:** after 3 failures in a row (timeout, HTTP error, network error or an unreadable response, `bad-response`), the LLM is paused. A reply the validator rejects gives the built-in wording but does not count toward the three, and resets a streak below 3. The server logs one line, "The coach brain was too slow, so Pip is using built-in messages.", once per server process when the count reaches 3. A request that enters after the trip gets the built-in wording and makes no model call; a call admitted before the trip finishes as specified in spec 15. Only a server restart ends the pause; saving settings (`pawnpal coach --model`), `pawnpal coach --off`, `pawnpal reset --yes`, a status refresh and a valid `POST /api/coach/rephrase` do not. Status reports enabled and paused plus the timeout, never the count. The web app fetches status on page load and when returning to the picker and sends a rephrase request only while its cached status says enabled and not paused (spec 15, B1).
-- The review (spec 07) rewords each moment only when that moment is opened.
+- In English the review (spec 07) rewords each moment only when that moment is opened. In Simplified Chinese it shows the template (spec 17).
 
 ## Out of scope
 
-Streaming, free-form kid questions, languages other than English, downloading models inside the app.
+Streaming, free-form kid questions, rewording in languages other than English (in Simplified Chinese Pip uses the built-in lines and the model is not called, spec 17), downloading models inside the app.
 
 ## Acceptance criteria
 
 1. With the LLM disabled, gameplay makes no outbound HTTP request (test with a network spy). The `pawnpal coach` command’s explicit probe and test calls are not gameplay.
-2. With a mock OpenAI-compatible server returning valid text, the bubble shows it and `source` is `llm`.
+2. In English, with a mock OpenAI-compatible server returning valid text, the bubble shows it and `source` is `llm`.
 3. A mock reply with a square that isn't in the facts falls back to the template with `reason: 'unknown-square'`.
 4. A mock reply that mentions a queen when the fact is about a knight is rejected.
 5. A nudge-mode reply that contains the better move is rejected.

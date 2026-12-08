@@ -83,6 +83,7 @@ export async function loadBaselineCases() {
       const { id, fixtureId, mirrored, fact, kidColor, playedMoveUci } =
         candidate;
       const { text: templateText } = renderMessage({
+        locale: "en",
         kind: fact.kind,
         mode: mode === "hint" ? "hint2" : mode,
         fact,

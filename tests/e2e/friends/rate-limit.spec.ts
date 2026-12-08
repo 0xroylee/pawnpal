@@ -82,6 +82,7 @@ test("code keypad reports a rate limit even for a good code", async ({
 }) => {
   await withPrivateServer(async (baseURL) => {
     const context = await browser.newContext({
+      locale: "en-US",
       baseURL,
       viewport: { width: 390, height: 844 },
     });

@@ -46,8 +46,10 @@ export function Landing() {
   return (
     <main className="pp-app pp-landing">
       <section className="pp-landing__hero" aria-labelledby="site-title">
-        <LocalePicker />
-        <Pip mood="happy" className="pp-landing__pip" />
+        <div className="pp-landing__hero-top">
+          <LocalePicker />
+          <Pip mood="happy" className="pp-landing__pip" />
+        </div>
         <h1 id="site-title">{t("site.heading")}</h1>
         <p className="pp-landing__tagline">{t("site.tagline")}</p>
         <p className="pp-landing__lead">{t("site.lead")}</p>

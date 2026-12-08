@@ -46,7 +46,7 @@ A parent runs `npx pawnpal`, the browser opens, and a kid plays a complete legal
 - Move, capture, check and game-end sounds (CC0 assets) with a mute toggle. The setting lives in localStorage until spec 06 moves it into the profile.
 
 **Text**
-- Every string comes from `src/web/i18n/en.json` through a small `t(key, params)` helper.
+- Every string comes from `src/web/i18n/en.json` or `src/web/i18n/zh-Hans.json`, by the active locale (spec 17), through a small `t(key, params)` helper.
 
 **CI**
 - GitHub Actions on Ubuntu with Node 22: typecheck, lint, unit, end-to-end (Chromium).
@@ -77,7 +77,7 @@ Profiles, saved games, difficulty levels, coaching, LLM, network mode.
 9. Each end condition shows the correct result text.
 10. Resign ends the game as a loss after confirmation.
 11. `crossOriginIsolated` is true on localhost. With the COOP/COEP headers turned off, the engine falls back to the lite build and still plays.
-12. No user-visible string exists outside `en.json` (checked by a test).
+12. No user-visible string exists outside `en.json` and `zh-Hans.json`, and no key exists in one file without the other (checked by a test and the type checker, spec 17).
 
 ## Test plan
 

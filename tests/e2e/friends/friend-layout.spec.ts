@@ -110,11 +110,13 @@ for (const viewport of sizes) {
         testInfo.project.name === "friends-webkit"
           ? await (async () => {
               const host = await browser.newContext({
+                locale: "en-US",
                 baseURL: url,
                 viewport,
                 hasTouch: true,
               });
               const guest = await browser.newContext({
+                locale: "en-US",
                 baseURL: url,
                 viewport,
                 hasTouch: true,
@@ -405,6 +407,83 @@ for (const viewport of [
         } finally {
           await phones.close();
         }
+      }
+    });
+  });
+}
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
+  test(`Chinese friend game controls fit ${viewport.width}x${viewport.height}`, async ({
+    browser,
+  }) => {
+    await withPrivateServer(async (url) => {
+      const phones = await twoPhones(browser, url, viewport);
+      try {
+        const host = await createInvite(phones.host.request);
+        const guest = await joinInvite(phones.guest.request, host.code);
+        for (const [context, player] of [
+          [phones.host, host],
+          [phones.guest, guest],
+        ] as const) {
+          await context.addInitScript(({ gameId, secret }) => {
+            localStorage.setItem("pawnpal.locale", "zh-Hans");
+            localStorage.setItem(
+              `pawnpal.friend.${gameId}`,
+              JSON.stringify({ secret, round: 1, analyses: {} }),
+            );
+          }, player);
+        }
+        const hostPage = await phones.host.newPage();
+        const guestPage = await phones.guest.newPage();
+        await Promise.all([
+          hostPage.goto(`/play/?game=${host.gameId}`),
+          guestPage.goto(`/play/?game=${host.gameId}`),
+        ]);
+        await expect(
+          hostPage.getByText("该你走了！", { exact: true }),
+        ).toBeVisible();
+        await expect(
+          guestPage.getByText("狐狸正在思考……", { exact: true }),
+        ).toBeVisible();
+        for (const page of [hostPage, guestPage]) {
+          await expect(page.locator(".pp-friend-strip")).toBeVisible();
+          const problems = await page.locator("main").evaluate((main) => {
+            const errors: string[] = [];
+            for (const element of main.querySelectorAll<HTMLElement>(
+              "button, .pp-tile",
+            )) {
+              if (!element.getClientRects().length) continue;
+              if (
+                element.scrollWidth > element.clientWidth ||
+                element.scrollHeight > element.clientHeight
+              )
+                errors.push(`overflow: ${element.innerText}`);
+              const walker = document.createTreeWalker(
+                element,
+                NodeFilter.SHOW_TEXT,
+              );
+              while (walker.nextNode()) {
+                const node = walker.currentNode;
+                if (!node.textContent?.trim()) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                for (const rect of range.getClientRects()) {
+                  if (rect.width > element.getBoundingClientRect().width - 4)
+                    errors.push(`text width: ${element.innerText}`);
+                }
+              }
+            }
+            if (document.documentElement.scrollWidth > window.innerWidth)
+              errors.push("sideways scroll");
+            return errors;
+          });
+          expect(problems).toEqual([]);
+        }
+      } finally {
+        await phones.close();
       }
     });
   });

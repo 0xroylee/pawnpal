@@ -15,6 +15,7 @@ import type { CoachMessage } from "../coach/coachState.js";
 import { selectFact } from "../coach/detectors/priority.js";
 import { renderMessage } from "../coach/templates.js";
 import { t } from "../i18n/t.js";
+import type { Locale } from "../i18n/locale.js";
 import { useLocale } from "../i18n/useLocale.js";
 import { useRephrasedMessage } from "../game/useRephrasedMessage.js";
 import type { BrainStatus } from "../backend/index.js";
@@ -25,7 +26,11 @@ import { Pip } from "./Pip.js";
 import { resultMessageKey } from "./resultMessage.js";
 import { RewardStars } from "./Rewards.js";
 
-function reviewNote(moment: ReviewMoment, kidColor: GameState["kidColor"]) {
+function reviewNote(
+  moment: ReviewMoment,
+  kidColor: GameState["kidColor"],
+  locale: Locale,
+) {
   const { analysis, kind } = moment;
   const attempt = kind === "fixed" ? fixedMistake(analysis) : undefined;
   const fact =
@@ -56,9 +61,10 @@ function reviewNote(moment: ReviewMoment, kidColor: GameState["kidColor"]) {
     kind: fact?.kind ?? "noFact",
     fact,
     kidColor,
+    locale,
     mode,
   }).text;
-  if (kind === "fixed") text = t("coach.retryBetter");
+  if (kind === "fixed") text = t("coach.retryBetter", {}, locale);
   if (mode === "explain" && best && best.uci !== analysis.moveUci) {
     const revealFact = fact?.betterMoveUci === best.uci ? fact : undefined;
     text += ` ${
@@ -67,6 +73,7 @@ function reviewNote(moment: ReviewMoment, kidColor: GameState["kidColor"]) {
         mode: "reveal",
         fact: revealFact,
         kidColor,
+        locale,
         playedMoveUci: analysis.moveUci,
       }).text
     }`;
@@ -137,15 +144,15 @@ export function ReviewScreen({
     : review.moments[index];
   const analysis = selected?.analysis;
   const kind = selected?.kind;
+  const locale = useLocale();
   const note = useMemo(
     () =>
       analysis && kind
-        ? reviewNote({ analysis, kind }, state.kidColor)
+        ? reviewNote({ analysis, kind }, state.kidColor, locale)
         : undefined,
-    [analysis, kind, state.kidColor],
+    [analysis, kind, state.kidColor, locale],
   );
   const message = useRephrasedMessage(note?.message, state.kidColor, brain);
-  const locale = useLocale();
   const voiceAvailable = useReadAloud(
     voiceOn && locale === "en",
     message?.pip !== "thinking" ? message?.text : undefined,

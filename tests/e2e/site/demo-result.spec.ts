@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+
 import {
   expectNoSidewaysScroll,
   phoneViewports,
@@ -9,6 +11,13 @@ import {
   expectOnFirstScreen,
 } from "../helpers.js";
 import { expectOnlySiteRequests, recordRequests } from "./helpers.js";
+
+const zh = JSON.parse(
+  readFileSync(
+    new URL("../../../src/web/i18n/zh-Hans.json", import.meta.url),
+    "utf8",
+  ),
+) as Record<string, string>;
 
 async function giveUp(page: Page) {
   await page.goto("/play/");
@@ -145,4 +154,23 @@ test("a checkmate win in the demo fits a 390×844 phone", async ({ page }) => {
     { timeout: 10_000 },
   );
   await phoneResult(page, true);
+});
+
+test("shows a Chinese demo result and install link", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("pawnpal.locale", "zh-Hans"),
+  );
+  const requests = recordRequests(page);
+  await openDevFen(page, mateInOneFen, "w", { path: "/play/" });
+  await playMove(page, "a1a8");
+  await expect(
+    page.getByRole("heading", { name: zh["result.win.checkmate"] }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: zh["game.playAgain"] }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: zh["result.getPawnpal"] }),
+  ).toHaveAttribute("href", "/#install");
+  expectOnlySiteRequests(requests, page);
 });

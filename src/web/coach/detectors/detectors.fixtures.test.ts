@@ -9,12 +9,12 @@ import type {
 } from "../../../shared/coach/types.ts";
 import { annotationsForHeld, annotationsValidOn } from "../annotations.js";
 import { pieceAt } from "../boardQueries.js";
-import messages from "../../i18n/en.json";
+import { messagesFor } from "../../i18n/messages.js";
+import type { Locale } from "../../i18n/locale.js";
 import {
   betterMoverIsThreatenedPiece,
   factParams,
   messageKeys,
-  pieceWord,
   renderMessage,
 } from "../templates.js";
 import { buildContext } from "./context.js";
@@ -113,13 +113,16 @@ describe("recorded detector fixtures", () => {
             });
           }
           assertFactConsistent(fact, analysis, fixture.id, variant.kidColor);
-          assertRenderedRoles(
-            fact,
-            variant.fen,
-            variant.kidColor,
-            analysis.linesBefore[0]?.uci,
-            analysis.moveUci,
-          );
+          for (const locale of ["en", "zh-Hans"] as const) {
+            assertRenderedRoles(
+              fact,
+              variant.fen,
+              variant.kidColor,
+              analysis.linesBefore[0]?.uci,
+              analysis.moveUci,
+              locale,
+            );
+          }
         }
       }
     },
@@ -265,6 +268,7 @@ function assertHintVariantsDoNotClaimCheck(
 ) {
   for (const key of messageKeys(fact.kind, "hint2")) {
     const message = renderMessage({
+      locale: "en",
       kind: fact.kind,
       mode: "hint2",
       fact,
@@ -293,7 +297,9 @@ function assertRenderedRoles(
   kidColor: Color,
   arrowUci: string | undefined,
   playedMoveUci: string,
+  locale: Locale,
 ) {
+  const messages = messagesFor(locale);
   const rolePieces = [
     fact.subject,
     fact.attacker,
@@ -301,7 +307,7 @@ function assertRenderedRoles(
   ].filter((piece): piece is PieceRef => piece !== undefined);
   expect(fact.pieces).toEqual(expect.arrayContaining(rolePieces));
 
-  const params = factParams(fact, kidColor, playedMoveUci);
+  const params = factParams(fact, kidColor, locale, playedMoveUci);
   const roleRefs: Record<string, PieceRef | undefined> = {
     piece:
       (fact.subject?.color === kidColor ? fact.subject : undefined) ??
@@ -313,6 +319,27 @@ function assertRenderedRoles(
       (fact.attacker?.color === kidColor ? fact.attacker : undefined),
     target: fact.targets?.[0],
   };
+
+  if (fact.mateIn) expect(params.mateIn).toBe(numberWord(fact.mateIn, locale));
+  const distinctSameType =
+    fact.betterMover?.color === kidColor &&
+    [fact.subject, ...(fact.targets ?? [])].some(
+      (piece) =>
+        piece?.color === kidColor && piece.type === fact.betterMover!.type,
+    ) &&
+    !betterMoverIsThreatenedPiece(fact, playedMoveUci, kidColor);
+  for (const [role, ref] of Object.entries(roleRefs)) {
+    if (!ref) continue;
+    const prefix =
+      role === "betterPiece" && distinctSameType
+        ? locale === "en"
+          ? "other "
+          : "另一个"
+        : "";
+    expect(params[role as keyof typeof params]).toBe(
+      prefix + PIECE_WORDS[locale][ref.type],
+    );
+  }
 
   for (const mode of [
     "nudge",
@@ -335,7 +362,7 @@ function assertRenderedRoles(
       for (const [, role] of placeholders) {
         if (role === "mateIn") {
           expect(fact.mateIn).toBeDefined();
-          expect(params.mateIn).toBe(numberWord(fact.mateIn!));
+          expect(params.mateIn).toBe(numberWord(fact.mateIn!, locale));
           continue;
         }
         const ref = roleRefs[role!];
@@ -344,10 +371,19 @@ function assertRenderedRoles(
           `${fact.kind}.${mode}.${key} has a ${role} role`,
         ).toBeDefined();
         expect(fact.pieces).toContainEqual(ref);
-        expect(params[role as keyof typeof params]).toContain(pieceWord(ref!));
+        const prefix =
+          role === "betterPiece" && distinctSameType
+            ? locale === "en"
+              ? "other "
+              : "另一个"
+            : "";
+        expect(params[role as keyof typeof params]).toBe(
+          prefix + PIECE_WORDS[locale][ref!.type],
+        );
       }
 
       const rendered = renderMessage({
+        locale,
         kind: fact.kind,
         mode,
         fact,
@@ -355,26 +391,34 @@ function assertRenderedRoles(
         picker: { pick: () => key },
         kidColor,
       }).text;
-      for (const word of [
-        "pawn",
-        "knight",
-        "bishop",
-        "rook",
-        "queen",
-        "king",
-      ]) {
-        if (new RegExp(`\\b${word}\\b`, "i").test(rendered)) {
-          expect(
-            fact.pieces.map(pieceWord),
-            `${fact.kind}.${mode}.${key} names ${word}`,
-          ).toContain(word);
+      const expected = template.replace(
+        /\{(piece|attacker|betterPiece|target|mateIn)\}/g,
+        (_, role: keyof typeof params) =>
+          params[role] ?? messages["coach.piece.generic"],
+      );
+      expect(rendered, `${locale}: ${key} substitution`).toBe(expected);
+      if (locale === "en")
+        for (const word of [
+          "pawn",
+          "knight",
+          "bishop",
+          "rook",
+          "queen",
+          "king",
+        ]) {
+          if (new RegExp(`\\b${word}\\b`, "i").test(rendered)) {
+            expect(
+              fact.pieces.map((piece) => PIECE_WORDS.en[piece.type]),
+              `${fact.kind}.${mode}.${key} names ${word}`,
+            ).toContain(word);
+          }
         }
-      }
-      if (mode === "reveal" && escape) {
+      if (locale === "en" && mode === "reveal" && escape) {
         expect(rendered).toMatch(/safe square|out of danger/i);
         expect(rendered).not.toMatch(/protect your .* with your/i);
       }
       if (
+        locale === "en" &&
         mode === "reveal" &&
         !escape &&
         fact.betterMover?.color === kidColor &&
@@ -384,7 +428,9 @@ function assertRenderedRoles(
         ) &&
         template.includes("{betterPiece}")
       ) {
-        expect(rendered).toContain(`other ${pieceWord(fact.betterMover)}`);
+        expect(rendered).toContain(
+          `other ${PIECE_WORDS.en[fact.betterMover.type]}`,
+        );
       }
     }
   }
@@ -405,6 +451,7 @@ function assertRenderedRoles(
     for (const key of messageKeys(fact.kind, "reveal", { escape })) {
       if (!messages[key].includes("{betterPiece}")) continue;
       const rendered = renderMessage({
+        locale,
         kind: fact.kind,
         mode: "reveal",
         fact,
@@ -412,18 +459,22 @@ function assertRenderedRoles(
         picker: { pick: () => key },
         kidColor,
       }).text;
-      expect(rendered).toContain(pieceWord(mover!));
+      expect(rendered).toContain(PIECE_WORDS[locale][mover!.type]);
     }
   }
 }
 
-function numberWord(value: number): string {
-  const words: Record<number, string> = {
-    1: "one move",
-    2: "two moves",
-    3: "three moves",
-  };
-  return words[value] ?? "a few moves";
+const PIECE_WORDS: Record<Locale, Record<PieceRef["type"], string>> = {
+  en: { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" },
+  "zh-Hans": { p: "兵", n: "马", b: "象", r: "车", q: "后", k: "王" },
+};
+const COUNT_WORDS: Record<Locale, Record<1 | 2 | 3 | "more", string>> = {
+  en: { 1: "one move", 2: "two moves", 3: "three moves", more: "a few moves" },
+  "zh-Hans": { 1: "一步", 2: "两步", 3: "三步", more: "几步" },
+};
+function numberWord(value: number, locale: Locale): string {
+  const key = value === 1 || value === 2 || value === 3 ? value : "more";
+  return COUNT_WORDS[locale][key];
 }
 
 function pvPositions(fen: string, pv: string[] = []): string[] {

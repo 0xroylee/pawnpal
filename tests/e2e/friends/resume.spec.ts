@@ -124,6 +124,7 @@ test("both phones resume the invite, game, draw offer and result without leaking
         }
 
         const fresh = await browser.newContext({
+          locale: "en-US",
           baseURL: url,
           viewport,
         });

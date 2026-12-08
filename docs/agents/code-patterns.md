@@ -60,7 +60,7 @@ The house style, taken from the code as it stands. When this file and the code d
 
 - Message keys are dotted and grouped by screen or area: `setup.level.1.name`, `game.giveUp`, `grade.oops`. Placeholders look like `{level}`.
 - Coach templates have 2 or 3 numbered variants. They name pieces instead of squares and follow [Pip's voice](../pip-voice.md).
-- English is the only locale. Keep keys and placeholders stable so translations can follow. CONTRIBUTING.md explains how to add one.
+- Two locales, `en` and `zh-Hans`, with one key set (spec 17). `t()` reads the active locale; pure coach helpers and `formatDate` take it as a parameter. Keep keys and placeholders identical across the two files. CONTRIBUTING.md explains how to add a locale.
 
 ## Tests
 

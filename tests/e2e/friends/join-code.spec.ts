@@ -205,6 +205,7 @@ test("code keypad reports wrong, used and expired invites", async ({
 }) => {
   await withPrivateServer(async (baseURL) => {
     const context = await browser.newContext({
+      locale: "en-US",
       baseURL,
       viewport: { width: 390, height: 844 },
     });
@@ -253,7 +254,11 @@ test("the next code slot has the blue inset at phone sizes", async ({
     { width: 390, height: 844 },
     { width: 844, height: 390 },
   ]) {
-    const context = await browser.newContext({ baseURL, viewport });
+    const context = await browser.newContext({
+      locale: "en-US",
+      baseURL,
+      viewport,
+    });
     try {
       const page = await context.newPage();
       await page.goto("/play/");

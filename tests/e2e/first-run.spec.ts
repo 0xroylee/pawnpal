@@ -42,13 +42,27 @@ isolatedTest("opens on Who's playing with Add a player", async ({ page }) => {
   ).toBeVisible();
   for (const name of ["Add a player", "Play as guest", "About pawnpal"])
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(3);
+  const language = page.getByRole("group", { name: "Language" });
+  await expect(language.getByRole("button")).toHaveCount(2);
+  await expect(
+    language.getByRole("button", { name: "EN", exact: true }),
+  ).toBeVisible();
+  await expect(
+    language.getByRole("button", { name: "中文", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button")).toHaveCount(5);
   await addPlayer(page, "Fox");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Fox", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(4);
+  await expect(
+    language.getByRole("button", { name: "EN", exact: true }),
+  ).toBeVisible();
+  await expect(
+    language.getByRole("button", { name: "中文", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button")).toHaveCount(6);
   await expect(page.getByText("Your games stay on this computer.")).toHaveCount(
     0,
   );
@@ -130,7 +144,7 @@ isolatedTest(
     try {
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await responseReceived;
-      const other = await browser.newContext();
+      const other = await browser.newContext({ locale: "en-US" });
       try {
         const response = await other.request.post(`${ownServer}/api/profiles`, {
           data: { avatar: "fox" },
@@ -274,7 +288,7 @@ isolatedTest(
       page.getByRole("button", { name: "Mute sounds" }),
     ).toBeVisible();
 
-    const context = await browser.newContext();
+    const context = await browser.newContext({ locale: "en-US" });
     try {
       const freshPage = await context.newPage();
       await freshPage.goto(ownServer);
@@ -299,7 +313,7 @@ isolatedTest(
       await context.close();
     }
 
-    const secondContext = await browser.newContext();
+    const secondContext = await browser.newContext({ locale: "en-US" });
     try {
       const secondPage = await secondContext.newPage();
       await secondPage.goto(ownServer);

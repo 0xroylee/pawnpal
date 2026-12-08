@@ -27,7 +27,7 @@ Pawnpal has two audiences.
 
 This guide is for coding agents and the people who review their work, and it covers the whole repository. For the slice it describes, a spec in `docs/specs/` overrides this guide. If the two disagree, follow the spec and point out the conflict in your summary.
 
-Version 1 leaves out teaching the rules, accounts and sync between computers, puzzles, pins and skewers, clocks against the computer, languages other than English and Simplified Chinese, free-form questions to the coach, and native apps. The parent area and PIN are out of scope (spec 15). Playing a friend online from the hosted site is in scope and has a fixed three-minute per-move timer (spec 16). A friend connection signal is specified in spec 18 and not built yet. Simplified Chinese is specified in spec 17 and not built yet; terminal output stays English. The overview spec has the full list. Don't build toward any of the excluded features without asking.
+Version 1 leaves out teaching the rules, accounts and sync between computers, puzzles, pins and skewers, clocks against the computer, languages other than English and Simplified Chinese, free-form questions to the coach, and native apps. The parent area and PIN are out of scope (spec 15). Playing a friend online from the hosted site is in scope and has a fixed three-minute per-move timer (spec 16). A friend connection signal is specified in spec 18 and not built yet. Pawnpal's screens speak English and Simplified Chinese; the browser language picks the default and an EN / 中文 picker remembers the choice; terminal output is English (spec 17). The overview spec has the full list. Don't build toward any of the excluded features without asking.
 
 ## Principles
 
@@ -48,7 +48,7 @@ Use American English Bella (`af_bella`) from `hexgrad/Kokoro-82M` v1.0 at revisi
 
 ### Always
 
-- Put every user-facing web string in `src/web/i18n/en.json` and read it through `t()` or the coach template helpers. `tests/unit/i18n-scan.test.ts` fails on stray text.
+- Put every user-facing web string in `src/web/i18n/en.json` and `src/web/i18n/zh-Hans.json`, with the same keys and placeholders, and read it through `t()` or the coach template helpers (spec 17). `tests/unit/i18n-scan.test.ts` fails on stray text or a key missing from either file, and `bun run typecheck` fails when the two files' keys differ.
 - Prove the change with an e2e spec. [Testing](#testing) says how.
 - Validate every server request body with a zod schema through `jsonBody()`.
 - Keep `src/web/coach/` and `src/shared/` free of React.
@@ -86,7 +86,7 @@ We don't write simple unit tests. We test the real production app end to end.
 - Reach a state the way a kid or parent would, or through the setup hooks the server turns on with `PAWNPAL_DEV=1`: the HTTP API, `?fen=` through `openDevFen`, and the replay analyst with recorded engine lines. Use `page.route` only to delay a real request and pass it through unchanged. Never fabricate, alter or short-circuit a response, and don't add test-only code paths to `src/`.
 - For coach logic, record the position in `tests/fixtures/coach/` and replay it in a spec. The fixture suites check the new record too.
 - Keep specs deterministic. Pick positions where the computer's reply is forced, or don't depend on the reply.
-- Check layout in the browser. Measure element boxes at 1280x800 and 768x1024 instead of asserting CSS text.
+- Check layout in the browser. Measure element boxes at 1280x800 and 768x1024 instead of asserting CSS text. A change to a kid screen's text measures it in English and Simplified Chinese (spec 17).
 
 ## Workflow
 
