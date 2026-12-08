@@ -49,7 +49,11 @@ for (const viewport of [
     try {
       server = await startServer(home);
       const url = server.url;
-      context = await browser.newContext({ baseURL: url, viewport });
+      context = await browser.newContext({
+        locale: "en-US",
+        baseURL: url,
+        viewport,
+      });
       const page = await context.newPage();
       const profile = await freshProfile(url, "cat");
       await seedGame(page, profile.id, { fen: mateInOneFen });

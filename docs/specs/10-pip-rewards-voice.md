@@ -44,7 +44,7 @@ Give kids a reason to come back: a friendly coach character, a small reward afte
 - A badge shelf on the profile screen. A "New badge!" moment at game end, with Pip cheering.
 
 **Read-aloud**
-- Uses the Web Speech API (`speechSynthesis`), preferring a local English voice (`voice.localService`). Rate 0.95, pitch 1.1.
+- Uses the Web Speech API (`speechSynthesis`), preferring a local English voice (`voice.localService`). Rate 0.95, pitch 1.1. English only: in Simplified Chinese read-aloud is off and the speaker button hidden (spec 17).
 - Reads coach messages, hints, review text (one moment at a time) and badge announcements. A new message cancels the one being spoken.
 - A speaker button on the bubble mutes for the profile, and the setting persists. Read-aloud is on for a new profile.
 - If no voice is available, the speaker button is hidden.
@@ -63,10 +63,10 @@ Custom voices, recorded voice-over, more badges, streaks across days, leaderboar
 3. The star rules match a table test, including the taken-back-blunder case.
 4. Each badge is awarded exactly once, from fixture games. Finishing the same game twice doesn't award it again.
 5. The badge shelf shows earned badges with dates, and unearned ones as locked silhouettes.
-6. With voice on, a coach message is spoken. A new message cancels the old one.
+6. With voice on and the app in English, a coach message is spoken. A new message cancels the old one. In Simplified Chinese nothing is spoken (spec 17).
 7. Muting persists across reloads for that profile only.
 8. With no speech voices, the speaker button is hidden and nothing throws an error.
-9. On iOS Safari (manual check), speech works after the first Play tap.
+9. On iOS Safari (manual check), with the app in English, speech works after the first Play tap.
 
 ## Test plan
 

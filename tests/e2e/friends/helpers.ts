@@ -24,9 +24,13 @@ export async function twoPhones(
   baseURL: string,
   viewport: { width: number; height: number },
 ) {
-  const host = await browser.newContext({ baseURL, viewport });
+  const host = await browser.newContext({ locale: "en-US", baseURL, viewport });
   try {
-    const guest = await browser.newContext({ baseURL, viewport });
+    const guest = await browser.newContext({
+      locale: "en-US",
+      baseURL,
+      viewport,
+    });
     return {
       host,
       guest,

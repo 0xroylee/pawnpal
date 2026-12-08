@@ -2,7 +2,7 @@
 
 **Depends on:** 04, 08, 10, 14, 16
 
-**Status:** unit 1 (locale plumbing behind the gate) is built; unit 2 is not. The owner set the scope on 2026-12-07 (issue #51), approved splitting it from the friend connection signal on 2026-12-08 (issue #52) and decided on 2026-12-08 (issue #53) that terminal output stays English. The code lands through the Delivery units below, in order, each with the doc edits that become true with it. Until a unit merges, the docs it lists keep describing today's English-only app. The friend connection signal is spec 18 (separate); this spec changes nothing in the relay and nothing in `bin/`, `src/server/` or `scripts/`.
+**Status:** built. Both units landed in order; the web app and the hosted site speak Simplified Chinese and the terminal is English. The owner set the scope on 2026-12-07 (issue #51), approved splitting it from the friend connection signal on 2026-12-08 (issue #52) and decided on 2026-12-08 (issue #53) that terminal output stays English. The code lands through the Delivery units below, in order, each with the doc edits that become true with it. The docs each unit lists describe the shipped behavior. The friend connection signal is spec 18 (separate); this spec changes nothing in the relay and nothing in `bin/`, `src/server/` or `scripts/`.
 
 ## Goal
 

@@ -19,6 +19,7 @@ export default defineConfig({
   reporter: "list",
   use: {
     ...devices["Desktop Chrome"],
+    locale: "en-US",
     // Pip reads coach lines aloud through the Web Speech API, which macOS
     // speaks through the computer's speakers. Test runs turn the API off so
     // they stay silent; the app skips read-aloud when it is missing. Specs

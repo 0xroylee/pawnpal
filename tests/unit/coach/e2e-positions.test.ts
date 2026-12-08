@@ -133,7 +133,7 @@ describe("coach detector E2E positions", () => {
         type: "GRADED",
         analysis: { ...graded, facts, late: true },
       },
-      { variantSeed: 0, kidColor: fixture.kidColor },
+      { variantSeed: 0, kidColor: fixture.kidColor, locale: "en" },
     );
     expect(coach.message).toMatchObject({ mode: "explain", late: true });
     expect(coach.message?.text).toBe(
@@ -153,6 +153,7 @@ function expectVariantWords(
   expect(keys.length, `${position.kind}.${mode} variants`).toBeGreaterThan(0);
   for (const key of keys) {
     const message = renderMessage({
+      locale: "en",
       kind: position.kind,
       mode,
       fact,

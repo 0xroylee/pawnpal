@@ -194,7 +194,10 @@ test("resumes the saved board after a server crash and exports the finished game
     const downloaded = await historyDownload;
     expect(downloaded.suggestedFilename()).toBe("pawnpal-games.pgn");
     expect(await downloaded.failure()).toBeNull();
-    const fresh = await page.context().browser()!.newContext();
+    const fresh = await page
+      .context()
+      .browser()!
+      .newContext({ locale: "en-US" });
     try {
       expect(await fresh.cookies()).toEqual([]);
       const response = await fresh.request.get(`${root}${exportPath}`);

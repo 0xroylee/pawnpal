@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Locator } from "@playwright/test";
+
 import {
   expectNoSidewaysScroll,
   phoneViewports,
@@ -6,14 +8,76 @@ import {
 } from "../helpers.js";
 import { expectOnlySiteRequests, recordRequests } from "./helpers.js";
 
-test("hides the language picker on the landing hero", async ({ page }) => {
+const zh = JSON.parse(
+  readFileSync(
+    new URL("../../../src/web/i18n/zh-Hans.json", import.meta.url),
+    "utf8",
+  ),
+) as Record<string, string>;
+
+test("shows the Chinese landing and shares the choice with the demo", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const requests = recordRequests(page);
   await page.goto("/");
+  await page.getByRole("button", { name: "中文", exact: true }).click();
   const hero = page.locator(".pp-landing__hero");
-  await expect(hero.getByRole("heading", { name: "Pawnpal" })).toBeVisible();
-  await expect(hero.getByRole("group", { name: "Language" })).toHaveCount(0);
   await expect(
     hero.getByRole("button", { name: "中文", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    hero.getByRole("heading", { name: zh["site.heading"] }),
+  ).toBeVisible();
+  await expect(hero).toContainText(zh["site.tagline"]);
+  await expect(hero).toContainText(zh["site.lead"]);
+  await expect(page).toHaveTitle(zh["site.title"]);
+  const install = page.getByRole("region", { name: zh["site.install.title"] });
+  await expect(install.locator("code")).toHaveText("npx pawnpal");
+  await install.getByRole("button", { name: zh["site.install.copy"] }).click();
+  await expect(
+    page.evaluate(() => navigator.clipboard.readText()),
+  ).resolves.toBe("npx pawnpal");
+  const privacy = page.getByRole("region", { name: zh["site.privacy.title"] });
+  for (const key of [
+    "site.privacy.noAccount",
+    "site.privacy.demo",
+    "site.privacy.app",
+    "site.privacy.host",
+    "site.privacy.friends",
+    "site.privacy.friendsKeeps",
+  ] as const) {
+    await expect(privacy).toContainText(zh[key]);
+  }
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 768, height: 1024 },
+    ...phoneViewports,
+  ]) {
+    await page.setViewportSize(viewport);
+    await expectNoSidewaysScroll(page);
+  }
+  await page.reload();
+  await expect(
+    hero.getByRole("button", { name: "中文", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const secondPage = await context.newPage();
+  await secondPage.goto("/play/");
+  await expect(
+    secondPage.getByRole("button", { name: zh["setup.play"] }),
+  ).toBeVisible();
+  await secondPage.close();
+  await page.goto("/play/");
+  await expect(
+    page.getByRole("button", { name: zh["setup.play"] }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "EN", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expectOnlySiteRequests(requests, page);
 });
 
 async function box(locator: Locator) {
@@ -90,6 +154,9 @@ test("the install section does not mention a PIN", async ({ page }) => {
 test("explains friend game privacy", async ({ page }) => {
   await page.goto("/");
   const privacy = page.getByRole("region", { name: "Privacy" });
+  await expect(privacy).toContainText(
+    "The demo runs in your browser tab and saves no games. It only remembers the level, sound, read-aloud and language choices in this browser. Stockfish runs on your device, not on a server.",
+  );
   await expect(privacy).toContainText(
     "Friend games use a small Pawnpal server to pass moves between the two phones. It receives each player's animal, the moves of the game and the usual request details such as IP address. It never receives a name, a game history or anything Pip says.",
   );
@@ -196,5 +263,36 @@ for (const viewport of phoneViewports) {
     ).toBeLessThanOrEqual(1);
     await expectNoSidewaysScroll(page);
     expectOnlySiteRequests(requests, page);
+  });
+}
+
+for (const viewport of [
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+]) {
+  test(`Chinese landing hero fits the first screen at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() =>
+      localStorage.setItem("pawnpal.locale", "zh-Hans"),
+    );
+    await page.goto("/");
+    const hero = page.locator(".pp-landing__hero");
+    const picker = hero.getByRole("group", { name: zh["locale.pick"] });
+    await expectOnFirstScreen(page, [
+      hero.getByRole("heading", { name: "Pawnpal" }),
+      hero.getByRole("link", { name: zh["site.try"] }),
+      picker,
+    ]);
+    const pipBox = await hero.locator(".pp-landing__pip").boundingBox();
+    const pickerBox = await picker.boundingBox();
+    expect(pipBox).not.toBeNull();
+    expect(pickerBox).not.toBeNull();
+    expect(pickerBox!.x + pickerBox!.width).toBeLessThanOrEqual(pipBox!.x);
+    for (const button of await picker.getByRole("button").all()) {
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    }
+    await expectNoSidewaysScroll(page);
   });
 }

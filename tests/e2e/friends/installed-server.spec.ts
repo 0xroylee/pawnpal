@@ -35,7 +35,7 @@ test("installed server has no friend entry or relay and package excludes site ro
 }) => {
   const home = await mkdtemp(join(tmpdir(), "pawnpal-installed-friends-"));
   let server: Awaited<ReturnType<typeof startServer>> | undefined;
-  const context = await browser.newContext();
+  const context = await browser.newContext({ locale: "en-US" });
   try {
     // The existing e2e server helper binds loopback; no e2e suite binds --lan.
     server = await startServer(home);

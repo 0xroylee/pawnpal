@@ -15,6 +15,15 @@ const messages = JSON.parse(
   ),
 ) as Record<string, string>;
 
+const chineseMessages = JSON.parse(
+  await readFile(
+    new URL("../../src/web/i18n/zh-Hans.json", import.meta.url),
+    "utf8",
+  ),
+) as Record<string, string>;
+const locales = ["en", "zh-Hans"] as const;
+const messagesByLocale = { en: messages, "zh-Hans": chineseMessages };
+
 const factKinds: FactKind[] = [
   "allowed-mate",
   "missed-mate",
@@ -44,6 +53,7 @@ describe("coach wording", () => {
 
     for (const key of messageKeys(fact.kind, "explain")) {
       const rendered = renderMessage({
+        locale: "en",
         kind: fact.kind,
         mode: "explain",
         fact,
@@ -54,6 +64,16 @@ describe("coach wording", () => {
       expect(rendered).toMatch(/first move/);
       expect(rendered).not.toMatch(/next\b/i);
       expect(rendered).toContain("rook");
+      const chinese = renderMessage({
+        locale: "zh-Hans",
+        kind: fact.kind,
+        mode: "explain",
+        fact,
+        picker: { pick: () => key },
+        kidColor: "w",
+      }).text;
+      expect(chinese).toContain("三步");
+      expect(chinese).toContain("车");
     }
   });
 
@@ -72,6 +92,7 @@ describe("coach wording", () => {
     for (const mode of ["explain", "reveal", "praise"] as const) {
       for (const key of messageKeys(fact.kind, mode)) {
         const rendered = renderMessage({
+          locale: "en",
           kind: fact.kind,
           mode,
           fact,
@@ -91,6 +112,7 @@ describe("coach wording", () => {
     ] as const) {
       for (const key of messageKeys(kind, "explain")) {
         const rendered = renderMessage({
+          locale: "en",
           kind,
           mode: "explain",
           kidColor: "w",
@@ -105,6 +127,7 @@ describe("coach wording", () => {
     for (const kind of [...factKinds, "noFact"] as const) {
       for (const key of messageKeys(kind, "late")) {
         const rendered = renderMessage({
+          locale: "en",
           kind,
           mode: "late",
           kidColor: "w",
@@ -130,6 +153,7 @@ describe("coach wording", () => {
 
     expect(
       renderMessage({
+        locale: "en",
         kind: fact.kind,
         mode: "reveal",
         fact,
@@ -155,6 +179,7 @@ describe("coach wording", () => {
     expect(keys).toHaveLength(2);
     for (const key of keys) {
       const rendered = renderMessage({
+        locale: "en",
         kind: fact.kind,
         mode: "reveal",
         fact,
@@ -181,6 +206,7 @@ describe("coach wording", () => {
 
     for (const key of messageKeys(fact.kind, "reveal")) {
       const rendered = renderMessage({
+        locale: "en",
         kind: fact.kind,
         mode: "reveal",
         fact,
@@ -189,43 +215,96 @@ describe("coach wording", () => {
         kidColor: "w",
       }).text;
       expect(rendered).toContain("other rook");
+      const chinese = renderMessage({
+        locale: "zh-Hans",
+        kind: fact.kind,
+        mode: "reveal",
+        fact,
+        playedMoveUci,
+        picker: { pick: () => key },
+        kidColor: "w",
+      }).text;
+      expect(chinese).toContain("另一个车");
     }
   });
 
   it("keeps coach and hint copy short, kind, and free of board coordinates", () => {
-    for (const [key, text] of Object.entries(messages)) {
-      if (!key.startsWith("coach.") && !key.startsWith("hint.")) continue;
-      expect(text, key).not.toMatch(/[a-h][1-8]\b/i);
-      expect(text, key).not.toMatch(/\d/);
-      expect(text, key).not.toMatch(thirdPersonWords);
-      expect(text, key).not.toMatch(blameWords);
-      for (const sentence of text.split(/[.!?]+/).filter(Boolean)) {
-        expect(
-          sentence.trim().split(/\s+/).length,
-          `${key}: ${sentence}`,
-        ).toBeLessThanOrEqual(25);
+    for (const locale of locales) {
+      for (const [key, text] of Object.entries(messagesByLocale[locale])) {
+        if (!key.startsWith("coach.") && !key.startsWith("hint.")) continue;
+        expect(text, `${locale}: ${key}`).not.toMatch(/[a-h][1-8]/i);
+        expect(text, `${locale}: ${key}`).not.toMatch(/\d/);
+        if (locale === "en") {
+          expect(text, key).not.toMatch(thirdPersonWords);
+          expect(text, key).not.toMatch(blameWords);
+          for (const sentence of text.split(/[.!?]+/).filter(Boolean)) {
+            expect(
+              sentence.trim().split(/\s+/).length,
+              `${key}: ${sentence}`,
+            ).toBeLessThanOrEqual(25);
+          }
+        } else {
+          expect(text, key).not.toMatch(/笨|蠢|糟|差|懒|粗心/u);
+          expect(text, key).not.toContain("您");
+          expect(text, key).not.toMatch(/[.!?,]/);
+          const replacements: Record<string, string> = {
+            piece: "车",
+            attacker: "车",
+            target: "车",
+            betterPiece: "另一个车",
+            mateIn: "几步",
+          };
+          const rendered = text.replace(
+            /\{([\w.-]+)\}/g,
+            (_, name: string) => replacements[name] ?? "棋子",
+          );
+          for (const sentence of rendered
+            .split(/[。！？]|……/u)
+            .filter(Boolean)) {
+            expect(
+              [...sentence].length,
+              `${key}: ${sentence}`,
+            ).toBeLessThanOrEqual(30);
+          }
+        }
       }
     }
   });
 
   it("provides two variants for every fact mode and each hint tier", () => {
-    for (const kind of factKinds) {
-      for (const mode of modes) {
-        expect(keysFor(`coach.${kind}.${mode}.`).length).toBeGreaterThanOrEqual(
-          2,
-        );
+    for (const locale of locales) {
+      for (const kind of factKinds) {
+        for (const mode of modes) {
+          expect(
+            keysFor(`coach.${kind}.${mode}.`, locale).length,
+          ).toBeGreaterThanOrEqual(2);
+        }
+        expect(
+          keysFor(`hint.tier2.${kind}.`, locale).length,
+        ).toBeGreaterThanOrEqual(2);
       }
-      expect(keysFor(`hint.tier2.${kind}.`).length).toBeGreaterThanOrEqual(2);
-    }
 
-    expect(keysFor("coach.noFact.explain.").length).toBeGreaterThanOrEqual(2);
-    expect(keysFor("coach.noFact.nudge.").length).toBeGreaterThanOrEqual(2);
-    expect(keysFor("coach.noFact.late.").length).toBeGreaterThanOrEqual(2);
-    expect(keysFor("coach.noFact.praise.").length).toBeGreaterThanOrEqual(2);
-    expect(keysFor("coach.reveal.generic.").length).toBeGreaterThanOrEqual(2);
-    expect(keysFor("hint.tier1.").length).toBeGreaterThanOrEqual(2);
-    expect(keysFor("hint.tier2.generic.").length).toBeGreaterThanOrEqual(2);
-    expect(keysFor("hint.tier3.").length).toBeGreaterThanOrEqual(2);
+      expect(
+        keysFor("coach.noFact.explain.", locale).length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        keysFor("coach.noFact.nudge.", locale).length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        keysFor("coach.noFact.late.", locale).length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        keysFor("coach.noFact.praise.", locale).length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        keysFor("coach.reveal.generic.", locale).length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(keysFor("hint.tier1.", locale).length).toBeGreaterThanOrEqual(2);
+      expect(
+        keysFor("hint.tier2.generic.", locale).length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(keysFor("hint.tier3.", locale).length).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it("keeps move notation out of every nudge variant", () => {
@@ -243,19 +322,24 @@ describe("coach wording", () => {
               mateIn: 2,
             });
       for (const key of messageKeys(kind, "nudge")) {
-        const { text } = renderMessage({
-          kind,
-          mode: "nudge",
-          fact,
-          picker: { pick: () => key },
-          kidColor: "w",
-        });
-        expect(text, key).not.toMatch(/[a-h][1-8]|\b[O0]-[O0]/);
+        for (const locale of locales) {
+          const { text } = renderMessage({
+            locale,
+            kind,
+            mode: "nudge",
+            fact,
+            picker: { pick: () => key },
+            kidColor: "w",
+          });
+          expect(text, key).not.toMatch(/[a-h][1-8]|\b[O0]-[O0]/);
+        }
       }
     }
   });
 });
 
-function keysFor(prefix: string): string[] {
-  return Object.keys(messages).filter((key) => key.startsWith(prefix));
+function keysFor(prefix: string, locale: (typeof locales)[number]): string[] {
+  return Object.keys(messagesByLocale[locale]).filter((key) =>
+    key.startsWith(prefix),
+  );
 }

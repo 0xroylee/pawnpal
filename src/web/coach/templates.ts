@@ -1,5 +1,7 @@
 import type { Color } from "chess.js";
 import messages from "../i18n/en.json";
+import { messagesFor } from "../i18n/messages.js";
+import type { Locale } from "../i18n/locale.js";
 import type {
   CoachFact,
   CoachMode,
@@ -67,6 +69,7 @@ export function messageKeys(
 export function factParams(
   fact: CoachFact | undefined,
   kidColor: Color,
+  locale: Locale,
   playedMoveUci?: string,
 ): MessageParams {
   if (!fact) return {};
@@ -78,20 +81,29 @@ export function factParams(
     (fact.subject?.color === kidColor ? fact.subject : undefined) ??
     (fact.attacker?.color === kidColor ? fact.attacker : undefined);
   const target = fact.targets?.[0];
-  const betterWord = betterPiece ? pieceWord(betterPiece) : undefined;
+  const betterWord = betterPiece ? pieceWord(betterPiece, locale) : undefined;
   const distinctSameType =
     fact.betterMover?.color === kidColor &&
     hasSameTypeThreatenedRole(fact, fact.betterMover) &&
     !betterMoverIsThreatenedPiece(fact, playedMoveUci, kidColor);
 
   return {
-    ...(kidPiece ? { piece: pieceWord(kidPiece) } : {}),
-    ...(fact.attacker ? { attacker: pieceWord(fact.attacker) } : {}),
+    ...(kidPiece ? { piece: pieceWord(kidPiece, locale) } : {}),
+    ...(fact.attacker ? { attacker: pieceWord(fact.attacker, locale) } : {}),
     ...(betterWord
-      ? { betterPiece: distinctSameType ? `other ${betterWord}` : betterWord }
+      ? {
+          betterPiece: distinctSameType
+            ? messagesFor(locale)["coach.piece.other"].replace(
+                "{piece}",
+                betterWord,
+              )
+            : betterWord,
+        }
       : {}),
-    ...(target ? { target: pieceWord(target) } : {}),
-    ...(fact.mateIn ? { mateIn: numberWord(fact.mateIn) } : {}),
+    ...(target ? { target: pieceWord(target, locale) } : {}),
+    ...(fact.mateIn
+      ? { mateIn: messagesFor(locale)[countKey(fact.mateIn)] }
+      : {}),
   };
 }
 
@@ -126,6 +138,7 @@ export function renderMessage(input: {
   history?: VariantHistory;
   variantSeed?: number;
   kidColor: Color;
+  locale: Locale;
 }): { key: MessageKey; text: string; history?: VariantHistory } {
   const escape =
     input.mode === "reveal" &&
@@ -147,12 +160,19 @@ export function renderMessage(input: {
       : pickWithHistory(keys, {}, input.variantSeed ?? 0);
   const { key } = selection;
   const params = {
-    ...factParams(input.fact, input.kidColor, input.playedMoveUci),
+    ...factParams(
+      input.fact,
+      input.kidColor,
+      input.locale,
+      input.playedMoveUci,
+    ),
     ...input.params,
   };
-  const text = messages[key].replace(
+  const localized = messagesFor(input.locale);
+  const text = localized[key].replace(
     /\{(piece|attacker|betterPiece|target|mateIn)\}/g,
-    (_placeholder, name: keyof MessageParams) => params[name] ?? "piece",
+    (_placeholder, name: keyof MessageParams) =>
+      params[name] ?? localized["coach.piece.generic"],
   );
   return {
     key,
@@ -204,17 +224,20 @@ function pickWithHistory(
   return { key, history: { ...history, [group]: key } };
 }
 
-function numberWord(value: number): string {
-  const words: Record<number, string> = {
-    1: "one move",
-    2: "two moves",
-    3: "three moves",
-  };
-  return words[value] ?? "a few moves";
+const COUNT_KEYS = {
+  1: "coach.count.1",
+  2: "coach.count.2",
+  3: "coach.count.3",
+} as const satisfies Record<1 | 2 | 3, MessageKey>;
+
+function countKey(value: number): MessageKey {
+  return value === 1 || value === 2 || value === 3
+    ? COUNT_KEYS[value]
+    : "coach.count.more";
 }
 
-export function pieceWord(piece: PieceRef): string {
-  return messages[PIECE_MESSAGE_KEYS[piece.type]];
+export function pieceWord(piece: PieceRef, locale: Locale): string {
+  return messagesFor(locale)[PIECE_MESSAGE_KEYS[piece.type]];
 }
 
 function compareVariantKeys(left: MessageKey, right: MessageKey): number {

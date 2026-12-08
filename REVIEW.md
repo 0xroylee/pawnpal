@@ -10,7 +10,7 @@ Any one of these sends the change back.
 - An LLM reply that can reach the kid without passing `validateRephrase`, or a new code path where the kid waits on the model before seeing the template text.
 - An outbound request other than to the LLM endpoint the grown-up configured in the installed app, the hosted site's same-origin friend relay, or the relay's server-side HTTPS call to its Upstash store, or new data in the LLM request or beyond what spec 16 permits in the relay. Browsers never call Upstash. In the installed app, games and the database reach only devices on the home network when Wi-Fi play is on (spec 11), never the internet. The friend relay's game record holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, deleted within an hour of the game's end or after 24 hours for an unused invite. The record holds no raw IP address. Spec 16 also permits the invite code index and rate-limit counters as separate keys, and spec 18 two five-minute connection-signal keys per game and round; see their storage rules. The relay never receives a name, account, game history, analysis, grade or telemetry.
 - A text field, free-form input, or paste target on a kid screen.
-- A user-facing string outside `src/web/i18n/en.json`, including `aria-label`, `title` and `alt`.
+- A user-facing web string outside `src/web/i18n/en.json` and `src/web/i18n/zh-Hans.json`, including `aria-label`, `title` and `alt`, or a key present in one file and not the other (spec 17).
 - A computer-game async result that reaches the reducer without a `turnToken` or `gameToken` check. Friend clients must check the session token and snapshot version, and the round for analysis jobs (spec 16).
 - A server route, including a friend route (spec 16), that reads a body without `jsonBody()` and a zod schema.
 - A change under `design/assets/pieces/horsey/`, a hand-edited generated file, or a new dependency without updated `THIRD_PARTY_NOTICES`.
@@ -47,8 +47,8 @@ Any one of these sends the change back.
 
 - Kid buttons are at least 72px (60px secondary); on phones 56px (48px secondary). Text at least 18px. The board stays at or above 512px on a 768 by 1024 tablet and fills the width on portrait phones.
 - Meaning doesn't depend on color alone. Arrows differ by dash, grades show an icon and a word.
-- Moves work by tap-tap and by drag. The screen works with the sound off and, in computer games, with read-aloud on. Friend play has no spoken lines (spec 16).
-- Icon buttons have an `aria-label` from `en.json`, and their icons are `aria-hidden`.
+- Moves work by tap-tap and by drag. The screen works with the sound off and, in computer games, with read-aloud on. Friend play has no spoken lines (spec 16). In Simplified Chinese nothing is spoken and the speaker button is hidden (spec 17).
+- Icon buttons have an `aria-label` read through `t()` from `en.json` and `zh-Hans.json` (spec 17), and their icons are `aria-hidden`.
 - Do not add a parent screen, PIN gate or text field on a kid screen. Spec 16's number-pad invite check is the only grown-up check on a kid screen.
 
 ## Tests and checks

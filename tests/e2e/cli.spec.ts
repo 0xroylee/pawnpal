@@ -153,7 +153,10 @@ test.describe("terminal commands", () => {
   test.beforeEach(async ({ browser }) => {
     home = await mkdtemp(join(tmpdir(), "pawnpal-cli-e2e-"));
     server = await startServer(home);
-    context = await browser.newContext({ baseURL: server.url });
+    context = await browser.newContext({
+      locale: "en-US",
+      baseURL: server.url,
+    });
     page = await context.newPage();
     await page.goto(server.url);
   });

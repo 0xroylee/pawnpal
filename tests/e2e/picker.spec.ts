@@ -42,7 +42,15 @@ isolatedTest(
       expect(box.height, "tile height").toBeGreaterThanOrEqual(160);
     }
 
-    await expect(page.getByRole("button")).toHaveCount(4);
+    const language = page.getByRole("group", { name: "Language" });
+    await expect(language.getByRole("button")).toHaveCount(2);
+    await expect(
+      language.getByRole("button", { name: "EN", exact: true }),
+    ).toBeVisible();
+    await expect(
+      language.getByRole("button", { name: "中文", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("button")).toHaveCount(6);
     await expect(
       page.getByRole("button", { name: "About pawnpal", exact: true }),
     ).toBeVisible();

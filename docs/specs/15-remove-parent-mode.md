@@ -52,7 +52,7 @@ The tablet gets the same screens. No HTTP route changes household configuration 
 
 ### Players and their labels
 
-- A player's label is the animal's name from `library.avatar.<animal>` in `src/web/i18n/en.json`.
+- A player's label is the animal's name from `library.avatar.<animal>` in `src/web/i18n/en.json` or `src/web/i18n/zh-Hans.json`, by the active locale (spec 17).
 - Two live players with the same animal exist only in data migrated from schema 1. The picker labels them "{animal} {n}" in creation order: "Fox", "Fox 2". The History heading uses the same label.
 - `POST /api/profiles` with an animal that a live player already uses returns 409.
 - The PGN export writes the animal with a capital letter as the kid's name (`White "Fox"`), and `pawnpal Level N` for the opponent, as spec 06 describes.

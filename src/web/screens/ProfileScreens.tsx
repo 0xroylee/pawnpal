@@ -13,6 +13,8 @@ import {
 } from "../../shared/game/library.js";
 import { library } from "../game/libraryClient.js";
 import { t } from "../i18n/t.js";
+import { formatDate } from "../i18n/dates.js";
+import { useLocale } from "../i18n/useLocale.js";
 import type { Badge } from "../../shared/game/rewards.js";
 import { BadgeShelf } from "./Rewards.js";
 import { playerLabels } from "./playerLabels.js";
@@ -235,6 +237,7 @@ export function ProfileHistory({
   onBack: () => void;
   onReview?: (id: string) => Promise<void>;
 }) {
+  const locale = useLocale();
   const [page, setPage] = useState<GamePage>();
   const [stats, setStats] = useState<ProfileStats>();
   const [badges, setBadges] = useState<Badge[]>();
@@ -324,7 +327,7 @@ export function ProfileHistory({
                   </span>
                 )}
                 <time dateTime={game.startedAt}>
-                  {new Date(game.startedAt).toLocaleDateString()}
+                  {formatDate(game.startedAt, locale)}
                 </time>
                 {game.status === "finished" && onReview && (
                   <Button

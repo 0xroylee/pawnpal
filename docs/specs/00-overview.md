@@ -29,7 +29,7 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 | LLM backend | Any OpenAI-compatible API, with Ollama (`http://127.0.0.1:11434/v1`) as the default |
 | LLM role | Rewords verified facts only. Output is checked against the facts and falls back to the template on failure or timeout; after three failures in a row calls entering after the trip use the template until the server restarts |
 | Players | Knows the rules, up to ~1200. Teaching the rules is out of scope |
-| Language | English today. Simplified Chinese is specified in spec 17 and not built yet. Web strings live in `i18n/en.json`, so a second file can follow. Terminal output is English and stays English (spec 17); its text lives in `bin/pawnpal.js`, `src/server/cli.ts`, `src/server/commands.ts`, the coach brain's two warnings in `src/server/llm/brain.ts` and the migration-failure wrapper in `src/server/db/migrate.ts` |
+| Language | English and Simplified Chinese on every screen (spec 17). Every web string lives in `i18n/en.json` and `i18n/zh-Hans.json` with the same keys; the browser language picks the default and a two-button EN / 中文 picker remembers the choice per browser. Terminal output is English; its text lives in `bin/pawnpal.js`, `src/server/cli.ts`, `src/server/commands.ts`, the coach brain's two warnings in `src/server/llm/brain.ts` and the migration-failure wrapper in `src/server/db/migrate.ts` |
 | Coach timing | Speaks on mistakes and blunders, short praise on great moves, Hint button always available, post-game review of 3–5 key moments |
 | Mistakes | "Try again" with a nudge. The better move is shown after a second miss or when the kid taps "Show me" |
 | Difficulty | About 8 named levels. The app suggests moving up or down after a streak and never changes the level on its own |
@@ -39,7 +39,7 @@ Inspired by [this post](https://www.superlinear.academy/c/share-your-projects/63
 | Coach detects | Hanging pieces, missed captures, forks (allowed and missed), allowed mate, missed mate in 1–2, opponent threats |
 | Grown-up settings | No parent area and no PIN (spec 15). The first run opens on the player picker. The coach model, Wi-Fi access, reset and player removal are `pawnpal` terminal commands |
 | Motivation | Pip mascot, 0–3 stars per game, a small set of badges |
-| Voice | Coach messages read aloud with browser speech; kid can mute |
+| Voice | Coach messages read aloud with browser speech in English; kid can mute. In Simplified Chinese Pip's lines show as text with no audio (spec 17) |
 | Devices | Localhost by default; opt-in home-network mode with a QR code for tablets and phones |
 | Hosted site | A static site with a guest demo (spec 14) on Vercel, and a small relay for friend games as Vercel Functions with an Upstash Redis store (spec 16); no accounts or sync |
 | Friend play | Two phones on the hosted site. One friend per 6-digit invite that expires in 24 hours, games in a row with colors swapped while both stay, a grown-up check before an invite exists, 3-minute moves, no coaching and no spoken lines during play, no stars, Pip's review on each phone afterwards (spec 16) |
@@ -79,7 +79,7 @@ pawnpal/
 │   │   ├── engine/         # Stockfish worker wrapper (UCI)
 │   │   ├── coach/          # grading, detectors, templates — no React imports
 │   │   ├── game/           # game state machine
-│   │   └── i18n/en.json    # every user-facing web string
+│   │   └── i18n/           # every user-facing web string: en.json and zh-Hans.json
 │   └── shared/             # types + zod schemas used by web and server
 ├── site/                   # landing page for the hosted site (spec 14)
 ├── tests/e2e/              # Playwright
@@ -152,7 +152,7 @@ interface CoachFact {
 - Puzzle mode, including puzzles made from the kid's own mistakes.
 - Pins, skewers, discovered attacks, back-rank threats, opening principles.
 - Chess clocks and time controls against the computer. Friend games have a fixed per-move timer (spec 16).
-- Languages other than English and Simplified Chinese. Simplified Chinese is specified in spec 17 and not built yet; Traditional Chinese, any third language, spoken Pip lines in any language but English, and terminal output in any language but English stay out.
+- Languages other than English and Simplified Chinese (spec 17). Traditional Chinese, any third language, spoken Pip lines in any language but English, and terminal output in any language but English stay out.
 - Downloading LLM models from inside the app.
 - A parent area, a PIN or any other in-app gate (spec 15). The friend-play spec keeps its own number-pad check in front of invites.
 - Free-form questions to the coach.
@@ -177,7 +177,7 @@ Suggested sequence: **01 → 03 → 04 → 08 (client, prompt builder, validator
 
 Spec 15 replaces spec 09 and lands after 14. It changes 06, 08 and 11 in place.
 
-Spec 17 lands after 16. It specifies Simplified Chinese for the web app and the hosted site, keeps the terminal English, and changes 04, 08, 10, 14 and 16 in place as its delivery units build.
+Spec 17 lands after 16. It adds Simplified Chinese to the web app and the hosted site, keeps the terminal English, and changes 01, 04, 08, 10, 14, 15 and 16 in place.
 
 Spec 18 lands after 16. It specifies the friend connection signal and will change 14 and 16 in place as its delivery units build.
 
@@ -185,7 +185,7 @@ Spec 18 lands after 16. It specifies the friend connection signal and will chang
 
 - Test-driven with Vitest. `coach/` has a position-fixture suite of FEN + kid move + fixed-depth engine output → expected grade and facts. Single-threaded Stockfish at fixed depth is deterministic, so fixtures can use the real engine.
 - Playwright end-to-end tests for the flows listed in each spec. A dev-only `?fen=` parameter (enabled by `PAWNPAL_DEV=1`) starts a game from any position.
-- Every user-facing web string lives in `i18n/en.json`, enforced by a test.
+- Every user-facing web string lives in `i18n/en.json` and `i18n/zh-Hans.json` with the same keys and placeholders, enforced by the type checker and a test (spec 17).
 - CI runs typecheck, lint, unit and end-to-end tests. Spec 12 widens CI to macOS, Windows and Linux.
 
 ## Spec format

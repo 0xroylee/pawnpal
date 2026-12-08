@@ -11,6 +11,7 @@ const ROOK_AFTER = "6rk/8/8/8/8/6R1/8/K7 b - - 1 1";
 const kidColor = "w";
 const deps = {
   variantSeed: 0,
+  locale: "en" as const,
   kidColor: kidColor as Color,
 };
 const fact = finalizeFact({

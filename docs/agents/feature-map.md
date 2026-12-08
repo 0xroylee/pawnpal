@@ -18,6 +18,7 @@ Each feature a kid or parent can see, with the spec that defines it and the code
 | [Install from npm](#install-from-npm)                             | Parent | [12](../specs/12-release.md)                           |
 | [Try Pawnpal on the website](#try-pawnpal-on-the-website)         | Both   | [14](../specs/14-hosted-site.md)                       |
 | [Play a friend online](#play-a-friend-online)                     | Kid   | [16](../specs/16-play-a-friend-online.md)               |
+| [Play in Simplified Chinese](#play-in-simplified-chinese) | Both | [17](../specs/17-simplified-chinese.md) |
 | [Pip voice model training](#pip-voice-model-training)             | Maintainers | [13](../specs/13-train-coach-model.md)            |
 
 ## Start the app and play a game
@@ -39,7 +40,7 @@ The parent runs `npx pawnpal` and the browser opens. The kid picks or adds an an
 Eight named levels, Sleepy Snail to Dragon. The app suggests a change after a streak and never changes the level on its own.
 
 - Levels: `src/web/engine/levels.ts` (`configureOpponent`, `chooseLimitedMove`), `src/shared/game/difficulty.ts`
-- Names and descriptions: `setup.level.*` keys in `src/web/i18n/en.json`
+- Names and descriptions: `setup.level.*` keys in `src/web/i18n/en.json` and `zh-Hans.json` (spec 17)
 - Picker and suggestion: `src/web/screens/SetupScreen.tsx`, `src/web/screens/ProfileScreens.tsx`, `/api/profiles/:id/suggestion` in `src/server/db/routes.ts`
 - Calibration: `tools/calibrate/` and its reports in `tools/calibrate/results/`, `.github/workflows/calibrate.yml`
 - Tests: `tests/e2e/setup.spec.ts`, `level-progress.spec.ts`, `resign.spec.ts`
@@ -59,7 +60,7 @@ In computer games, after a mistake or blunder Pip says what went wrong in one or
 
 - Facts: `src/web/coach/detectors/` (one file per fact kind, registry in `index.ts`, ordering in `priority.ts`)
 - Board math: `src/web/coach/see.ts`, `material.ts`, `boardQueries.ts`
-- Wording: `src/web/coach/templates.ts`, coach keys in `en.json`, [Pip's voice](../pip-voice.md)
+- Wording: `src/web/coach/templates.ts`, coach keys in `en.json` and `zh-Hans.json` (spec 17), [Pip's voice](../pip-voice.md)
 - Board marks: `src/web/coach/annotations.ts`, `src/web/board/BoardOverlay.tsx`, `overlayGeometry.ts`
 - Bubble: `src/web/screens/CoachBubble.tsx`, `src/web/coach/coachState.ts`, `src/web/game/useCoach.ts`
 - Types: `src/shared/coach/types.ts` (`CoachFact`, `COACH_FACT_SCHEMA_VERSION`)
@@ -142,7 +143,7 @@ A parent on macOS, Windows or Linux runs `npx pawnpal`.
 
 A parent reads the landing page and copies `npx pawnpal`. A kid plays the guest demo in the browser, and it saves no games.
 
-- Landing page: `site/` (`index.html`, `main.tsx`, `Landing.tsx`, `site.css`), `site.*` keys in `en.json`
+- Landing page: `site/` (`index.html`, `main.tsx`, `Landing.tsx`, `site.css`), `site.*` keys in `en.json` and `zh-Hans.json` (spec 17)
 - Demo: the backend seam in `src/web/backend/` (`types.ts`, `http.ts`, `browser.ts`, `index.ts`), the `capabilities.profiles` branches in `src/web/App.tsx`, the install link in `src/web/screens/ResultScreen.tsx`
 - Build: `vite.site.config.ts` and the `build:site` script, output in `site-dist/`
 - Hosting: `vercel.json` for the Vercel build settings and headers
@@ -158,6 +159,16 @@ Two kids use the hosted site to share an invite, play, rematch and privately rev
 - Phone flow and private analysis: `src/web/friends/` (`friendMachine.ts`, `useFriendGame.ts`, `client.ts`, `useFriendAnalysis.ts`, `FriendStartScreen`, `GrownUpCheck`, `ShareInvite`, `JoinScreen`, `FriendJoinScreen`, `FriendGameScreen`, `FriendClock`, `FriendResultScreen`, `FriendReviewScreen`), and the friend entry in `src/web/App.tsx`
 - Local relay for development and tests: `scripts/serve-friends.mjs`
 - Tests: the `friends` and `friends-webkit` projects in `playwright.config.ts`, `tests/e2e/friends/`; friend privacy text in `tests/e2e/site/landing.spec.ts`
+
+## Play in Simplified Chinese
+
+The browser language picks English or Simplified Chinese; an EN / 中文 picker on the first screen, the landing page and the demo picker remembers the choice per browser. Pip's lines come from Chinese templates, the coach model is not called and nothing is spoken in Chinese. Terminal output is English.
+
+- Locale: `src/web/i18n/locale.ts`, `messages.ts`, `useLocale.ts`, `documentLocale.ts`, `dates.ts`, `t.ts`, `en.json`, `zh-Hans.json`, `src/web/safeStorage.ts`
+- Picker: `src/web/screens/LocalePicker.tsx`, rendered by `ProfileScreens.tsx`, `App.tsx` (demo) and `site/Landing.tsx`
+- Gates: `src/web/game/useRephrasedMessage.ts`, `useReadAloud` callers in `GameScreen.tsx` and `ReviewScreen.tsx`, the `unlockReadAloud` sites in `App.tsx`
+- Dates: `formatDate` callers in `src/web/screens/ProfileScreens.tsx` and `Rewards.tsx`
+- Tests: `tests/unit/i18n-scan.ts`, `tests/unit/coach-wording.test.ts`, `tests/e2e/locale.spec.ts`, `locale-layout.spec.ts`, `coach-zh.spec.ts`, `site/landing.spec.ts`, `friends/locale.spec.ts`
 
 ## Pip voice model training
 

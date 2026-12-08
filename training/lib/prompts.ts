@@ -151,6 +151,7 @@ function renderTemplate(
   picker: VariantPicker,
 ): string {
   return renderMessage({
+    locale: "en",
     kind: fact.kind,
     mode,
     fact,
