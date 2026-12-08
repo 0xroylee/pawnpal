@@ -30,6 +30,13 @@ export type FriendResult = {
   reason: FriendEnding;
 };
 
+export const SIGNAL_RTT_MAX_MS = 60000;
+export type SignalReport = {
+  at: number;
+  link: "live" | "recovering";
+  rttMs?: number;
+};
+
 export type FriendRecord = {
   gameId: string;
   code: string;
@@ -70,4 +77,5 @@ export type GameView = {
   result?: FriendResult;
   rematch: { you: boolean; other: boolean };
   otherLeft: boolean;
+  otherSignal?: SignalReport;
 };
