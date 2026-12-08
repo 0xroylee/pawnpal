@@ -169,7 +169,8 @@ interface CoachFact {
      ├── 06 ────────┼── 07   │
      │              └── 10   │
      └── 11 ─────────────────┘
-all ── 12 ── 14 ── 16 ── 17
+all ── 12 ── 14 ── 16 ──┬── 17
+                        └── 18
 ```
 
 Suggested sequence: **01 → 03 → 04 → 08 (client, prompt builder, validator) → 13 → 05 → 06 → 02 → 07 → 09 → 10 → 11 → 12 → 14.** The coach loop (03–05) is the riskiest part, so it gets played early. Spec 13 follows 03, 04 and 08. It uses facts from that pipeline and the exact inference prompt and validator. The parts of 08 that need the settings table land after 06. Until 02 lands, the opponent uses the placeholder strength from 01.
@@ -177,6 +178,8 @@ Suggested sequence: **01 → 03 → 04 → 08 (client, prompt builder, validator
 Spec 15 replaces spec 09 and lands after 14. It changes 06, 08 and 11 in place.
 
 Spec 17 lands after 16. It specifies Simplified Chinese for the web app and the hosted site, keeps the terminal English, and changes 04, 08, 10, 14 and 16 in place as its delivery units build.
+
+Spec 18 lands after 16. It specifies the friend connection signal and will change 14 and 16 in place as its delivery units build.
 
 ## Quality bar
 
