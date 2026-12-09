@@ -18,7 +18,12 @@ import {
 import { buildContext, runDetectors } from "./detectors/index.js";
 import { selectFact } from "./detectors/priority.js";
 import { pieceAt } from "./boardQueries.js";
-import { renderMessage, pieceWord, type VariantHistory } from "./templates.js";
+import {
+  renderMessage,
+  formatMessage,
+  pieceWord,
+  type VariantHistory,
+} from "./templates.js";
 
 export type CoachGrade = "great" | "good" | "oops" | "bigoops";
 export type CoachPip =
@@ -28,6 +33,7 @@ export type CoachMessageMode =
 
 export type CoachMessage = {
   text: string;
+  reference: string;
   mode: CoachMessageMode;
   kind?: FactKind;
   fact?: CoachFact;
@@ -62,7 +68,6 @@ export type CoachEvent =
   | { type: "NEW_GAME" };
 
 export type CoachDependencies = {
-  variantSeed: number;
   kidColor: Color;
   locale: Locale;
 };
@@ -122,6 +127,7 @@ function nudgeState(
     mode: "nudge",
     fact,
     history: state.variantHistory,
+    ply: analysis.ply,
     ...deps,
   });
   const { danger } = annotationsForHeld(
@@ -133,6 +139,13 @@ function nudgeState(
     ...state,
     message: {
       text: nudge.text,
+      reference: formatMessage({
+        kind: fact?.kind ?? "noFact",
+        mode: "nudge",
+        fact,
+        kidColor: deps.kidColor,
+        locale: "en",
+      }).text,
       mode: "nudge",
       kind: fact?.kind,
       ...(fact ? { fact } : {}),
@@ -156,6 +169,7 @@ function revealState(
     mode: "late",
     fact,
     history: state.variantHistory,
+    ply: analysis.ply,
     ...deps,
   });
   const revealFact = fact?.betterMoveUci === best?.uci ? fact : undefined;
@@ -165,12 +179,14 @@ function revealState(
     fact: revealFact,
     playedMoveUci: analysis.moveUci,
     history: explanation.history!,
+    ply: analysis.ply,
     ...deps,
   });
   return {
     ...state,
     message: {
       text: `${explanation.text} ${reveal.text}`,
+      reference: `${formatMessage({ kind: fact?.kind ?? "noFact", mode: "late", fact, kidColor: deps.kidColor, locale: "en" }).text} ${formatMessage({ kind: revealFact?.kind ?? "noFact", mode: "reveal", fact: revealFact, playedMoveUci: analysis.moveUci, kidColor: deps.kidColor, locale: "en" }).text}`,
       mode: "reveal",
       kind: fact?.kind,
       ...(revealFact ? { fact: revealFact } : {}),
@@ -195,7 +211,7 @@ function gradedState(
       mode: analysis.late ? "late" : "explain",
       fact,
       history: state.variantHistory,
-      variantSeed: deps.variantSeed,
+      ply: analysis.ply,
       kidColor: deps.kidColor,
       locale: deps.locale,
     });
@@ -205,6 +221,13 @@ function gradedState(
         ...state,
         message: {
           text: explain.text,
+          reference: formatMessage({
+            kind,
+            mode: analysis.late ? "late" : "explain",
+            fact,
+            kidColor: deps.kidColor,
+            locale: "en",
+          }).text,
           mode: "explain",
           ...(fact ? { kind: fact.kind, fact } : {}),
           grade: analysis.grade === "mistake" ? "oops" : "bigoops",
@@ -220,6 +243,13 @@ function gradedState(
       ...state,
       message: {
         text: explain.text,
+        reference: formatMessage({
+          kind,
+          mode: "explain",
+          fact,
+          kidColor: deps.kidColor,
+          locale: "en",
+        }).text,
         mode: "explain",
         ...(fact ? { kind: fact.kind, fact } : {}),
         grade: analysis.grade === "mistake" ? "oops" : "bigoops",
@@ -243,6 +273,7 @@ function gradedState(
       ...state,
       message: {
         text: messagesFor(deps.locale)["coach.retryBetter"],
+        reference: messagesFor("en")["coach.retryBetter"],
         mode: "praise",
         grade: "good",
         pip: "cheering",
@@ -261,7 +292,7 @@ function gradedState(
       mode: "praise",
       fact: praiseFact,
       history: state.variantHistory,
-      variantSeed: deps.variantSeed,
+      ply: analysis.ply,
       kidColor: deps.kidColor,
       locale: deps.locale,
     });
@@ -269,6 +300,13 @@ function gradedState(
       ...state,
       message: {
         text: praise.text,
+        reference: formatMessage({
+          kind: praiseFact?.kind ?? "noFact",
+          mode: "praise",
+          fact: praiseFact,
+          kidColor: deps.kidColor,
+          locale: "en",
+        }).text,
         mode: "praise",
         ...(praiseFact ? { kind: praiseFact.kind, fact: praiseFact } : {}),
         grade: "great",
@@ -300,6 +338,7 @@ function hintState(
       annotations: emptyAnnotations(),
       message: {
         text: messagesFor(deps.locale)["coach.thinking"],
+        reference: messagesFor("en")["coach.thinking"],
         mode: `hint${event.tier}`,
         pip: "thinking",
       },
@@ -326,7 +365,7 @@ function hintState(
       ? { piece: pieceWord(movingPiece, deps.locale) }
       : undefined,
     history: state.variantHistory,
-    variantSeed: deps.variantSeed,
+    ply: event.ply,
     kidColor: deps.kidColor,
     locale: deps.locale,
   });
@@ -335,6 +374,16 @@ function hintState(
     ...state,
     message: {
       text: hint.text,
+      reference: formatMessage({
+        kind,
+        mode: messageMode,
+        fact: templateFact,
+        params: movingPiece
+          ? { piece: pieceWord(movingPiece, "en") }
+          : undefined,
+        kidColor: deps.kidColor,
+        locale: "en",
+      }).text,
       mode: messageMode,
       ...(templateFact ? { kind: templateFact.kind, fact: templateFact } : {}),
       pip: "encouraging",

@@ -43,7 +43,7 @@ Adding a fact kind changes the `CoachFact` contract, so ask first.
 2. Add the kind to `FactKind` in `src/shared/coach/types.ts`. Decide with the user whether `COACH_FACT_SCHEMA_VERSION` changes.
 3. Write the detector in `src/web/coach/detectors/<name>.ts`. It takes a `DetectorContext` and returns `CoachFact[]` built with `finalizeFact`. Return `[]` whenever the engine lines don't prove the claim.
 4. Register it in `allDetectors` in `detectors/index.ts` and place it in `FACT_PRIORITY` in `priority.ts`.
-5. Add 2 or 3 numbered variants for each mode to `src/web/i18n/en.json` and the same keys to `src/web/i18n/zh-Hans.json` (spec 17): `coach.<kind>.explain.1`, plus `nudge`, `reveal`, `praise` and `late`, and `hint.tier2.<kind>.1`. `messageKeys` in `templates.ts` finds them by prefix. Add board marks in `annotations.ts` if the kind needs its own arrows or rings.
+5. Add the numbered variants required by spec 19 for each mode to `src/web/i18n/en.json` and the same keys to `src/web/i18n/zh-Hans.json` (spec 17): `coach.<kind>.explain.1`, plus `nudge`, `reveal`, `praise` and `late`, and `hint.tier2.<kind>.1`. `messageKeys` in `templates.ts` finds them by prefix. Add board marks in `annotations.ts` if the kind needs its own arrows or rings.
 6. Check that `validateRephrase` and the prompt builder accept the new kind's squares and moves.
 7. Run the fixture suite and `tests/unit/coach-wording.test.ts`, then add an e2e spec that replays one of the new fixtures through `?fen=`.
 
@@ -53,7 +53,9 @@ Adding a fact kind changes the `CoachFact` contract, so ask first.
 2. Read it with `t("key", params)` in components or the template helpers in the coach.
 3. Run `bun run test`. The i18n scan fails if text bypasses the locale files, a key is missing from `en.json` or `zh-Hans.json`, or the two files' placeholders differ; `bun run typecheck` fails when their keys differ (spec 17).
 
-For Pip's lines, follow [Pip's voice](../pip-voice.md) and keep the facts identical across variants.
+For Pip's lines, follow [Pip's voice](../pip-voice.md) and keep the facts identical across variants. Add the same keys and placeholders in both locales. Use only the group's guaranteed slots (spec 19), keep one variant eligible with those slots, and give every new line a distinct opening: the first three English words and first four Chinese code points. Keep `.1` reference lines frozen until spec 21.
+
+For a multi-move chooser sequence, record Stockfish lines and inspect the grades, facts and forced replies with `bun tools/record-chooser.ts <kid color> '<fen>' <uci moves...>`. Save its output under `tests/fixtures/coach/` and replay it in the e2e spec; do not invent engine lines.
 
 ### Add an API route
 

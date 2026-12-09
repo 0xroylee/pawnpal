@@ -20,7 +20,7 @@ import {
 import { gradeMove } from "../../../src/web/coach/grade.js";
 import {
   messageKeys,
-  renderMessage,
+  formatMessage,
   type MessageKey,
   type TemplateMode,
 } from "../../../src/web/coach/templates.js";
@@ -47,6 +47,34 @@ type E2EPosition = {
 
 const fixtures = detectorFixtures as DetectorFixture[];
 const positions = e2ePositions as E2EPosition[];
+const approvedPointers: Partial<
+  Record<MessageKey, { en: string; "zh-Hans": string }>
+> = {
+  "coach.allowed-fork.reveal.3": {
+    en: "Try this move instead.",
+    "zh-Hans": "试试这一步。",
+  },
+  "coach.allowed-fork.reveal.4": {
+    en: "Look at this other move.",
+    "zh-Hans": "看看另一种走法。",
+  },
+  "coach.threat.reveal.3": {
+    en: "Take a look at this move.",
+    "zh-Hans": "来看看这一步。",
+  },
+  "coach.threat.reveal.4": {
+    en: "Here's another move to try.",
+    "zh-Hans": "这里还有一步可以试试。",
+  },
+  "coach.missed-fork.reveal.3": {
+    en: "Try this move to fork two pieces.",
+    "zh-Hans": "试试这步，同时攻击两个棋子。",
+  },
+  "coach.missed-fork.reveal.4": {
+    en: "This move attacks two pieces at once.",
+    "zh-Hans": "这一步会同时攻击两个棋子。",
+  },
+};
 
 describe("coach detector E2E positions", () => {
   it.each(positions)("replays the recorded $kind fact", (position) => {
@@ -133,11 +161,11 @@ describe("coach detector E2E positions", () => {
         type: "GRADED",
         analysis: { ...graded, facts, late: true },
       },
-      { variantSeed: 0, kidColor: fixture.kidColor, locale: "en" },
+      { kidColor: fixture.kidColor, locale: "en" },
     );
     expect(coach.message).toMatchObject({ mode: "explain", late: true });
     expect(coach.message?.text).toBe(
-      "That move left your rook open to capture.",
+      "Your rook was left open to capture by the opponent's rook.",
     );
     expect(coach.message?.text).not.toMatch(/can capture|is under attack/i);
     expect(coach.annotations).toEqual({ danger: [], hint: [], arrows: [] });
@@ -152,18 +180,36 @@ function expectVariantWords(
   const keys = messageKeys(position.kind, mode);
   expect(keys.length, `${position.kind}.${mode} variants`).toBeGreaterThan(0);
   for (const key of keys) {
-    const message = renderMessage({
+    const message = formatMessage({
       locale: "en",
       kind: position.kind,
       mode,
       fact,
       kidColor: "w",
-      picker: { pick: () => key as MessageKey },
+      key,
     });
-    for (const word of position.pieceWords[mode]) {
-      expect(message.text.toLowerCase(), `${key} contains ${word}`).toContain(
-        word,
-      );
+    const approved = approvedPointers[key];
+    if (approved) {
+      expect(message.text, `${key} approved English`).toBe(approved.en);
+      const chinese = formatMessage({
+        locale: "zh-Hans",
+        kind: position.kind,
+        mode,
+        fact,
+        kidColor: "w",
+        key,
+      });
+      expect(chinese.text, `${key} approved Chinese`).toBe(approved["zh-Hans"]);
+      expect(
+        chinese.text,
+        `${key} Chinese has no square coordinates`,
+      ).not.toMatch(/\b[a-h][1-8]\b/);
+    } else {
+      for (const word of position.pieceWords[mode]) {
+        expect(message.text.toLowerCase(), `${key} contains ${word}`).toContain(
+          word,
+        );
+      }
     }
     expect(message.text, `${key} has no square coordinates`).not.toMatch(
       /\b[a-h][1-8]\b/,

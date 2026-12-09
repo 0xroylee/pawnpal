@@ -1,0 +1,10 @@
+{
+  "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "kidColor": "w",
+  "moves": ["e2e4", "g7g6", "d1h5", "e7e5", "h5g6"],
+  "fixtureIds": [
+    "chooser-friend-review-ply-1",
+    "chooser-friend-review-ply-3",
+    "chooser-friend-review-ply-5"
+  ]
+}

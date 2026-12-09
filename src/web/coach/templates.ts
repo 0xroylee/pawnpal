@@ -1,5 +1,6 @@
 import type { Color } from "chess.js";
 import messages from "../i18n/en.json";
+import { choose, type Nonempty, type Slot } from "./chooser/index.js";
 import { messagesFor } from "../i18n/messages.js";
 import type { Locale } from "../i18n/locale.js";
 import type {
@@ -21,8 +22,7 @@ export type MessageParams = {
   mateIn?: string;
 };
 export type MessageKeyOptions = { escape?: boolean };
-export type VariantPicker = { pick(keys: MessageKey[]): MessageKey };
-export type VariantHistory = Record<string, MessageKey>;
+export type VariantHistory = Record<string, readonly MessageKey[]>;
 
 const PIECE_MESSAGE_KEYS: Record<PieceRef["type"], MessageKey> = {
   p: "piece.pawn",
@@ -107,39 +107,63 @@ export function factParams(
   };
 }
 
-export function createVariantPicker(
-  rng: () => number = Math.random,
-): VariantPicker {
-  const previousByGroup = new Map<string, MessageKey>();
-  return {
-    pick(keys) {
-      if (keys.length === 0)
-        throw new Error("Cannot pick from an empty key list");
-      const group = keys[0]!.replace(/\.\d+$/, "");
-      const rawIndex = Math.floor(rng() * keys.length);
-      const index = Math.min(keys.length - 1, Math.max(0, rawIndex));
-      let picked = keys[index]!;
-      if (keys.length > 1 && picked === previousByGroup.get(group)) {
-        picked = keys[(index + 1) % keys.length]!;
-      }
-      previousByGroup.set(group, picked);
-      return picked;
-    },
-  };
-}
-
-export function renderMessage(input: {
+type RenderInput = {
   kind: TemplateKind;
   mode: TemplateMode;
   fact?: CoachFact;
   params?: Partial<MessageParams>;
   playedMoveUci?: string;
-  picker?: VariantPicker;
-  history?: VariantHistory;
-  variantSeed?: number;
   kidColor: Color;
   locale: Locale;
-}): { key: MessageKey; text: string; history?: VariantHistory } {
+};
+
+export function renderMessage(
+  input: RenderInput & {
+    ply: number;
+    history?: VariantHistory;
+  },
+): { key: MessageKey; text: string; history: VariantHistory } {
+  const escape =
+    input.mode === "reveal" &&
+    (input.kind === "hanging-piece" ||
+      input.kind === "allowed-fork" ||
+      input.kind === "threat") &&
+    betterMoverIsThreatenedPiece(
+      input.fact,
+      input.playedMoveUci,
+      input.kidColor,
+    );
+  const keys = messageKeys(input.kind, input.mode, { escape });
+  if (!keys.length)
+    throw new Error(
+      `No coach message variants for ${input.kind}.${input.mode}`,
+    );
+  const params = mergedParams(input);
+  const filledSlots = new Set(
+    Object.entries(params)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key as Slot),
+  );
+  const group = keys[0]!.replace(/\.\d+$/, "");
+  const history = input.history ?? {};
+  const recent = history[group] ?? [];
+  const key = choose({
+    candidates: keys as unknown as Nonempty<MessageKey>,
+    filledSlots,
+    recent,
+    ply: input.ply,
+  });
+  return {
+    key,
+    text: formatKey(input, key),
+    history: { ...history, [group]: [...recent, key].slice(-2) },
+  };
+}
+
+export function formatMessage(input: RenderInput & { key?: MessageKey }): {
+  key: MessageKey;
+  text: string;
+} {
   const escape =
     input.mode === "reveal" &&
     betterMoverIsThreatenedPiece(
@@ -147,19 +171,16 @@ export function renderMessage(input: {
       input.playedMoveUci,
       input.kidColor,
     );
-  const keys = messageKeys(input.kind, input.mode, { escape });
-  if (keys.length === 0) {
+  const key = input.key ?? messageKeys(input.kind, input.mode, { escape })[0];
+  if (!key)
     throw new Error(
       `No coach message variants for ${input.kind}.${input.mode}`,
     );
-  }
-  const selection: { key: MessageKey; history?: VariantHistory } = input.history
-    ? pickWithHistory(keys, input.history, input.variantSeed ?? 0)
-    : input.picker
-      ? { key: input.picker.pick(keys) }
-      : pickWithHistory(keys, {}, input.variantSeed ?? 0);
-  const { key } = selection;
-  const params = {
+  return { key, text: formatKey(input, key) };
+}
+
+function mergedParams(input: RenderInput): MessageParams {
+  return {
     ...factParams(
       input.fact,
       input.kidColor,
@@ -168,17 +189,16 @@ export function renderMessage(input: {
     ),
     ...input.params,
   };
+}
+
+function formatKey(input: RenderInput, key: MessageKey): string {
+  const params = mergedParams(input);
   const localized = messagesFor(input.locale);
-  const text = localized[key].replace(
+  return localized[key].replace(
     /\{(piece|attacker|betterPiece|target|mateIn)\}/g,
     (_placeholder, name: keyof MessageParams) =>
       params[name] ?? localized["coach.piece.generic"],
   );
-  return {
-    key,
-    text,
-    ...(selection.history ? { history: selection.history } : {}),
-  };
 }
 
 export function betterMoverIsThreatenedPiece(
@@ -206,22 +226,6 @@ function hasSameTypeThreatenedRole(fact: CoachFact, mover: PieceRef): boolean {
   return [fact.subject, ...(fact.targets ?? [])].some(
     (target) => target?.type === mover.type && target.color === mover.color,
   );
-}
-
-function pickWithHistory(
-  keys: MessageKey[],
-  history: VariantHistory,
-  variantSeed: number,
-): { key: MessageKey; history: VariantHistory } {
-  const group = keys[0]!.replace(/\.\d+$/, "");
-  const rawIndex = Math.floor(variantSeed * keys.length);
-  const baseIndex = Math.min(keys.length - 1, Math.max(0, rawIndex));
-  let index = baseIndex;
-  if (keys.length > 1 && keys[index] === history[group]) {
-    index = (index + 1) % keys.length;
-  }
-  const key = keys[index]!;
-  return { key, history: { ...history, [group]: key } };
 }
 
 const COUNT_KEYS = {

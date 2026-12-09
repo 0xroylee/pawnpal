@@ -32,7 +32,7 @@ The house style, taken from the code as it stands. When this file and the code d
 - Inject anything nondeterministic: `rng?: () => number`, `now?: () => number`, `fetch`, or an engine transport. Tests pass fakes, and fixtures stay deterministic.
 - Reducers own transitions. `gameReducer` and `coachReducer` switch on `action.type`, return new objects, and return the old `state` for input they reject, such as an invalid FEN.
 - Computer-game async replies carry the `turnToken` or `gameToken` from when they started, and the reducer drops stale ones. Friend clients check a session token for async results, a snapshot version for views and a round guard for analysis jobs (spec 16).
-- Stateful helpers are factory functions that return closures: `createAnalysisPipeline`, `createEngines`, `createGameSaver`, `createSounds`, `createVariantPicker`.
+- Stateful helpers are factory functions that return closures: `createAnalysisPipeline`, `createEngines`, `createGameSaver`, `createSounds`. The pure `choose` function in `src/web/coach/chooser/` uses filled slots, recent group keys and ply; `renderMessage` manages history and `formatMessage` renders the fixed legacy-route `.1` reference.
 - Classes appear where there is a lifecycle or a contract: `EngineClient`, the `EngineTransport` implementations, `CoachBrain`, `Library`, and errors. They keep state in `#private` fields.
 - Each area has its own error class extending `Error`: `GradingError`, `EngineError`, `LlmError`, `ApiError`, `LibraryFault`, `FriendFault`. The installed app server throws `new LibraryFault(status, message)` and `api.onError` turns it into a response.
 - Leave out an optional field instead of setting it to `undefined`. The reducer spreads it in conditionally: `...(level === undefined ? {} : { level })`.
@@ -59,7 +59,7 @@ The house style, taken from the code as it stands. When this file and the code d
 ## Strings and wording
 
 - Message keys are dotted and grouped by screen or area: `setup.level.1.name`, `game.giveUp`, `grade.oops`. Placeholders look like `{level}`.
-- Coach templates have 2 or 3 numbered variants. They name pieces instead of squares and follow [Pip's voice](../pip-voice.md).
+- Coach templates have numbered variants with group-specific minimums and guaranteed slots in spec 19. They name pieces instead of squares and follow [Pip's voice](../pip-voice.md). Keep `.1` reference lines frozen until spec 21.
 - Two locales, `en` and `zh-Hans`, with one key set (spec 17). `t()` reads the active locale; pure coach helpers and `formatDate` take it as a parameter. Keep keys and placeholders identical across the two files. CONTRIBUTING.md explains how to add a locale.
 
 ## Tests

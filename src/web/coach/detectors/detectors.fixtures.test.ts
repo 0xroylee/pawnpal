@@ -15,6 +15,7 @@ import {
   betterMoverIsThreatenedPiece,
   factParams,
   messageKeys,
+  formatMessage,
   renderMessage,
 } from "../templates.js";
 import { buildContext } from "./context.js";
@@ -36,12 +37,22 @@ type Fixture = {
   recorded: { white: RecordedAnalysis; mirrored: RecordedAnalysis };
 };
 
-const fixtures = JSON.parse(
-  await readFile(
-    new URL("../../../../tests/fixtures/coach/detectors.json", import.meta.url),
-    "utf8",
-  ),
-) as Fixture[];
+const fixtures = (
+  await Promise.all(
+    ["detectors.json", "chooser-detectors.json"].map(
+      async (file) =>
+        JSON.parse(
+          await readFile(
+            new URL(
+              `../../../../tests/fixtures/coach/${file}`,
+              import.meta.url,
+            ),
+            "utf8",
+          ),
+        ) as Fixture[],
+    ),
+  )
+).flat();
 
 describe("recorded detector fixtures", () => {
   it.each(fixtures)(
@@ -267,12 +278,12 @@ function assertHintVariantsDoNotClaimCheck(
   fact: MoveAnalysis["facts"][number],
 ) {
   for (const key of messageKeys(fact.kind, "hint2")) {
-    const message = renderMessage({
+    const message = formatMessage({
       locale: "en",
       kind: fact.kind,
       mode: "hint2",
       fact,
-      picker: { pick: () => key },
+      key,
       kidColor: fact.subject?.color ?? "w",
     });
     expect(message.text, key).not.toMatch(/\bcheck\b/i);
@@ -351,9 +362,28 @@ function assertRenderedRoles(
     "hint2",
     "hint3",
   ] as const) {
-    const escape =
+    const matched =
       mode === "reveal" &&
       betterMoverIsThreatenedPiece(fact, playedMoveUci, kidColor);
+    const escape =
+      matched &&
+      ["hanging-piece", "allowed-fork", "threat"].includes(fact.kind);
+    if (mode === "reveal" && matched) {
+      const selected = renderMessage({
+        kind: fact.kind,
+        mode,
+        fact,
+        playedMoveUci,
+        kidColor,
+        locale,
+        ply: 0,
+      });
+      expect(
+        selected.key.startsWith(
+          escape ? "coach.reveal.escape." : `coach.${fact.kind}.reveal.`,
+        ),
+      ).toBe(true);
+    }
     for (const key of messageKeys(fact.kind, mode, { escape })) {
       const template = messages[key];
       const placeholders = [
@@ -382,13 +412,13 @@ function assertRenderedRoles(
         );
       }
 
-      const rendered = renderMessage({
+      const rendered = formatMessage({
         locale,
         kind: fact.kind,
         mode,
         fact,
         playedMoveUci,
-        picker: { pick: () => key },
+        key,
         kidColor,
       }).text;
       const expected = template.replace(
@@ -413,14 +443,23 @@ function assertRenderedRoles(
             ).toContain(word);
           }
         }
-      if (locale === "en" && mode === "reveal" && escape) {
-        expect(rendered).toMatch(/safe square|out of danger/i);
-        expect(rendered).not.toMatch(/protect your .* with your/i);
+      if (mode === "reveal" && escape) {
+        if (key === "coach.reveal.escape.3") {
+          expect(rendered).toBe(
+            locale === "en"
+              ? `If your ${params.betterPiece} is in danger, try this move.`
+              : `要是你的${params.betterPiece}有危险，试试这一步。`,
+          );
+        } else if (locale === "en") {
+          expect(rendered).toMatch(/safe square|out of danger/i);
+        }
+        if (locale === "en")
+          expect(rendered).not.toMatch(/protect your .* with your/i);
       }
       if (
         locale === "en" &&
         mode === "reveal" &&
-        !escape &&
+        !matched &&
         fact.betterMover?.color === kidColor &&
         [fact.subject, ...(fact.targets ?? [])].some(
           (piece) =>
@@ -447,16 +486,18 @@ function assertRenderedRoles(
       expect(fact.betterMover?.square).toBe(arrowUci.slice(0, 2));
     }
     expect(fact.pieces).toContainEqual(mover);
-    const escape = betterMoverIsThreatenedPiece(fact, playedMoveUci, kidColor);
+    const escape =
+      ["hanging-piece", "allowed-fork", "threat"].includes(fact.kind) &&
+      betterMoverIsThreatenedPiece(fact, playedMoveUci, kidColor);
     for (const key of messageKeys(fact.kind, "reveal", { escape })) {
       if (!messages[key].includes("{betterPiece}")) continue;
-      const rendered = renderMessage({
+      const rendered = formatMessage({
         locale,
         kind: fact.kind,
         mode: "reveal",
         fact,
         playedMoveUci,
-        picker: { pick: () => key },
+        key,
         kidColor,
       }).text;
       expect(rendered).toContain(PIECE_WORDS[locale][mover!.type]);

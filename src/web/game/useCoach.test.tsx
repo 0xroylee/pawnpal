@@ -165,17 +165,13 @@ describe("useCoach", () => {
       turnToken: ply + 1,
       analyses,
     });
-    const rng = vi.fn(() => 0);
     const wrapper = ({ children }: PropsWithChildren) => (
       <StrictMode>{children}</StrictMode>
     );
-    const { result, rerender } = renderHook(
-      ({ state }) => useCoach(state, rng),
-      {
-        initialProps: { state: stateAt(1, { 1: analysisAt1 }) },
-        wrapper,
-      },
-    );
+    const { result, rerender } = renderHook(({ state }) => useCoach(state), {
+      initialProps: { state: stateAt(1, { 1: analysisAt1 }) },
+      wrapper,
+    });
     await waitFor(() => expect(result.current.coach.message).toBeDefined());
     const first = result.current.coach.message!.text;
 
@@ -195,8 +191,11 @@ describe("useCoach", () => {
     await waitFor(() =>
       expect(result.current.coach.message?.text).not.toBe(second),
     );
-    expect(result.current.coach.message?.text).toBe(first);
-    expect(rng).toHaveBeenCalled();
+    expect(first).toBe("Your knight is under attack from the rook.");
+    expect(second).toBe("The rook can capture your knight.");
+    expect(result.current.coach.message?.text).toBe(
+      "Now the rook can take your knight.",
+    );
   });
 
   it("expires only praise after two and a half seconds", async () => {

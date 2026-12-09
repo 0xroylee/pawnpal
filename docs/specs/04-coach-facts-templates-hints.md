@@ -11,7 +11,7 @@ When a kid makes a mistake or blunder, Pip says in one or two short sentences wh
 - Detectors in `src/web/coach/detectors/`. Each is a pure function `(ctx: DetectorContext) → CoachFact[]`, where `ctx` holds the board before the move, the kid's move, the board after, and the `MoveAnalysis`.
 - A static exchange evaluation helper `see(board, square)` on chess.js boards.
 - Fact priority and selection: one fact per message. All facts are kept on the `MoveAnalysis` for the review.
-- Templates in `en.json` and `zh-Hans.json` with the same keys and placeholders (spec 17), with 2–3 variants per message. They use piece names, not coordinates, plus board annotations (highlighted squares and arrows).
+- Templates in `en.json` and `zh-Hans.json` with the same keys and placeholders (spec 17), with 2–4 variants per message (spec 19). They use piece names, not coordinates, plus board annotations (highlighted squares and arrows).
 - Coach bubble beside the board, with a placeholder Pip icon until spec 10.
 - When the coach speaks:
   - **Mistake or blunder:** one message.
@@ -56,6 +56,8 @@ Try-again flow (05), LLM wording (08), pins, skewers, discovered attacks, openin
 - `praise`, for `isOnlyMove` and `played-fork`:
   > "Great find! That was the only good move."
 
+**Variant counts.** Per locale, explain, nudge and reveal for allowed-fork, allowed-mate, hanging-piece, missed-capture, missed-fork, missed-mate and threat have at least four variants. Played-fork praise, hint tiers 1 and 3, generic tier 2, and tier 2 for the three missed kinds also have at least four. Late for each of the seven kinds, noFact explain, nudge, late and praise, and generic and escape reveals have at least three. Played-fork explain, nudge, reveal and late, other kinds' praise, and tier 2 for the remaining kinds have at least two (spec 19).
+
 **Annotations.** Each fact maps to highlights and arrows, drawn by pawnpal's own overlay (react-chessboard v5 arrows have no dashed style and only global width and opacity, so the app draws its own SVG layer, as `design/kit.html` does). A piece in danger gets the white and coral double ring with a "!" badge (`--pp-hl-danger`). The opponent's threat is a dashed orange arrow (`--pp-arrow-threat`, #f97316) with a white halo, drawn from the attacker to its target, so the attacker needs no separate highlight. For `allowed-mate` the arrow follows the mating move to the square where the mate lands, which is often empty; chess.js must confirm the move is legal on the board the kid sees. The better move gets a solid blue arrow (`--pp-arrow-better`, #2563eb) with a white halo, in reveal mode only. Shape comes before color: solid vs dashed, ring plus badge, so nothing depends on color alone (see `design/README.md`, Key rules).
 
 **Wording rules** (enforced by a test over `en.json`; `zh-Hans.json` follows spec 17's Chinese writing rules in the same test):
@@ -79,7 +81,7 @@ Each tap moves up one tier, and the tier resets after the kid moves. The highest
 2. No emitted fact contradicts the engine line (covered by the negative fixtures).
 3. On the template path, the coach message appears within 300 ms of the grade.
 4. On a mistake or blunder, the bubble shows exactly one message with matching highlights. On an `isOnlyMove` move, it praises (rate-limited). Otherwise it stays silent.
-5. Every message mode of every fact kind has at least 2 variants, and the same variant never appears twice in a row.
+5. Groups meet the variant counts above. A sole eligible variant may repeat; with at least two eligible variants, the newest eligible pick cannot repeat consecutively.
 6. All template text passes the wording-rules test.
 7. Hint tier 1 tints only the moving piece's square (blue tint and outline). Tier 3 shows the solid blue arrow. Tiers reset after a move.
 8. End-to-end: a scripted `?fen=` position plus a kid move shows the expected message and highlights for each detector kind.

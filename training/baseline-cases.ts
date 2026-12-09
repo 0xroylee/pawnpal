@@ -12,7 +12,7 @@ import {
   runDetectors,
 } from "../src/web/coach/detectors/index.ts";
 import { gradeMove } from "../src/web/coach/grade.ts";
-import { messageKeys, renderMessage } from "../src/web/coach/templates.ts";
+import { messageKeys, formatMessage } from "../src/web/coach/templates.ts";
 import { mirrorFen, mirrorUci } from "../tests/unit/coach/mirror.ts";
 
 const fixtureFiles = [
@@ -82,7 +82,7 @@ export async function loadBaselineCases() {
       selected.add(candidate.id);
       const { id, fixtureId, mirrored, fact, kidColor, playedMoveUci } =
         candidate;
-      const { text: templateText } = renderMessage({
+      const { text: templateText } = formatMessage({
         locale: "en",
         kind: fact.kind,
         mode: mode === "hint" ? "hint2" : mode,
