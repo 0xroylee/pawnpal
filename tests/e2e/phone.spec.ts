@@ -1,3 +1,4 @@
+import { holdVoices, expectStableReviewVoice } from "./voice-support.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1143,4 +1144,24 @@ for (const viewport of [
         }),
       ).toBe(true);
   });
+}
+
+for (const [width, height] of [
+  [1280, 800],
+  [768, 1024],
+  [390, 844],
+  [360, 640],
+  [844, 390],
+  [667, 375],
+]) {
+  isolatedTest(
+    `review stays still when voices arrive late at ${width}x${height}`,
+    async ({ page, ownServer }) => {
+      const release = await holdVoices(page, false);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width: width!, height: height! });
+      await seedPhoneGame(page, true, ownServer);
+      await expectStableReviewVoice(page, release);
+    },
+  );
 }

@@ -378,11 +378,23 @@ function assertRenderedRoles(
         locale,
         ply: 0,
       });
+      const promotion =
+        fact.kind === "missed-fork" && fact.betterMoveUci
+          ? new Chess(fen).move(uciMove(fact.betterMoveUci)).promotion
+          : undefined;
       expect(
         selected.key.startsWith(
-          escape ? "coach.reveal.escape." : `coach.${fact.kind}.reveal.`,
+          escape
+            ? "coach.reveal.escape."
+            : promotion
+              ? "coach.missed-fork.promotionReveal."
+              : `coach.${fact.kind}.reveal.`,
         ),
       ).toBe(true);
+      if (promotion) {
+        expect(fact.betterMover?.type).toBe("p");
+        expect(selected.text).toContain(PIECE_WORDS[locale][promotion]);
+      }
     }
     for (const key of messageKeys(fact.kind, mode, { escape })) {
       const template = messages[key];

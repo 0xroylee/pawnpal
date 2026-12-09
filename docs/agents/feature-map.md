@@ -178,3 +178,8 @@ Maintainers measure base models and fine-tune `pawnpal-pip`. None of it ships in
 - Shared rules: the same prompt builder and validator as rephrasing
 - Tests: `tests/integration/model-baseline.test.ts`
 
+
+## Proposed chooser follow-ups
+
+- [Spec 20: learned chooser weights](../specs/20-learned-chooser-weights.md) defines training and evaluation gates. Implementation is not authorized.
+- [Spec 21: LLM retirement](../specs/21-llm-retirement.md) defines retirement evidence and compatibility. The current optional LLM remains available.

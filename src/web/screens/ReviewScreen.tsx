@@ -240,6 +240,7 @@ export function ReviewScreen({
           {message ? (
             <CoachBubble
               message={message}
+              reserveSpeech={locale === "en" && Boolean(onToggleVoice)}
               speech={
                 locale === "en" && voiceAvailable && onToggleVoice
                   ? { enabled: voiceOn, onToggle: onToggleVoice }

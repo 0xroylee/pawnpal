@@ -11,10 +11,12 @@ export function CoachBubble({
   onDismiss,
   retryActions,
   speech,
+  reserveSpeech = false,
 }: {
   message?: CoachMessage;
   onDismiss?: () => void;
   speech?: { enabled: boolean; onToggle: () => void };
+  reserveSpeech?: boolean;
   retryActions?: {
     tryAgain: () => void;
     showMe: () => void;
@@ -29,7 +31,9 @@ export function CoachBubble({
   return (
     <div className="pp-coach">
       <Pip mood={message.pip} />
-      <div className={`pp-bubble${compact ? " pp-bubble--compact" : ""}`}>
+      <div
+        className={`pp-bubble${compact ? " pp-bubble--compact" : ""}${reserveSpeech ? " pp-bubble--voice" : ""}`}
+      >
         {speech && (
           <IconButton
             className="pp-bubble__voice"

@@ -118,7 +118,7 @@ a.pp-btn { text-decoration: none; }
 }
 .pp-bubble__label { display: flex; margin-bottom: var(--pp-space-2); }
 .pp-bubble__text { position: relative; margin: 0; }
-.pp-bubble:has(.pp-bubble__voice) :is(.pp-bubble__text, .pp-bubble__label) { padding-right: 52px; }
+:is(.pp-bubble--voice, .pp-bubble:has(.pp-bubble__voice)) :is(.pp-bubble__text, .pp-bubble__label) { padding-right: 52px; }
 /* U2 removes this legacy layout when setup uses ButtonGroup. */
 .pp-bubble__actions { position: relative; display: flex; flex-wrap: wrap; gap: var(--pp-space-3); margin-top: var(--pp-space-4); align-items: center; }
 /* Narrow bubble (side panel): stack actions full-width so every button stays a big target. */

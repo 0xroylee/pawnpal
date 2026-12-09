@@ -21,7 +21,7 @@ export type MessageParams = {
   target?: string;
   mateIn?: string;
 };
-export type MessageKeyOptions = { escape?: boolean };
+export type MessageKeyOptions = { escape?: boolean; promotion?: boolean };
 export type VariantHistory = Record<string, readonly MessageKey[]>;
 
 const PIECE_MESSAGE_KEYS: Record<PieceRef["type"], MessageKey> = {
@@ -39,7 +39,9 @@ export function messageKeys(
   options: MessageKeyOptions = {},
 ): MessageKey[] {
   let prefix: string;
-  if (mode === "hint1") prefix = "hint.tier1.";
+  if (kind === "missed-fork" && mode === "reveal" && options.promotion)
+    prefix = "coach.missed-fork.promotionReveal.";
+  else if (mode === "hint1") prefix = "hint.tier1.";
   else if (mode === "hint2") {
     prefix = kind === "noFact" ? "hint.tier2.generic." : `hint.tier2.${kind}.`;
   } else if (mode === "hint3") prefix = "hint.tier3.";
@@ -133,12 +135,21 @@ export function renderMessage(
       input.playedMoveUci,
       input.kidColor,
     );
-  const keys = messageKeys(input.kind, input.mode, { escape });
+  const promotion = missedForkPromotion(input);
+  const keys = messageKeys(input.kind, input.mode, {
+    escape,
+    promotion: Boolean(promotion),
+  });
+  const params = mergedParams(input);
+  if (promotion) {
+    if (input.mode === "nudge" || input.mode === "hint2") delete params.piece;
+    else if (input.mode !== "hint1" && input.mode !== "hint3")
+      params.piece = messagesFor(input.locale)[PIECE_MESSAGE_KEYS[promotion]];
+  }
   if (!keys.length)
     throw new Error(
       `No coach message variants for ${input.kind}.${input.mode}`,
     );
-  const params = mergedParams(input);
   const filledSlots = new Set(
     Object.entries(params)
       .filter(([, value]) => value !== undefined)
@@ -155,9 +166,31 @@ export function renderMessage(
   });
   return {
     key,
-    text: formatKey(input, key),
+    text: formatKey(input, key, params),
     history: { ...history, [group]: [...recent, key].slice(-2) },
   };
+}
+
+function missedForkPromotion(
+  input: RenderInput,
+): "q" | "r" | "b" | "n" | undefined {
+  const fact = input.fact;
+  if (
+    input.kind !== "missed-fork" ||
+    fact?.kind !== "missed-fork" ||
+    fact.betterMover?.type !== "p" ||
+    fact.betterMover.color !== input.kidColor
+  )
+    return;
+  const promotion = fact.betterMoveUci?.match(
+    /^[a-h][27][a-h][18]([qrbn])$/,
+  )?.[1];
+  return promotion === "q" ||
+    promotion === "r" ||
+    promotion === "b" ||
+    promotion === "n"
+    ? promotion
+    : undefined;
 }
 
 export function formatMessage(input: RenderInput & { key?: MessageKey }): {
@@ -191,8 +224,11 @@ function mergedParams(input: RenderInput): MessageParams {
   };
 }
 
-function formatKey(input: RenderInput, key: MessageKey): string {
-  const params = mergedParams(input);
+function formatKey(
+  input: RenderInput,
+  key: MessageKey,
+  params = mergedParams(input),
+): string {
   const localized = messagesFor(input.locale);
   return localized[key].replace(
     /\{(piece|attacker|betterPiece|target|mateIn)\}/g,

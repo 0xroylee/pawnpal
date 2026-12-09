@@ -1,3 +1,4 @@
+import { holdVoices, expectStableReviewVoice } from "./voice-support.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -361,58 +362,6 @@ test("phone nudge and reduced-motion scroll in WebKit", async ({ page }) => {
   await expect(page.locator(".pp-board")).toBeInViewport();
 });
 
-async function holdVoices(page: Page, atLoad: boolean) {
-  await page.addInitScript((atLoad) => {
-    const voiceWindow = window as unknown as {
-      __voiceListeners: Set<() => void>;
-      __releaseVoices: () => void;
-    };
-    let voices: { lang: string; localService: boolean }[] = [];
-    voiceWindow.__voiceListeners = new Set();
-    voiceWindow.__releaseVoices = () => {
-      voices = [{ lang: "en-US", localService: true }];
-      for (const listener of voiceWindow.__voiceListeners) listener();
-    };
-    Object.defineProperty(window, "SpeechSynthesisUtterance", {
-      value: class {
-        constructor(readonly text: string) {}
-      },
-    });
-    Object.defineProperty(window, "speechSynthesis", {
-      value: {
-        getVoices: () => voices,
-        cancel() {},
-        speak() {},
-        addEventListener(type: string, listener: () => void) {
-          if (type === "voiceschanged")
-            voiceWindow.__voiceListeners.add(listener);
-        },
-        removeEventListener(type: string, listener: () => void) {
-          if (type === "voiceschanged")
-            voiceWindow.__voiceListeners.delete(listener);
-        },
-      },
-    });
-    if (atLoad) voiceWindow.__releaseVoices();
-  }, atLoad);
-
-  return async () => {
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (window as unknown as { __voiceListeners: Set<() => void> })
-              .__voiceListeners.size,
-        ),
-      )
-      .toBeGreaterThan(0);
-    await page.evaluate(() =>
-      (window as unknown as { __releaseVoices: () => void }).__releaseVoices(),
-    );
-    await expect(page.locator(".pp-bubble__voice")).toBeVisible();
-  };
-}
-
 for (const arrival of ["at load", "in portrait", "in landscape"]) {
   isolatedTest(
     `phone review and landscape in WebKit (voices arrive ${arrival})`,
@@ -506,3 +455,14 @@ test("phone result remains usable after rotation in WebKit", async ({
     await expectNoSidewaysScroll(page);
   }
 });
+
+isolatedTest(
+  "tablet review stays still when voices arrive late",
+  async ({ page, ownServer }) => {
+    const release = await holdVoices(page, false);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await seedPhoneGame(page, true, ownServer);
+    await expectStableReviewVoice(page, release);
+  },
+);

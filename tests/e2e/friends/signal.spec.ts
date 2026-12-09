@@ -498,6 +498,7 @@ type SignalWindow = {
   clockRaw: () => number;
   clockTick: () => void;
   ticks: number;
+  manualTicks?: boolean;
   signalStarts: { at: number; tick: number }[];
   signalAnswers: { index: number; at: number }[];
   signalAborts: { index: number; at: number; tick: number }[];
@@ -582,12 +583,15 @@ async function browserGame(
           ...args: unknown[]
         ) => {
           if (timeout === 1000 && typeof handler === "function") {
-            const wrapped = (...a: unknown[]) => {
+            const run = (...a: unknown[]) => {
               w.ticks++;
               handler(...a);
             };
-            w.clockTick = () => wrapped(...args);
-            return interval(wrapped, timeout, ...args);
+            const automatic = (...a: unknown[]) => {
+              if (!w.manualTicks) run(...a);
+            };
+            w.clockTick = () => run(...args);
+            return interval(automatic, timeout, ...args);
           }
           return interval(handler, timeout, ...args);
         },
@@ -641,6 +645,13 @@ async function setPageClock(page: Page, value: number) {
     w.clockTick();
     return counts;
   }, value);
+}
+async function manualTicks(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const w = window as unknown as SignalWindow;
+    w.manualTicks = true;
+    return w.ticks;
+  });
 }
 async function freezePageClock(page: Page): Promise<number> {
   return page.evaluate(() => {
@@ -773,21 +784,40 @@ test("phone reports after its first frame and at the specified cadence", async (
           { timeout: 15000 },
         )
         .toBeGreaterThanOrEqual(1);
+      let lastTick = await manualTicks(page);
       for (let i = 1; i <= 2; i++) {
         const base = 100000 + 5000 * i;
         const before = await setPageClock(page, base - 1);
         await nextFrame(page, before.frames);
-        await expect
-          .poll(() =>
-            page.evaluate(() => (window as unknown as SignalWindow).ticks),
-          )
-          .toBeGreaterThanOrEqual(before.ticks + 2);
+        await setPageClock(page, base - 1);
+        await painted(page);
         expect(
-          await page.evaluate(
-            () => (window as unknown as SignalWindow).signalStarts.length,
-          ),
-        ).toBe(i);
+          await page.evaluate(() => {
+            const w = window as unknown as SignalWindow;
+            return { starts: w.signalStarts.length, ticks: w.ticks };
+          }),
+        ).toEqual({ starts: i, ticks: lastTick + 2 });
+        const crossingTick = lastTick + 3;
         await setPageClock(page, base);
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                () => (window as unknown as SignalWindow).signalStarts.length,
+              ),
+            { timeout: 5000 },
+          )
+          .toBe(i + 1);
+        expect(
+          await page.evaluate((index) => {
+            const w = window as unknown as SignalWindow;
+            return { start: w.signalStarts[index], ticks: w.ticks };
+          }, i),
+        ).toEqual({
+          start: { at: base, tick: crossingTick },
+          ticks: crossingTick,
+        });
+        lastTick = crossingTick;
         await expect
           .poll(
             () =>
@@ -1161,20 +1191,23 @@ test("a held report retires on the first tick at its 5 s deadline", async ({
           () => (window as unknown as SignalWindow).signalStarts[0]!.at,
         ),
       ).toBe(100000);
-      const before = await setPageClock(page, 100000 + 4999);
-      await expect
-        .poll(
-          () => page.evaluate(() => (window as unknown as SignalWindow).ticks),
-          { timeout: 15000 },
-        )
-        .toBeGreaterThanOrEqual(before.ticks + 2);
-      const pending = await page.evaluate(() => {
-        const w = window as unknown as SignalWindow;
-        return { aborts: w.signalAborts.length, starts: w.signalStarts.length };
-      });
-      expect(pending.aborts).toBe(0);
-      expect(pending.starts).toBe(1);
-      await setPageClock(page, 100000 + 5000);
+      const initialTick = await manualTicks(page);
+      await setPageClock(page, 104999);
+      await painted(page);
+      await setPageClock(page, 104999);
+      await painted(page);
+      expect(
+        await page.evaluate(() => {
+          const w = window as unknown as SignalWindow;
+          return {
+            aborts: w.signalAborts.length,
+            starts: w.signalStarts.length,
+            ticks: w.ticks,
+          };
+        }),
+      ).toEqual({ aborts: 0, starts: 1, ticks: initialTick + 2 });
+      const crossingTick = initialTick + 3;
+      await setPageClock(page, 105000);
       await expect
         .poll(
           () =>
@@ -1184,11 +1217,21 @@ test("a held report retires on the first tick at its 5 s deadline", async ({
           { timeout: 5000 },
         )
         .toBe(1);
-      const abort = await page.evaluate(
-        () => (window as unknown as SignalWindow).signalAborts[0]!,
-      );
-      expect(abort.index).toBe(0);
-      expect(abort.at).toBe(100000 + 5000);
+      expect(
+        await page.evaluate(() => {
+          const w = window as unknown as SignalWindow;
+          return {
+            abort: w.signalAborts[0],
+            starts: w.signalStarts.length,
+            ticks: w.ticks,
+          };
+        }),
+      ).toEqual({
+        abort: { index: 0, at: 105000, tick: crossingTick },
+        starts: 1,
+        ticks: crossingTick,
+      });
+      await setPageClock(page, 105000);
       await expect
         .poll(
           () =>
@@ -1198,10 +1241,15 @@ test("a held report retires on the first tick at its 5 s deadline", async ({
           { timeout: 5000 },
         )
         .toBe(2);
-      const retry = await page.evaluate(
-        () => (window as unknown as SignalWindow).signalStarts[1]!,
-      );
-      expect(retry.tick - abort.tick).toBe(1);
+      expect(
+        await page.evaluate(() => {
+          const w = window as unknown as SignalWindow;
+          return { retry: w.signalStarts[1], ticks: w.ticks };
+        }),
+      ).toEqual({
+        retry: { at: 105000, tick: crossingTick + 1 },
+        ticks: crossingTick + 1,
+      });
     } finally {
       release();
       await phones.close();
