@@ -2594,5 +2594,330 @@
         }
       }
     }
+  },
+  {
+    "id": "promotion-fork-queen",
+    "fen": "4k3/6Pr/8/8/8/8/8/K7 w - - 1 2",
+    "move": "a1b1",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["missed-fork"],
+      "mirroredKinds": ["missed-fork"]
+    },
+    "note": "The promoted queen checks the king and attacks the rook. Regression for #77.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "g7g8q",
+            "san": "g8=Q+",
+            "cp": 599,
+            "pv": ["g7g8q", "e8d7", "g8h7", "d7d6", "h7e4", "d6c5"],
+            "depth": 14
+          },
+          {
+            "uci": "g7g8r",
+            "san": "g8=R+",
+            "cp": -5,
+            "pv": [
+              "g7g8r",
+              "e8f7",
+              "g8d8",
+              "f7e7",
+              "d8a8",
+              "h7h6",
+              "a8a7",
+              "e7d8"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g7g8b",
+            "san": "g8=B",
+            "cp": -10,
+            "pv": ["g7g8b", "h7a7", "a1b1", "a7b7", "b1a1"],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "h7g7",
+            "san": "Rxg7",
+            "cp": 484,
+            "pv": [
+              "h7g7",
+              "b1c2",
+              "g7c7",
+              "c2b3",
+              "e8f7",
+              "b3a2",
+              "c7a7",
+              "a2b3"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "e8f7",
+            "san": "Kf7",
+            "cp": 474,
+            "pv": ["e8f7", "b1c2", "h7h2", "c2b3", "h2h3", "b3c4"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "g2g1q",
+            "san": "g1=Q+",
+            "cp": 607,
+            "pv": [
+              "g2g1q",
+              "e1e2",
+              "g1h2",
+              "e2e3",
+              "h2g2",
+              "e3d4",
+              "a8b7",
+              "d4c5"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g2g1r",
+            "san": "g1=R+",
+            "cp": 0,
+            "pv": ["g2g1r", "e1d2", "g1a1", "h2h8", "a8b7", "d2c2", "a1a4"],
+            "depth": 14
+          },
+          {
+            "uci": "g2g1b",
+            "san": "g1=B",
+            "cp": -8,
+            "pv": ["g2g1b", "h2h4", "a8a7", "e1f1"],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "h2g2",
+            "san": "Rxg2",
+            "cp": 507,
+            "pv": ["h2g2", "b8c7", "g2g8", "c7b6"],
+            "depth": 12
+          },
+          {
+            "uci": "e1f2",
+            "san": "Kf2",
+            "cp": 493,
+            "pv": ["e1f2", "g2g1b", "f2g1", "b8c7", "g1f1", "c7d7", "f1e2"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "promotion-fork-knight",
+    "fen": "8/4k1P1/7q/8/8/4b3/PP6/K7 w - - 0 1",
+    "move": "a2a3",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["missed-fork"],
+      "mirroredKinds": ["missed-fork"]
+    },
+    "note": "A knight underpromotion checks the king and forks the queen. Regression for #77.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "g7g8n",
+            "san": "g8=N+",
+            "cp": 1,
+            "pv": [
+              "g7g8n",
+              "e7d7",
+              "g8h6",
+              "e3h6",
+              "a1b1",
+              "d7c6",
+              "b1c2",
+              "h6e3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "a2a4",
+            "san": "a4",
+            "cp": -1189,
+            "pv": [
+              "a2a4",
+              "h6g7",
+              "a1a2",
+              "g7g2",
+              "a2b3",
+              "e7e6",
+              "b3c3",
+              "g2d2"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "a2a3",
+            "san": "a3",
+            "cp": -1216,
+            "pv": [
+              "a2a3",
+              "h6g7",
+              "a1a2",
+              "g7d4",
+              "a2b3",
+              "e7e6",
+              "a3a4",
+              "d4d2"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "h6g7",
+            "san": "Qxg7",
+            "cp": 1118,
+            "pv": [
+              "h6g7",
+              "a1b1",
+              "g7h7",
+              "b1a1",
+              "h7h1",
+              "a1a2",
+              "e7d6",
+              "a2b3"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "h6e6",
+            "san": "Qe6",
+            "cp": 1070,
+            "pv": [
+              "h6e6",
+              "a1b1",
+              "e6g6",
+              "b1a2",
+              "g6g7",
+              "a2b3",
+              "e7d6",
+              "b3c2"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "g2g1n",
+            "san": "g1=N+",
+            "cp": 1,
+            "pv": [
+              "g2g1n",
+              "e2d2",
+              "g1h3",
+              "e6h3",
+              "a8b8",
+              "h3e6",
+              "a7a5",
+              "d2c2"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "a7a5",
+            "san": "a5",
+            "cp": -1130,
+            "pv": [
+              "a7a5",
+              "h3g2",
+              "a5a4",
+              "e2e3",
+              "a4a3",
+              "e6d5",
+              "a8a7",
+              "g2g7"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "a7a6",
+            "san": "a6",
+            "cp": -1133,
+            "pv": [
+              "a7a6",
+              "h3g2",
+              "a8b8",
+              "g2h2",
+              "b8a7",
+              "e2d3",
+              "a7b6",
+              "h2d6"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "h3g2",
+            "san": "Qxg2",
+            "cp": 1080,
+            "pv": [
+              "h3g2",
+              "a8b8",
+              "e2d3",
+              "b8a7",
+              "g2f2",
+              "a7a8",
+              "f2d4",
+              "a6a5"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "e2f2",
+            "san": "Kf2",
+            "cp": 1012,
+            "pv": [
+              "e2f2",
+              "g2g1q",
+              "f2g1",
+              "a8a7",
+              "g1f2",
+              "a7b6",
+              "h3g3",
+              "b6a7"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
   }
 ]

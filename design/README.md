@@ -41,7 +41,7 @@ Key rules:
 - **Shape before color:** solid vs dashed arrows, dot vs ring, a "!" badge, and an icon plus a word on every grade.
 - **Kid sizes:** 72px buttons (60px secondary), 18px minimum text, 24px coach text, board 600px target (75px squares) and 512px minimum.
 - **Two age bands:** the default is 6–8. Profiles aged 9+ get `data-band="older"`, with one step smaller text and buttons, coordinates on, and read-aloud off by default.
-- **Parent area looks different:** system font, grey, dense, behind a PIN.
+- **Grown-up settings use the terminal:** optional coach rephrasing, Wi-Fi access, and data management follow spec 15. The app has no parent screen or PIN.
 - **Pieces:** horsey by default. Our Pip-style Friendly set and classic cburnett are options. Open `kit.html?pieces=pawnpal` or `?pieces=cburnett` to see the kit with them.
 
 ## Changes in the Duolingo-style refresh (November 2026)

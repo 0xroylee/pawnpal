@@ -57,3 +57,7 @@ After each game, Pip walks the kid through up to five key moments in under a min
 ## Open questions
 
 - Whether to read the whole review aloud automatically or one moment at a time (spec 10). Leaning towards one moment at a time.
+
+## Voice readiness layout
+
+In English review screens that support a voice toggle, reserve its text space before voices finish loading. Late voice availability must not move the message or Previous/Next controls. The unavailable control is absent from keyboard navigation. Chinese and voice-free friend review do not reserve this space.

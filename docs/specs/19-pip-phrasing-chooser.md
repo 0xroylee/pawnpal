@@ -106,22 +106,19 @@ Write the failing Playwright observations first. Build the production app and ru
 
 Run `bun run typecheck`, `bun run lint`, `bun run test`, and `bun run build && bun run e2e`. Review the diff against `REVIEW.md`.
 
+## Promotion-fork correction (#77)
+
+Visible missed-fork messages distinguish the moving pawn from the promoted piece using the engine-confirmed promotion UCI. Explain, late, and praise slots name the resulting piece. Promotion reveals use four approved `coach.missed-fork.promotionReveal` variants; the moving-piece slot remains the pawn. Nudges and tier-2 hints use their existing generic fork variant so they do not disclose the promotion. Ordinary forks retain their existing routing. `formatMessage`, frozen English reference lines, and LLM request inputs remain unchanged.
+
+Recorded queen and knight underpromotion regressions cover full Show me and review messages in both languages, including all four queen reveal choices. The wording and substitutions were approved by the owner on 2026-12-09. The correction changes no detector or fact shape.
+
 ## Follow-ups
 
-**Spec 20: learned weights — open questions**
+[Spec 20](20-learned-chooser-weights.md) proposes beginner self-play coverage, game-disjoint labels and histories, separate judge calibration and sealed gold, reproducible manifests, reachable held-out preference samples, level discriminators, and a combined locale size rule. It defines missing and stale artifact fallback against V rotation.
 
-- How will levels 1–2 get training examples when the current position filter begins at 600 (`training/lib/positions.ts:62`)? How are levels and chooser histories labelled and split by source game?
-- What separate judge-calibration and sealed gold sets, reproducible manifest fields and path normalization will prevent tuning on the release holdout?
-- What held-out reachable replay population, legal slots and independent histories define G2, and how are differing pairs sampled? How will level tests find a reachable discriminator with the other inputs held fixed?
-- What file-level size rule chooses the result when two locales fit separately but not together? How are stale or invalid entries handled and measured against rotation?
+[Spec 21](21-llm-retirement.md) proposes the evidence and owner decision for retirement, pausing new fine-tuning, independent composite-reference checks, maintainer-only teacher clients, legacy command and settings compatibility, and replacements for endpoint-dependent Chinese and migration tests. It also requires an audit of complete legacy messages before unfreezing references.
 
-**Spec 21: LLM retirement — open questions**
-
-- Should the fine-tune continue, and how does that decision relate to learned weights and retirement?
-- Should stage 02 reproduce the composite Show me and review references, and how should an independent check derive those inputs?
-- What measurements and owner decision justify retirement after V ships? Where would the stage 03 maintainer client and request type live if runtime LLM code goes away (`training/stages/03-teacher.ts:3`)?
-- What replaces the endpoint-dependent checks (`tests/e2e/locale.spec.ts:584`, `tests/e2e/locale.spec.ts:604`, `tests/e2e/migration.spec.ts:187`) while preserving Chinese safety and migration coverage?
-- How should existing unsupported wording be reviewed: threat, allowed-fork and allowed-mate reveals; generic reveal; escape lines for non-missed kinds; missed-capture's safe capture; allowed-mate and noFact nudges? The probe notes that a best move alone does not establish safety or protection (`src/web/i18n/en.json:91`, `src/web/i18n/en.json:94`, `src/web/i18n/en.json:118`, `src/web/i18n/en.json:123`, `src/web/i18n/en.json:142`, `src/web/i18n/en.json:155`, `src/web/i18n/en.json:178`, `src/web/i18n/en.json:180`, `src/web/i18n/en.json:193`). Non-reference lines may be revised in V with owner review; frozen `.1` reference lines remain unchanged.
+Both documents are proposed designs awaiting implementation authorization. Neither changes the current runtime LLM path or delays the 0.1.0 release.
 
 ## Open questions
 

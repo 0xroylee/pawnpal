@@ -92,7 +92,6 @@
   .frame.desk { width: 1280px; height: 800px; zoom: 0.62; }
   .frame.tab-p { width: 768px; height: 1024px; zoom: 0.62; }
   .frame.small { width: 420px; height: 640px; zoom: 0.62; }
-  .frame.pp-parent { background: #f6f7f9; }
   .frames { display: flex; flex-wrap: wrap; gap: 32px; align-items: start; }
 
   /* Shipped kid screens: the layout rules from src/web/styles/app.css, scoped to a frame.
@@ -164,7 +163,7 @@
   .frame .pp-result .pp-rewards__new li { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: var(--pp-text-sm); line-height: var(--pp-leading-tight); overflow-wrap: anywhere; } /* two or more badges; one badge gets a sun-soft row */
   .frame .pp-result .pp-rewards__new .pp-badge__medal { width: 56px; height: 56px; }
 
-  /* Earlier screen layouts (review, PIN, parent area) */
+  /* Earlier review screen layout */
   .topbar { display: flex; align-items: center; gap: 12px; height: 80px; padding: 0 24px; }
   .topbar .title { flex: 1; text-align: center; font-weight: 900; font-size: 20px; }
   .scr-review { display: grid; grid-template-columns: 1fr 420px; gap: 32px; padding: 0 32px 24px; height: calc(100% - 80px); }
@@ -172,10 +171,6 @@
   .scr-review .side { display: flex; flex-direction: column; gap: 18px; padding-top: 40px; }
   .scr-review .legend { display: flex; gap: 18px; font-size: 15px; font-weight: 700; color: var(--pp-ink-2); }
   .scr-review .legend i { display: inline-block; width: 22px; height: 6px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
-  .scr-pin { display: grid; justify-items: center; align-content: center; gap: 28px; height: 100%; }
-  .scr-parent { display: grid; grid-template-rows: auto 1fr; height: 100%; }
-  .scr-parent header { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px 0; }
-  .scr-parent main { padding: 20px 28px; display: grid; gap: 4px; align-content: start; max-width: 760px; }
   .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: #dafbe1; color: #1a7f37; font-size: 13px; font-weight: 600; }
   .status-pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #1a7f37; }
   select.pp-input { padding-right: 32px; }
@@ -233,7 +228,7 @@
 <!-- ─────────────────────────────────────────────────────────── -->
 <section id="type">
   <h2><small>03</small>Type</h2>
-  <p class="lead">Nunito (variable, OFL) everywhere a kid looks: rounded, open, friendly, with a large x-height. Body weight is 600 because 400 reads thin on tablets. The parent area uses the system font on purpose, so it looks like "settings", not "game".</p>
+  <p class="lead">Nunito (variable, OFL) everywhere a kid looks: rounded, open, friendly, with a large x-height. Body weight is 600 because 400 reads thin on tablets. Grown-ups configure optional settings in the terminal (spec 15).</p>
   <p class="note" style="margin:-12px 0 20px">Sizes shown are the <b>younger band (6–8)</b>. Profiles aged 9+ get <code>data-band="older"</code>: text one step smaller (body 18, coach 21), buttons 60px, board coordinates on, read-aloud off by default. Older kids call big-kid-sized UI "for babies" (NN/g).</p>
   <div class="specimen">
     <div class="type-row"><code>3xl · 52 / 900</code><span style="font-size:52px;font-weight:900;line-height:1.1">You won!</span></div>
@@ -242,7 +237,7 @@
     <div class="type-row"><code>lg · 24 / 700 · coach</code><span style="font-size:24px;font-weight:700">Uh-oh! Is your knight safe there? Look at who can reach it.</span></div>
     <div class="type-row"><code>md · 20 / 600 · body</code><span style="font-size:20px">Clever Fox likes to grab pieces. Watch your knights!</span></div>
     <div class="type-row"><code>sm · 18 / 700 · label</code><span style="font-size:18px;font-weight:700">Moment 2 of 4 · Level 4</span></div>
-    <div class="type-row" style="border:0"><code>parent · system 15 / 400</code><span style="font:15px var(--pp-font-parent)">Coach brain: Ollama · qwen3:4b · answered in 1.2 s</span></div>
+    <div class="type-row" style="border:0"><code>terminal · system 15 / 400</code><span style="font:15px var(--pp-font-parent)">Coach brain: Ollama · qwen3:4b · answered in 1.2 s</span></div>
   </div>
 </section>
 
@@ -261,7 +256,7 @@
     <div class="token-box" style="border-radius:16px">stroke · 2px · cards</div>
     <div class="token-box" style="border-radius:16px;outline:0;box-shadow:inset 0 0 0 3px var(--pp-blue),0 4px 0 var(--pp-blue-edge);background:var(--pp-blue-soft)">selected · 3px line</div>
     <div class="token-box" style="border-radius:16px;outline:0;box-shadow:var(--pp-shadow-board);background:var(--pp-board-light)">shadow-board · 6px edge</div>
-    <div class="token-box" style="border-radius:16px;height:auto;padding:14px;text-align:center">tap-kid 72 · tap-kid-2 60<br>tap-min 44 (parent)</div>
+    <div class="token-box" style="border-radius:16px;height:auto;padding:14px;text-align:center">tap-kid 72 · tap-kid-2 60<br>tap-min 44 (compact controls)</div>
     <div class="token-box" style="border-radius:16px;height:auto;padding:14px;text-align:center">board 512 min<br>600 target (75px squares)</div>
   </div>
   <p class="note" style="margin-top:16px">Space scale: 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 · 64.</p>
@@ -378,7 +373,7 @@
     <span class="pp-grade pp-grade--oops"><span class="pp-grade__icon">?</span>Oops</span>
     <span class="pp-grade pp-grade--bigoops"><span class="pp-grade__icon">!!</span>Big oops</span>
   </div>
-  <p class="note">Kid words, not chess symbols. "Inaccuracy" is never shown to kids; it only appears in the parent's game export.</p>
+  <p class="note">Kid words, not chess symbols. "Inaccuracy" is never shown as a kid-facing grade.</p>
 
   <h3 class="kit-sub">Player bar</h3>
   <div id="pattern-player" class="grid g2">
@@ -436,30 +431,17 @@
     </div>
   </div>
 
-  <h3 class="kit-sub">Parent area controls (plain on purpose)</h3>
-  <div id="pattern-parent"><div class="pp-parent" style="border-radius:16px;padding:20px 24px;display:grid;grid-template-columns:1fr 1fr;gap:28px">
-    <div>
-      <div class="pp-field"><label>Model</label><select class="pp-input"><option>qwen3:4b (suggested for 16 GB)</option></select></div>
-      <div class="pp-row"><div><h3>Read messages aloud</h3><div class="muted">Kids can still mute it.</div></div><button class="pp-switch" role="switch" aria-checked="true" aria-label="Read aloud"></button></div>
-      <div class="pp-row"><div><h3>Offer "Try again"</h3><div class="muted">After mistakes and blunders.</div></div><button class="pp-switch" role="switch" aria-checked="false" aria-label="Offer Try again"></button></div>
-    </div>
-    <div style="display:grid;justify-items:center;gap:16px">
-      <div class="pp-pindots"><i class="on"></i><i class="on"></i><i></i><i></i></div>
-      <div class="pp-pinpad"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button><span></span><button>0</button><button aria-label="Delete">⌫</button></div>
-    </div>
-  </div></div>
 </section>
 
 <!-- ─────────────────────────────────────────────────────────── -->
 <section id="screens">
   <h2><small>08</small>Screens</h2>
-  <p class="lead">Built from the components above at real size, shown scaled down. Desktop frames are 1280×800; the tablet frame is 768×1024. Who's playing?, Setup, Game and End of game show the shipped kid screens with the app's markup and class names. The layout rules they need are copied from <code>src/web/styles/app.css</code> into this page. Review, PIN and Parent area still show the 0.1 layouts with the new look.</p>
+  <p class="lead">Built from the components above at real size, shown scaled down. Desktop frames are 1280×800; the tablet frame is 768×1024. Who's playing?, Setup, Game and End of game show the shipped kid screens with the app's markup and class names. The layout rules they need are copied from <code>src/web/styles/app.css</code> into this page. Review retains an earlier layout specimen. Grown-up settings use terminal commands, not a separate app screen.</p>
   <div class="frames">
 
-    <figure class="frame-wrap"><figcaption>Who's playing? <span>first screen; parent settings sit behind the gear</span></figcaption>
+    <figure class="frame-wrap"><figcaption>Who's playing? <span>first screen; settings use terminal commands</span></figcaption>
       <div class="frame desk">
         <div class="pp-app pp-hero pp-picker">
-          <button class="pp-iconbtn pp-hero__corner" aria-label="Parent settings"><i data-icon="settings"></i></button>
           <img class="pp-hero__pip" src="assets/pip/pip-happy.svg" alt="">
           <h1>Who's playing?</h1>
           <div class="pp-picker__tiles">
@@ -574,30 +556,12 @@
         </div>
       </div></figure>
 
-    <figure class="frame-wrap"><figcaption>Grown-ups only <span>PIN</span></figcaption>
-      <div class="frame small pp-parent">
-        <div class="scr-pin">
-          <div style="text-align:center"><h3 style="font-size:22px">Grown-ups only</h3><div class="muted">Enter your 4-digit PIN</div></div>
-          <div class="pp-pindots"><i class="on"></i><i class="on"></i><i></i><i></i></div>
-          <div class="pp-pinpad"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button><span></span><button>0</button><button aria-label="Delete">⌫</button></div>
-          <button class="btn-plain">Cancel</button>
-        </div>
-      </div></figure>
-
-    <figure class="frame-wrap"><figcaption>Parent area <span>coach brain</span></figcaption>
-      <div class="frame desk pp-parent">
-        <div class="scr-parent">
-          <header><h3 style="font-size:22px">pawnpal settings</h3><button class="btn-plain">Done</button></header>
-          <main>
-            <div class="pp-tabs" role="tablist"><button role="tab" aria-selected="false">Players</button><button role="tab" aria-selected="true">Coach brain</button><button role="tab" aria-selected="false">Devices</button><button role="tab" aria-selected="false">Data</button><button role="tab" aria-selected="false">PIN</button></div>
-            <div class="pp-row"><div><h3>Use a local AI model</h3><div class="muted">Makes Pip's messages friendlier. pawnpal works fine without it.</div></div><button class="pp-switch" role="switch" aria-checked="true" aria-label="Use a local AI model"></button></div>
-            <div class="pp-row"><div><h3>Ollama</h3><div class="muted">http://127.0.0.1:11434/v1</div></div><span class="status-pill">Connected</span></div>
-            <div class="pp-row" style="display:grid;grid-template-columns:1fr auto;align-items:end"><div class="pp-field"><label>Model</label><select class="pp-input"><option>qwen3:14b — suggested for this computer (48 GB)</option></select></div><button class="btn-plain" style="height:44px">Test</button></div>
-            <div class="pp-row"><div><h3>Last test</h3><div class="muted">"Oh no, your knight can be captured by the queen now!" · 1.2 s</div></div><span class="status-pill">Passed</span></div>
-            <div class="pp-row" style="border:0"><div><h3>Use another server</h3><div class="muted">LM Studio, llama.cpp or a cloud service with an API key.</div></div><button class="btn-plain">Set up…</button></div>
-          </main>
-        </div>
-      </div></figure>
+    <figure class="frame-wrap"><figcaption>Grown-up settings <span>terminal commands</span></figcaption>
+      <div class="pp-card" style="padding:24px">
+        <p>Configure optional model rephrasing with <code>npx pawnpal coach</code>.</p>
+        <p>Manage Wi-Fi play with <code>npx pawnpal wifi</code>. Kids stay in the game screens.</p>
+      </div>
+    </figure>
 
   </div>
 </section>
@@ -643,7 +607,7 @@
   <h2><small>11</small>Accessibility and kid-proofing</h2>
   <div class="grid g2">
     <ul class="checks">
-      <li><i data-icon="check"></i>Kid buttons 72px (secondary 60px); parent controls ≥ 44px. Board squares ≥ 64px, 75px target.</li>
+      <li><i data-icon="check"></i>Kid buttons 72px (secondary 60px); compact controls ≥ 44px. Board squares ≥ 64px, 75px target.</li>
       <li><i data-icon="check"></i>Text ≥ 18px in kid screens; coach text 24px.</li>
       <li><i data-icon="check"></i>Kid buttons stay ≥ 32px above the bottom edge (accidental taps), and destructive "Give up" lives in the top bar behind a confirm.</li>
       <li><i data-icon="check"></i>Body text contrast ≥ 4.5:1 (checked by <code>scripts/check-contrast.mjs</code>).</li>
@@ -655,7 +619,7 @@
       <li><i data-icon="check"></i>Coach messages and opponent moves go to an <code>aria-live</code> region.</li>
       <li><i data-icon="check"></i>Every control except the board works with the keyboard (react-chessboard's own keyboard support is weak).</li>
       <li><i data-icon="check"></i>No time pressure: no clock, nudges never auto-close. Works fully with the sound off.</li>
-      <li><i data-icon="check"></i>No free text for kids; grown-up actions sit behind the PIN.</li>
+      <li><i data-icon="check"></i>No free text for kids; grown-up settings use terminal commands.</li>
       <li><i data-icon="check"></i><code>touch-action: none</code> on the board so dragging doesn't scroll the page.</li>
     </ul>
   </div>
@@ -677,7 +641,7 @@
     <tr><td>Kid apps simplify move labels (ChessKid merges categories; Duolingo uses 3)</td><td>Four kid words: Great · Good · Oops · Big oops</td><td><a href="https://www.chesskid.com/learn/articles/turn-every-game-into-a-learning-adventure-with-game-review">ChessKid</a>, <a href="https://blog.duolingo.com/chess-game-review/">Duolingo</a></td></tr>
     <tr><td>Lichess hints: first circle the piece, then draw the arrow</td><td>Hint tiers: piece → idea → arrow (spec 04)</td><td><a href="https://github.com/lichess-org/lila/blob/master/ui/analyse/src/practice/practiceCtrl.ts">lila source</a></td></tr>
     <tr><td>Red/green highlights fail color-blind players (open Lichess complaint); WCAG 1.4.1</td><td>Solid vs dashed arrows, halo, "!" badge, icons on grades</td><td><a href="https://github.com/lichess-org/lila/issues/10410">lila #10410</a>, <a href="https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html">WCAG</a></td></tr>
-    <tr><td>Kids can't tell ads from content; variable rewards and nudges harm wellbeing</td><td>No ads, no spin-wheels, no streak pressure; parent link stays small</td><td><a href="https://www.nngroup.com/articles/childrens-websites-usability-issues/">NN/g</a>, <a href="https://ico.org.uk/for-organisations/guide-to-data-protection/ico-codes-of-practice/age-appropriate-design-a-code-of-practice-for-online-services/13-nudge-techniques">ICO Children's Code</a></td></tr>
+    <tr><td>Kids can't tell ads from content; variable rewards and nudges harm wellbeing</td><td>No ads, no spin-wheels, no streak pressure; grown-up settings use the terminal</td><td><a href="https://www.nngroup.com/articles/childrens-websites-usability-issues/">NN/g</a>, <a href="https://ico.org.uk/for-organisations/guide-to-data-protection/ico-codes-of-practice/age-appropriate-design-a-code-of-practice-for-online-services/13-nudge-techniques">ICO Children's Code</a></td></tr>
     <tr><td>Kids accidentally hit buttons at the bottom edge</td><td>Kid buttons stay ≥ 32px above the bottom; Give up in the top bar</td><td><a href="https://www.smashingmagazine.com/2024/02/practical-guide-design-children/">Smashing</a></td></tr>
   </table>
 </section>

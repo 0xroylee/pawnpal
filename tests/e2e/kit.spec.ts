@@ -360,3 +360,18 @@ test("foundation gutters stay fixed and catalog fits", async ({ page }) => {
     );
   }
 });
+
+test("the design kit shows terminal settings instead of removed PIN screens", async ({
+  page,
+}) => {
+  await page.goto(url);
+  await expect(page.locator("#screens")).toBeVisible();
+  await expect(
+    page.locator(".scr-pin, .scr-parent, #pattern-parent"),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Parent settings" }),
+  ).toHaveCount(0);
+  await expect(page.locator("#screens")).toContainText("npx pawnpal coach");
+  await expect(page.locator("#screens .pp-board")).toHaveCount(3);
+});
