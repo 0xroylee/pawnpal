@@ -2,7 +2,7 @@
 
 **Depends on:** 04, 17
 
-**Status:** design only. The owner set the direction on 2026-12-08 in #69 and narrowed it in #70. Nothing is built until the owner says go.
+**Status:** Unit V is built.
 
 ## Goal
 

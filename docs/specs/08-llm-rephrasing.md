@@ -2,7 +2,7 @@
 
 **Depends on:** 04
 
-**Status:** When spec 19 unit V lands, the request's `templateText` will use the fixed English `.1` reference of each message part, with today's keys, routing, parameters and composition. Each part is a line today's picker can produce. An all-`.1` Show me composite is a possible legacy payload: seed `0` with neither group picked before gives `.1 + .1`; seed `0.75` gives `.2 + .2` (`src/web/coach/coachState.ts:154`, `src/web/coach/coachState.ts:162`, `src/web/game/useCoach.ts:33`, `src/web/coach/templates.ts:216`, `src/web/coach/templates.ts:220`). Review already uses seed `0` with empty history (`src/web/screens/ReviewScreen.tsx:60`, `src/web/screens/ReviewScreen.tsx:70`, `src/web/coach/templates.ts:156`, `src/web/coach/templates.ts:160`). Retiring this path is a planned follow-up (spec 21); nothing changes now.
+**Status:** Spec 19 unit V sends the fixed English `.1` reference for each message part. Retiring this path remains a follow-up (spec 21).
 
 ## Goal
 
@@ -23,6 +23,7 @@ When a parent connects an LLM, Pip's messages sound warmer and more varied, but 
 **Endpoint: `POST /api/coach/rephrase`**
 - Request: `{ fact: CoachFact, mode: 'nudge'|'explain'|'reveal'|'praise'|'hint', templateText, kidAge?, language: 'en' }`
 - Response: `{ text, source: 'llm' | 'template', reason? }`
+- The app's `templateText` is the English `.1` reference rendered by `formatMessage` with legacy routing and original parameters. Show me joins the late and reveal references; review joins the explanation and applicable reveal references (spec 19).
 
 **Prompt**
 - **System:** "You are Pip, a friendly chess coach talking to a child aged {age or 'about 8'}. Rewrite the coach note for the child in at most two short sentences. Use only the facts given. Never mention a move, square or piece that isn't in the facts. No numbers, no evaluations, no notation unless it's listed in the facts. {mode rule}"
@@ -44,7 +45,7 @@ When a parent connects an LLM, Pip's messages sound warmer and more varied, but 
 **Privacy.** The model writes "you". Profiles have no name or age (spec 15), so the app request carries only the fact, the mode, the template text, the kid's color and the language. The app omits `kidAge`, so its prompt reads "about 8". The route still accepts it; the unchanged CLI test example sends `kidAge: 8`, so its prompt reads "8".
 
 **Coach bubble behavior**
-- In English, shows "Pip is thinking…" for up to `timeoutMs`, then the final text. Speech (spec 10) starts only once the final text is set. In Simplified Chinese the template shows without a model call or speech (spec 17).
+- In English, shows "Pip is thinking…" for up to `timeoutMs`, then the final text. A successful model reply shows its text; a template-source response keeps its source and reason while displaying the chooser text. Client timeout and network failure also display the chooser text. Speech (spec 10) starts only once the final text is set. In Simplified Chinese the template shows without a model call or speech (spec 17).
 - **Circuit breaker:** after 3 failures in a row (timeout, HTTP error, network error or an unreadable response, `bad-response`), the LLM is paused. A reply the validator rejects gives the built-in wording but does not count toward the three, and resets a streak below 3. The server logs one line, "The coach brain was too slow, so Pip is using built-in messages.", once per server process when the count reaches 3. A request that enters after the trip gets the built-in wording and makes no model call; a call admitted before the trip finishes as specified in spec 15. Only a server restart ends the pause; saving settings (`pawnpal coach --model`), `pawnpal coach --off`, `pawnpal reset --yes`, a status refresh and a valid `POST /api/coach/rephrase` do not. Status reports enabled and paused plus the timeout, never the count. The web app fetches status on page load and when returning to the picker and sends a rephrase request only while its cached status says enabled and not paused (spec 15, B1).
 - In English the review (spec 07) rewords each moment only when that moment is opened. In Simplified Chinese it shows the template (spec 17).
 

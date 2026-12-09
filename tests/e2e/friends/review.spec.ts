@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Request } from "@playwright/test";
+import { loadDetectorFixture, recordingFor } from "../replay.js";
+import { recordedAnalysis, reviewLines } from "../coach-review-support.js";
 import { playMove } from "../helpers.js";
 import {
   advanceClock,
@@ -381,3 +384,123 @@ for (const ending of ["timeout", "resign"] as const) {
     });
   });
 }
+
+test("friend review keeps recorded choices stable and private", async ({
+  browser,
+}) => {
+  const fixture = JSON.parse(
+    readFileSync(
+      new URL(
+        "../../fixtures/coach/chooser-friend-review.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  ) as { moves: string[]; fixtureIds: string[] };
+  const positions = fixture.fixtureIds.flatMap(
+    (id) => recordingFor(loadDetectorFixture(id)).positions,
+  );
+  const analyses = [0, 1, 2].map((index) => {
+    const before = positions[index * 2]!;
+    const after = positions[index * 2 + 1]!;
+    return recordedAnalysis(
+      before.fen,
+      fixture.moves[index * 2]!,
+      "w",
+      index * 2 + 1,
+      before.lines,
+      after.lines,
+    );
+  });
+  expect(analyses.slice(1).map((analysis) => analysis.grade)).toEqual([
+    "blunder",
+    "blunder",
+  ]);
+  const first = reviewLines(analyses[1]!, "w");
+  const second = reviewLines(analyses[2]!, "w");
+  expect(first.explain.key).toBe("coach.hanging-piece.explain.4");
+  expect(second.explain.key).toBe("coach.hanging-piece.explain.2");
+  await withPrivateServer(async (url) => {
+    const phones = await twoPhones(browser, url, { width: 390, height: 844 });
+    const requests: Request[] = [];
+    phones.host.on("request", (request) => requests.push(request));
+    phones.guest.on("request", (request) => requests.push(request));
+    try {
+      const host = await createInvite(phones.host.request);
+      const guest = await joinInvite(phones.guest.request, host.code);
+      for (const [index, uci] of fixture.moves.entries()) {
+        await move(
+          index % 2 === 0 ? phones.host.request : phones.guest.request,
+          index % 2 === 0 ? host : guest,
+          1,
+          index,
+          uci,
+        );
+      }
+      await resign(phones.guest.request, guest, 1);
+      await phones.host.addInitScript(
+        ({ gameId, secret, records }) => {
+          localStorage.setItem(
+            `pawnpal.friend.${gameId}`,
+            JSON.stringify({ secret, round: 1, analyses: { "1": records } }),
+          );
+          localStorage.setItem("pawnpal.voiceOn", "true");
+          Object.defineProperty(window, "speechSynthesis", {
+            configurable: true,
+            value: {
+              getVoices: () => [{ lang: "en-US", localService: true }],
+              addEventListener() {},
+              removeEventListener() {},
+              cancel() {},
+              speak: () => sessionStorage.setItem("spoken", "yes"),
+            },
+          });
+          Object.defineProperty(window, "SpeechSynthesisUtterance", {
+            configurable: true,
+            value: class {
+              constructor(public text: string) {}
+            },
+          });
+        },
+        {
+          ...host,
+          records: Object.fromEntries(
+            analyses.map((analysis) => [analysis.ply, analysis]),
+          ),
+        },
+      );
+      const page = await phones.host.newPage();
+      await page.goto(`/play/?game=${host.gameId}`);
+      await page
+        .getByRole("button", { name: "See your moves with Pip" })
+        .click();
+      const bubble = page.getByTestId("coach-text");
+      await expect(bubble).toHaveText(first.text);
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await expect(bubble).toHaveText(second.text);
+      await page.getByRole("button", { name: "Previous", exact: true }).click();
+      await expect(bubble).toHaveText(first.text);
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await expect(bubble).toHaveText(second.text);
+      expect(
+        await page.evaluate(() => sessionStorage.getItem("spoken")),
+      ).toBeNull();
+      for (const request of requests) {
+        const url = decodeURIComponent(request.url());
+        expect(url).not.toContain(first.text);
+        expect(url).not.toContain(second.text);
+        expect(new URL(url).search).not.toMatch(
+          /grade|\bcp\b|\bpv\b|analysis/i,
+        );
+        const body = request.postData();
+        if (body) {
+          expect(body).not.toMatch(/grade|\bcp\b|\bpv\b|analysis|name/i);
+          expect(body).not.toContain(first.text);
+          expect(body).not.toContain(second.text);
+        }
+      }
+    } finally {
+      await phones.close();
+    }
+  });
+});

@@ -13,12 +13,15 @@ type DetectorFixture = {
   };
 };
 
-const fixtures = JSON.parse(
-  readFileSync(
-    new URL("../fixtures/coach/detectors.json", import.meta.url),
-    "utf8",
-  ),
-) as DetectorFixture[];
+const fixtures = ["detectors.json", "chooser-detectors.json"].flatMap(
+  (file) =>
+    JSON.parse(
+      readFileSync(
+        new URL(`../fixtures/coach/${file}`, import.meta.url),
+        "utf8",
+      ),
+    ) as DetectorFixture[],
+);
 
 export function loadDetectorFixture(id: string): DetectorFixture {
   const fixture = fixtures.find((candidate) => candidate.id === id);

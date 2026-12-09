@@ -13,7 +13,7 @@ import { Board } from "../board/Board.js";
 import type { BoardAnnotations } from "../coach/annotations.js";
 import type { CoachMessage } from "../coach/coachState.js";
 import { selectFact } from "../coach/detectors/priority.js";
-import { renderMessage } from "../coach/templates.js";
+import { formatMessage, renderMessage } from "../coach/templates.js";
 import { t } from "../i18n/t.js";
 import type { Locale } from "../i18n/locale.js";
 import { useLocale } from "../i18n/useLocale.js";
@@ -60,13 +60,25 @@ function reviewNote(
   let text = renderMessage({
     kind: fact?.kind ?? "noFact",
     fact,
+    ply: analysis.ply,
     kidColor,
     locale,
     mode,
   }).text;
-  if (kind === "fixed") text = t("coach.retryBetter", {}, locale);
+  let reference = formatMessage({
+    kind: fact?.kind ?? "noFact",
+    fact,
+    kidColor,
+    locale: "en",
+    mode,
+  }).text;
+  if (kind === "fixed") {
+    text = t("coach.retryBetter", {}, locale);
+    reference = t("coach.retryBetter", {}, "en");
+  }
   if (mode === "explain" && best && best.uci !== analysis.moveUci) {
     const revealFact = fact?.betterMoveUci === best.uci ? fact : undefined;
+    reference += ` ${formatMessage({ kind: revealFact?.kind ?? "noFact", mode: "reveal", fact: revealFact, kidColor, locale: "en", playedMoveUci: analysis.moveUci }).text}`;
     text += ` ${
       renderMessage({
         kind: revealFact?.kind ?? "noFact",
@@ -75,11 +87,13 @@ function reviewNote(
         kidColor,
         locale,
         playedMoveUci: analysis.moveUci,
+        ply: analysis.ply,
       }).text
     }`;
   }
   const message: CoachMessage = {
     text,
+    reference,
     mode,
     ...(fact && kind !== "fixed" ? { fact, kind: fact.kind } : {}),
     pip: mode === "praise" ? "cheering" : "encouraging",

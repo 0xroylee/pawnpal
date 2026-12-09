@@ -1,0 +1,2598 @@
+[
+  {
+    "id": "chooser-stalemate-review",
+    "fen": "k7/2Q5/2K5/8/8/8/8/8 w - - 1 2",
+    "move": "c7b6",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["missed-mate"],
+      "mirroredKinds": ["missed-mate"]
+    },
+    "note": "A missed mate ends the game in stalemate.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "c7b7",
+            "san": "Qb7#",
+            "mate": 1,
+            "pv": ["c7b7"],
+            "depth": 14
+          },
+          {
+            "uci": "c7d7",
+            "san": "Qd7",
+            "mate": 2,
+            "pv": ["c7d7", "a8b8", "d7b7"],
+            "depth": 14
+          },
+          {
+            "uci": "c7e7",
+            "san": "Qe7",
+            "mate": 2,
+            "pv": ["c7e7", "a8b8", "e7b7"],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": []
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "c2b2",
+            "san": "Qb2#",
+            "mate": 1,
+            "pv": ["c2b2"],
+            "depth": 14
+          },
+          {
+            "uci": "c2d2",
+            "san": "Qd2",
+            "mate": 2,
+            "pv": ["c2d2", "a1b1", "d2b2"],
+            "depth": 14
+          },
+          {
+            "uci": "c2c1",
+            "san": "Qc1+",
+            "mate": 2,
+            "pv": ["c2c1", "a1a2", "c1b2"],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": []
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-live-ply-1",
+    "fen": "2b5/p1k1n1p1/2pp4/8/8/1K1PP3/1P3QQQ/5Q2 w - - 0 1",
+    "move": "h2h6",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["hanging-piece"],
+      "mirroredKinds": ["hanging-piece"]
+    },
+    "note": "Recorded live chooser sequence.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "b3c2",
+            "san": "Kc2",
+            "cp": 5728,
+            "pv": [
+              "b3c2",
+              "a7a6",
+              "e3e4",
+              "c7b7",
+              "h2h8",
+              "b7b8",
+              "f2b6",
+              "b8a8"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "e3e4",
+            "san": "e4",
+            "cp": 5343,
+            "pv": [
+              "e3e4",
+              "a7a6",
+              "f2a7",
+              "c8b7",
+              "a7g1",
+              "e7c8",
+              "g2g7",
+              "c7b8"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g2e4",
+            "san": "Qe4",
+            "cp": 5219,
+            "pv": [
+              "g2e4",
+              "e7g8",
+              "b3c2",
+              "c8d7",
+              "f2f7",
+              "c6c5",
+              "f7g8",
+              "d7a4"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g7h6",
+            "san": "gxh6",
+            "cp": -2622,
+            "pv": ["g7h6", "e3e4", "c6c5", "b3c2", "e7c6", "g2g7", "c7b6"],
+            "depth": 12
+          },
+          {
+            "uci": "e7f5",
+            "san": "Nf5",
+            "cp": -3833,
+            "pv": [
+              "e7f5",
+              "h6f4",
+              "c8e6",
+              "b3c2",
+              "e6d5",
+              "g2h3",
+              "d5e6",
+              "h3h8"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "e6e5",
+            "san": "e5",
+            "mate": 7,
+            "pv": [
+              "e6e5",
+              "c2b2",
+              "g7g2",
+              "c1e3",
+              "b6c7",
+              "e3f2",
+              "f7f2",
+              "c3c4"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "b6c7",
+            "san": "Kc7",
+            "cp": 5746,
+            "pv": [
+              "b6c7",
+              "e2d4",
+              "e6e5",
+              "d4b5",
+              "c7c6",
+              "b5d4",
+              "e5d4",
+              "c3d4"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g7e5",
+            "san": "Qe5",
+            "cp": 4873,
+            "pv": [
+              "g7e5",
+              "e2f4",
+              "f7g7",
+              "c1d2",
+              "f8f4",
+              "a2a4",
+              "f4a4",
+              "c2b2"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g2h3",
+            "san": "gxh3",
+            "cp": -2488,
+            "pv": [
+              "g2h3",
+              "g7g2",
+              "c3c4",
+              "g2e2",
+              "c1d2",
+              "e2h5",
+              "c4c5",
+              "h5c5"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "e2f4",
+            "san": "Nf4",
+            "cp": -4013,
+            "pv": [
+              "e2f4",
+              "h3h2",
+              "c1e3",
+              "b6c7",
+              "e3b6",
+              "c7b6",
+              "f4e6",
+              "f7e6"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-live-ply-3",
+    "fen": "2b5/p1k1n3/2pp3p/8/8/1K1PP3/1P3QQ1/5Q2 w - - 0 2",
+    "move": "g2g5",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["threat"],
+      "mirroredKinds": ["threat"]
+    },
+    "note": "Recorded live chooser sequence.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "g2g7",
+            "san": "Qg7",
+            "cp": 2923,
+            "pv": [
+              "g2g7",
+              "c7b6",
+              "g7e7",
+              "c8f5",
+              "e7d8",
+              "b6a6",
+              "d3d4",
+              "f5d3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g2e4",
+            "san": "Qe4",
+            "cp": 2379,
+            "pv": [
+              "g2e4",
+              "e7d5",
+              "e4d4",
+              "d5b6",
+              "d4f4",
+              "c6c5",
+              "b3c2",
+              "a7a5"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "b3c2",
+            "san": "Kc2",
+            "cp": 2373,
+            "pv": [
+              "b3c2",
+              "e7d5",
+              "g2e4",
+              "c7b8",
+              "f1h1",
+              "d5e3",
+              "f2e3",
+              "c8d7"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "c8e6",
+            "san": "Be6+",
+            "cp": -770,
+            "pv": [
+              "c8e6",
+              "b3c2",
+              "h6g5",
+              "c2c1",
+              "e6d7",
+              "f1g1",
+              "e7c8",
+              "g1g5"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "h6g5",
+            "san": "hxg5",
+            "cp": -1491,
+            "pv": [
+              "h6g5",
+              "f2f7",
+              "c7b6",
+              "f7e7",
+              "c8e6",
+              "e7e6",
+              "d6d5",
+              "e6d6"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "b6c7",
+            "san": "Kc7",
+            "cp": 2660,
+            "pv": [
+              "b6c7",
+              "e2d4",
+              "g7g2",
+              "c1d2",
+              "g2d5",
+              "d4b3",
+              "f7h7",
+              "b3c1"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g7g2",
+            "san": "Qg2",
+            "cp": 2653,
+            "pv": [
+              "g7g2",
+              "c1e3",
+              "b6c7",
+              "c2d2",
+              "f7f5",
+              "e3d4",
+              "f8h6",
+              "d4e3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g7h7",
+            "san": "Qh7",
+            "cp": 2464,
+            "pv": [
+              "g7h7",
+              "c3c4",
+              "e6e5",
+              "c2c3",
+              "h7g8",
+              "c1e3",
+              "b6c7",
+              "e2c1"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "c1e3",
+            "san": "Be3+",
+            "cp": -1235,
+            "pv": [
+              "c1e3",
+              "b6c7",
+              "h3g4",
+              "f7f3",
+              "e2d4",
+              "f3e3",
+              "g4g5",
+              "f8f2"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "h3g4",
+            "san": "hxg4",
+            "cp": -1638,
+            "pv": [
+              "h3g4",
+              "f7f2",
+              "c1e3",
+              "f2e3",
+              "c3c4",
+              "e3e2",
+              "c2c3",
+              "e2e1"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-live-ply-5",
+    "fen": "2b5/p1k1n3/2pp4/6p1/8/1K1PP3/1P3Q2/5Q2 w - - 0 3",
+    "move": "f2h4",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["hanging-piece"],
+      "mirroredKinds": ["hanging-piece"]
+    },
+    "note": "Recorded live chooser sequence.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "f2f7",
+            "san": "Qf7",
+            "cp": 2170,
+            "pv": [
+              "f2f7",
+              "c7b6",
+              "f7e7",
+              "b6b5",
+              "f1f7",
+              "c8e6",
+              "e7e6",
+              "b5b6"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f1a1",
+            "san": "Qa1",
+            "cp": 899,
+            "pv": [
+              "f1a1",
+              "c8e6",
+              "b3c2",
+              "e7c8",
+              "f2f6",
+              "e6d7",
+              "f6g7",
+              "c6c5"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f2f6",
+            "san": "Qf6",
+            "cp": 813,
+            "pv": [
+              "f2f6",
+              "e7f5",
+              "f1f5",
+              "c8f5",
+              "f6f5",
+              "a7a6",
+              "f5f7",
+              "c7b6"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g5h4",
+            "san": "gxh4",
+            "cp": -396,
+            "pv": [
+              "g5h4",
+              "f1f7",
+              "c7d7",
+              "f7h5",
+              "c6c5",
+              "h5h4",
+              "e7c6",
+              "h4h7"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "c8e6",
+            "san": "Be6+",
+            "cp": -426,
+            "pv": [
+              "c8e6",
+              "b3a4",
+              "g5h4",
+              "f1f6",
+              "c7d7",
+              "f6h4",
+              "c6c5",
+              "b2b4"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "f7f2",
+            "san": "Qf2",
+            "cp": 1560,
+            "pv": [
+              "f7f2",
+              "c1e3",
+              "f2e3",
+              "e2g3",
+              "e3g3",
+              "a2a4",
+              "g3g2",
+              "c2b3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "e6e5",
+            "san": "e5",
+            "cp": 944,
+            "pv": [
+              "e6e5",
+              "c1e3",
+              "b6c6",
+              "e2c1",
+              "f7f3",
+              "e3d2",
+              "f3g4",
+              "c1b3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f7f3",
+            "san": "Qf3",
+            "cp": 867,
+            "pv": [
+              "f7f3",
+              "e2f4",
+              "f3f4",
+              "c1f4",
+              "f8f4",
+              "g4g5",
+              "f4g4",
+              "g5g6"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g4h5",
+            "san": "gxh5",
+            "cp": -422,
+            "pv": [
+              "g4h5",
+              "f8f3",
+              "c2d2",
+              "f3h5",
+              "c3c4",
+              "h5f3",
+              "a2a4",
+              "b6a5"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "c1e3",
+            "san": "Be3+",
+            "cp": -434,
+            "pv": [
+              "c1e3",
+              "b6a6",
+              "g4h5",
+              "f8f3",
+              "c2d2",
+              "f3h5",
+              "a2a4",
+              "a6a5"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-live-ply-7",
+    "fen": "2b5/p1k1n3/2pp4/8/7p/1K1PP3/1P6/5Q2 w - - 0 4",
+    "move": "f1f5",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["hanging-piece"],
+      "mirroredKinds": ["hanging-piece"]
+    },
+    "note": "Recorded live chooser sequence.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "f1f7",
+            "san": "Qf7",
+            "cp": 364,
+            "pv": [
+              "f1f7",
+              "c7d7",
+              "f7h7",
+              "c6c5",
+              "b3c2",
+              "a7a5",
+              "c2d1",
+              "h4h3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f1f6",
+            "san": "Qf6",
+            "cp": 332,
+            "pv": [
+              "f1f6",
+              "e7d5",
+              "f6h4",
+              "c6c5",
+              "h4g5",
+              "d5b6",
+              "b3c2",
+              "c8d7"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f1f8",
+            "san": "Qf8",
+            "cp": 281,
+            "pv": [
+              "f1f8",
+              "e7f5",
+              "e3e4",
+              "f5d4",
+              "b3c4",
+              "c6c5",
+              "b2b4",
+              "c8e6"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "c8f5",
+            "san": "Bxf5",
+            "cp": 1237,
+            "pv": [
+              "c8f5",
+              "b3a3",
+              "f5c8",
+              "a3b4",
+              "h4h3",
+              "d3d4",
+              "h3h2",
+              "d4d5"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "e7f5",
+            "san": "Nxf5",
+            "cp": 1088,
+            "pv": [
+              "e7f5",
+              "b3a3",
+              "h4h3",
+              "d3d4",
+              "h3h2",
+              "b2b4",
+              "f5e7",
+              "a3a4"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "f8f2",
+            "san": "Qf2",
+            "cp": 370,
+            "pv": [
+              "f8f2",
+              "c2d2",
+              "f2h4",
+              "c3c4",
+              "h4h2",
+              "c1a3",
+              "b6c7",
+              "a3c1"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f8f3",
+            "san": "Qf3",
+            "cp": 325,
+            "pv": [
+              "f8f3",
+              "e2d4",
+              "f3h5",
+              "c3c4",
+              "h5g4",
+              "d4b3",
+              "b6c6",
+              "a2a4"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f8a8",
+            "san": "Qa8",
+            "cp": 282,
+            "pv": [
+              "f8a8",
+              "c2b3",
+              "a8f8",
+              "h5h6",
+              "f8f3",
+              "h6h7",
+              "f3h1",
+              "e2d4"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "e2f4",
+            "san": "Nxf4",
+            "cp": 1035,
+            "pv": ["e2f4", "b6a5", "h5h6", "a5a6", "f4e2", "b7b6", "h6h7"],
+            "depth": 12
+          },
+          {
+            "uci": "c1f4",
+            "san": "Bxf4",
+            "cp": 1035,
+            "pv": ["c1f4", "e6e5", "f4c1", "b6b5"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-hint-ply-1",
+    "fen": "6rk/8/8/8/P7/7p/7P/7K b - - 0 1",
+    "move": "h8h7",
+    "kidColor": "b",
+    "expect": {
+      "none": true
+    },
+    "note": "Recorded hint chooser position.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "g8g5",
+            "san": "Rg5",
+            "mate": 5,
+            "pv": [
+              "g8g5",
+              "a4a5",
+              "g5g6",
+              "a5a6",
+              "g6a6",
+              "h1g1",
+              "a6f6",
+              "g1h1"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g8g7",
+            "san": "Rg7",
+            "mate": 5,
+            "pv": [
+              "g8g7",
+              "a4a5",
+              "g7g6",
+              "a5a6",
+              "g6a6",
+              "h1g1",
+              "a6f6",
+              "g1h1"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g8g2",
+            "san": "Rg2",
+            "mate": 5,
+            "pv": [
+              "g8g2",
+              "a4a5",
+              "g2g6",
+              "a5a6",
+              "g6a6",
+              "h1g1",
+              "a6f6",
+              "g1h1"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "a4a5",
+            "san": "a5",
+            "cp": -774,
+            "pv": [
+              "a4a5",
+              "g8g6",
+              "a5a6",
+              "g6a6",
+              "h1g1",
+              "a6a2",
+              "g1f1",
+              "a2h2"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "h1h2",
+            "san": "Kh2",
+            "mate": 6,
+            "pv": [
+              "h1h2",
+              "a5a4",
+              "g1g2",
+              "a4a3",
+              "h2h3",
+              "a3a2",
+              "g2a2",
+              "h8g8"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g1g2",
+            "san": "Rg2",
+            "mate": 6,
+            "pv": [
+              "g1g2",
+              "a5a4",
+              "h1h2",
+              "a4a3",
+              "h2h3",
+              "a3a2",
+              "g2a2",
+              "h8g8"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g1g5",
+            "san": "Rg5",
+            "mate": 6,
+            "pv": [
+              "g1g5",
+              "a5a4",
+              "g5g2",
+              "a4a3",
+              "h1g1",
+              "a3a2",
+              "g2a2",
+              "h8g8"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "a5a4",
+            "san": "a4",
+            "mate": -5,
+            "pv": [
+              "a5a4",
+              "h2h3",
+              "a4a3",
+              "g1g2",
+              "a3a2",
+              "g2a2",
+              "h8g8",
+              "a2f2"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-hint-ply-3",
+    "fen": "6r1/7k/8/P7/8/7p/7P/7K b - - 0 2",
+    "move": "h7h8",
+    "kidColor": "b",
+    "expect": {
+      "none": true
+    },
+    "note": "Recorded hint chooser position.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "g8g4",
+            "san": "Rg4",
+            "mate": 5,
+            "pv": [
+              "g8g4",
+              "a5a6",
+              "g4g7",
+              "a6a7",
+              "g7a7",
+              "h1g1",
+              "a7f7",
+              "g1h1"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g8g5",
+            "san": "Rg5",
+            "mate": 5,
+            "pv": [
+              "g8g5",
+              "a5a6",
+              "g5g7",
+              "a6a7",
+              "g7a7",
+              "h1g1",
+              "a7f7",
+              "g1h1"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g8g2",
+            "san": "Rg2",
+            "mate": 5,
+            "pv": [
+              "g8g2",
+              "a5a6",
+              "g2g7",
+              "a6a7",
+              "g7a7",
+              "h1g1",
+              "a7f7",
+              "g1h1"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "a5a6",
+            "san": "a6",
+            "mate": -4,
+            "pv": [
+              "a5a6",
+              "g8g7",
+              "a6a7",
+              "g7a7",
+              "h1g1",
+              "a7f7",
+              "g1h1",
+              "f7f1"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "h2h1",
+            "san": "Kh1",
+            "mate": 5,
+            "pv": [
+              "h2h1",
+              "a4a3",
+              "g1g2",
+              "a3a2",
+              "g2a2",
+              "h8g8",
+              "a2f2",
+              "g8h8"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "h2h3",
+            "san": "Kh3",
+            "mate": 5,
+            "pv": [
+              "h2h3",
+              "a4a3",
+              "g1g2",
+              "a3a2",
+              "g2a2",
+              "h8g8",
+              "a2f2",
+              "g8h8"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g1g2",
+            "san": "Rg2",
+            "mate": 5,
+            "pv": [
+              "g1g2",
+              "a4a3",
+              "h2h3",
+              "a3a2",
+              "g2a2",
+              "h8g8",
+              "a2f2",
+              "g8h8"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "a4a3",
+            "san": "a3",
+            "cp": -768,
+            "pv": [
+              "a4a3",
+              "g1g2",
+              "a3a2",
+              "g2a2",
+              "h8g8",
+              "a2a7",
+              "g8f8",
+              "a7h7"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-hint-ply-5",
+    "fen": "6rk/8/P7/8/8/7p/7P/7K b - - 0 3",
+    "move": "h8h7",
+    "kidColor": "b",
+    "expect": {
+      "none": true
+    },
+    "note": "Recorded hint chooser position.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "g8g7",
+            "san": "Rg7",
+            "mate": 4,
+            "pv": ["g8g7", "a6a7", "g7a7", "h1g1", "a7f7", "g1h1", "f7f1"],
+            "depth": 14
+          },
+          {
+            "uci": "g8b8",
+            "san": "Rb8",
+            "cp": 1188,
+            "pv": [
+              "g8b8",
+              "h1g1",
+              "b8f8",
+              "a6a7",
+              "h8g7",
+              "a7a8q",
+              "f8a8",
+              "g1f2"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g8f8",
+            "san": "Rf8",
+            "cp": 1188,
+            "pv": [
+              "g8f8",
+              "h1g1",
+              "h8h7",
+              "a6a7",
+              "h7g7",
+              "a7a8q",
+              "f8a8",
+              "g1f2"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "a6a7",
+            "san": "a7",
+            "mate": -4,
+            "pv": [
+              "a6a7",
+              "h7h6",
+              "a7a8r",
+              "g8a8",
+              "h1g1",
+              "a8f8",
+              "g1h1",
+              "f8f1"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "g1g2",
+            "san": "Rg2",
+            "mate": 4,
+            "pv": ["g1g2", "a3a2", "g2a2", "h8g8", "a2f2", "g8h8", "f2f8"],
+            "depth": 14
+          },
+          {
+            "uci": "g1g5",
+            "san": "Rg5",
+            "mate": 5,
+            "pv": [
+              "g1g5",
+              "a3a2",
+              "g5g1",
+              "a2a1r",
+              "g1a1",
+              "h8g8",
+              "a1f1",
+              "g8h8"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "h1h2",
+            "san": "Kh2",
+            "mate": 5,
+            "pv": [
+              "h1h2",
+              "a3a2",
+              "h2h1",
+              "a2a1r",
+              "g1a1",
+              "h8g8",
+              "a1f1",
+              "g8h8"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "a3a2",
+            "san": "a2",
+            "cp": -719,
+            "pv": [
+              "a3a2",
+              "h2h3",
+              "a2a1r",
+              "g1a1",
+              "h8g8",
+              "a1a7",
+              "g8f8",
+              "a7h7"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-hint-ply-7",
+    "fen": "6r1/P6k/8/8/8/7p/7P/7K b - - 0 4",
+    "move": "h7h6",
+    "kidColor": "b",
+    "expect": {
+      "kinds": [],
+      "mirroredKinds": ["threat"]
+    },
+    "note": "Recorded hint chooser position.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "h7h6",
+            "san": "Kh6",
+            "mate": 4,
+            "pv": ["h7h6", "a7a8b", "g8a8", "h1g1", "a8f8", "g1h1", "f8f1"],
+            "depth": 14
+          },
+          {
+            "uci": "h7h8",
+            "san": "Kh8",
+            "mate": 4,
+            "pv": ["h7h8", "a7a8b", "g8a8", "h1g1", "a8f8", "g1h1", "f8f1"],
+            "depth": 14
+          },
+          {
+            "uci": "g8f8",
+            "san": "Rf8",
+            "cp": 1272,
+            "pv": [
+              "g8f8",
+              "h1g1",
+              "h7g6",
+              "a7a8r",
+              "f8a8",
+              "g1f2",
+              "a8a3",
+              "f2e2"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "a7a8b",
+            "san": "a8=B",
+            "mate": -3,
+            "pv": ["a7a8b", "g8a8", "h1g1", "a8f8", "g1h1", "f8f1"],
+            "depth": 12
+          },
+          {
+            "uci": "a7a8q",
+            "san": "a8=Q",
+            "mate": -3,
+            "pv": ["a7a8q", "g8a8", "h1g1", "a8f8", "g1h1", "f8f1"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "h2h3",
+            "san": "Kh3",
+            "mate": 4,
+            "pv": ["h2h3", "a2a1r", "g1a1", "h8g8", "a1f1", "g8h8", "f1f8"],
+            "depth": 14
+          },
+          {
+            "uci": "h2h1",
+            "san": "Kh1",
+            "mate": 4,
+            "pv": ["h2h1", "a2a1r", "g1a1", "h8g8", "a1f1", "g8h8", "f1f8"],
+            "depth": 14
+          },
+          {
+            "uci": "h2g3",
+            "san": "Kg3",
+            "cp": 1102,
+            "pv": [
+              "h2g3",
+              "h8g8",
+              "g3g4",
+              "g8f7",
+              "g4f5",
+              "f7e7",
+              "g1a1",
+              "e7d7"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "a2a1r",
+            "san": "a1=R",
+            "mate": -3,
+            "pv": ["a2a1r", "g1a1", "h8g8", "a1f1", "g8h8", "f1f8"],
+            "depth": 12
+          },
+          {
+            "uci": "a2a1n",
+            "san": "a1=N",
+            "mate": -3,
+            "pv": ["a2a1n", "g1a1", "h8g8", "a1f1", "g8h8", "f1f8"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-review-ply-1",
+    "fen": "k5r1/8/8/8/8/8/P5RR/K7 w - - 0 1",
+    "move": "g2g3",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["hanging-piece", "missed-capture"],
+      "mirroredKinds": ["hanging-piece", "missed-capture"]
+    },
+    "note": "Recorded chooser review position.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "g2g8",
+            "san": "Rxg8+",
+            "mate": 4,
+            "pv": ["g2g8", "a8b7", "h2h6", "b7c7", "g8g7", "c7d8", "h6h8"],
+            "depth": 14
+          },
+          {
+            "uci": "a1b1",
+            "san": "Kb1",
+            "cp": 717,
+            "pv": [
+              "a1b1",
+              "g8b8",
+              "b1a1",
+              "b8c8",
+              "h2h1",
+              "a8a7",
+              "g2g7",
+              "a7b6"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g2e2",
+            "san": "Re2",
+            "cp": 705,
+            "pv": [
+              "g2e2",
+              "g8g1",
+              "a1b2",
+              "g1g7",
+              "a2a3",
+              "a8b7",
+              "b2a2",
+              "g7g3"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g8g3",
+            "san": "Rxg3",
+            "cp": -17,
+            "pv": ["g8g3", "h2h8", "a8b7", "h8h7", "b7a8", "h7h1", "g3g2"],
+            "depth": 12
+          },
+          {
+            "uci": "a8a7",
+            "san": "Ka7",
+            "cp": -735,
+            "pv": ["a8a7", "g3a3", "a7b6", "h2b2", "b6c5", "b2c2", "c5d6"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "g7g1",
+            "san": "Rxg1+",
+            "mate": 4,
+            "pv": ["g7g1", "a1b2", "g1g3", "b2c1", "h7h2", "c1b1", "g3g1"],
+            "depth": 14
+          },
+          {
+            "uci": "g7b7",
+            "san": "Rb7",
+            "cp": 740,
+            "pv": [
+              "g7b7",
+              "g1e1",
+              "b7b8",
+              "e1e2",
+              "h7h1",
+              "a1a2",
+              "h1h6",
+              "a2a1"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "a7a6",
+            "san": "a6",
+            "cp": 729,
+            "pv": ["a7a6", "g1e1", "g7g3", "e1b1", "a8a7"],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g1g6",
+            "san": "Rxg6",
+            "cp": 4,
+            "pv": [
+              "g1g6",
+              "h7h8",
+              "g6g7",
+              "a7a5",
+              "a1a2",
+              "h8h2",
+              "a2a3",
+              "h2h3"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "g1c1",
+            "san": "Rc1",
+            "cp": -752,
+            "pv": ["g1c1", "g6a6", "a1b2", "h7h8", "c1b1", "h8e8", "b1c1"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-review-ply-3",
+    "fen": "k7/8/8/8/8/6r1/P6R/K7 w - - 0 2",
+    "move": "h2h3",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["hanging-piece"],
+      "mirroredKinds": ["hanging-piece"]
+    },
+    "note": "Recorded chooser review position.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "a1b2",
+            "san": "Kb2",
+            "cp": 32,
+            "pv": ["a1b2", "g3g1"],
+            "depth": 14
+          },
+          {
+            "uci": "h2h1",
+            "san": "Rh1",
+            "cp": 26,
+            "pv": ["h2h1", "g3e3", "h1h8", "a8b7", "h8h7", "b7a8"],
+            "depth": 14
+          },
+          {
+            "uci": "a2a4",
+            "san": "a4",
+            "cp": 22,
+            "pv": [
+              "a2a4",
+              "g3a3",
+              "h2a2",
+              "a3b3",
+              "a4a5",
+              "b3b5",
+              "a2a3",
+              "b5e5"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g3h3",
+            "san": "Rxh3",
+            "cp": 521,
+            "pv": ["g3h3", "a1b2", "a8b8", "b2b1", "h3h7"],
+            "depth": 12
+          },
+          {
+            "uci": "g3g6",
+            "san": "Rg6",
+            "cp": -12,
+            "pv": ["g3g6", "a1b2", "g6b6", "b2c3", "a8b7"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "h7h1",
+            "san": "Rh1+",
+            "cp": 0,
+            "pv": [
+              "h7h1",
+              "a1a2",
+              "h1h5",
+              "g6g8",
+              "a8b7",
+              "g8g7",
+              "b7b6",
+              "g7g3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "a8b8",
+            "san": "Kb8",
+            "cp": -1,
+            "pv": [
+              "a8b8",
+              "a1b2",
+              "b8c7",
+              "g6g1",
+              "h7h5",
+              "g1a1",
+              "a7a6",
+              "a1g1"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "a8b7",
+            "san": "Kb7",
+            "cp": -1,
+            "pv": ["a8b7", "a1b2", "b7c7", "g6g1", "a7a6", "g1a1", "c7b6"],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g6h6",
+            "san": "Rxh6",
+            "cp": 513,
+            "pv": ["g6h6", "a8b7", "a1a2", "b7b8", "h6h2"],
+            "depth": 12
+          },
+          {
+            "uci": "g6g8",
+            "san": "Rg8+",
+            "cp": -19,
+            "pv": ["g6g8", "a8b7", "g8g1", "b7b6", "g1d1", "b6a5"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-friend-review-ply-1",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "move": "e2e4",
+    "kidColor": "w",
+    "expect": {
+      "none": true
+    },
+    "note": "Recorded chooser review position.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "e2e4",
+            "san": "e4",
+            "cp": 39,
+            "pv": [
+              "e2e4",
+              "c7c6",
+              "d2d4",
+              "d7d5",
+              "e4e5",
+              "e7e6",
+              "b1c3",
+              "c6c5"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g1f3",
+            "san": "Nf3",
+            "cp": 22,
+            "pv": [
+              "g1f3",
+              "d7d5",
+              "d2d4",
+              "c8f5",
+              "c2c4",
+              "e7e6",
+              "b1c3",
+              "b8c6"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "d2d4",
+            "san": "d4",
+            "cp": 22,
+            "pv": [
+              "d2d4",
+              "g8f6",
+              "c2c4",
+              "e7e6",
+              "g1f3",
+              "b7b6",
+              "b1c3",
+              "c8b7"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "e7e5",
+            "san": "e5",
+            "cp": -23,
+            "pv": [
+              "e7e5",
+              "g1f3",
+              "b8c6",
+              "d2d4",
+              "e5d4",
+              "f3d4",
+              "g8f6",
+              "b1c3"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "e7e6",
+            "san": "e6",
+            "cp": -30,
+            "pv": [
+              "e7e6",
+              "d2d4",
+              "d7d5",
+              "e4e5",
+              "c7c5",
+              "c2c3",
+              "b8c6",
+              "g1f3"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "e7e5",
+            "san": "e5",
+            "cp": 37,
+            "pv": [
+              "e7e5",
+              "e2e3",
+              "b8c6",
+              "d2d4",
+              "d7d5",
+              "d4e5",
+              "c6e5",
+              "g1f3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "d7d5",
+            "san": "d5",
+            "cp": 27,
+            "pv": [
+              "d7d5",
+              "d2d4",
+              "c7c5",
+              "d4c5",
+              "g8f6",
+              "g1f3",
+              "e7e6",
+              "e2e3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g8f6",
+            "san": "Nf6",
+            "cp": 24,
+            "pv": [
+              "g8f6",
+              "d2d4",
+              "d7d5",
+              "g1f3",
+              "c7c5",
+              "c2c3",
+              "e7e6",
+              "b1d2"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "e2e3",
+            "san": "e3",
+            "cp": -35,
+            "pv": [
+              "e2e3",
+              "d7d5",
+              "d2d4",
+              "e5d4",
+              "e3d4",
+              "f8d6",
+              "g1f3",
+              "g8f6"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "e2e4",
+            "san": "e4",
+            "cp": -38,
+            "pv": [
+              "e2e4",
+              "g8f6",
+              "b1c3",
+              "d7d5",
+              "e4d5",
+              "f6d5",
+              "g1f3",
+              "c8g4"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-friend-review-ply-3",
+    "fen": "rnbqkbnr/pppppp1p/6p1/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+    "move": "d1h5",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["hanging-piece"],
+      "mirroredKinds": ["hanging-piece"]
+    },
+    "note": "Recorded chooser review position.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "d2d4",
+            "san": "d4",
+            "cp": 61,
+            "pv": [
+              "d2d4",
+              "d7d6",
+              "b1c3",
+              "f8g7",
+              "c1e3",
+              "g8f6",
+              "g1f3",
+              "e8g8"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g1f3",
+            "san": "Nf3",
+            "cp": 55,
+            "pv": [
+              "g1f3",
+              "c7c5",
+              "c2c3",
+              "d7d5",
+              "e4d5",
+              "d8d5",
+              "b1a3",
+              "g8f6"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "c2c3",
+            "san": "c3",
+            "cp": 22,
+            "pv": [
+              "c2c3",
+              "d7d6",
+              "d2d4",
+              "f8g7",
+              "g1f3",
+              "g8f6",
+              "b1d2",
+              "e8g8"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g6h5",
+            "san": "gxh5",
+            "cp": 896,
+            "pv": [
+              "g6h5",
+              "g1f3",
+              "e7e6",
+              "d2d4",
+              "c7c6",
+              "b1c3",
+              "g8f6",
+              "e4e5"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "g8f6",
+            "san": "Nf6",
+            "cp": 58,
+            "pv": ["g8f6", "h5e2", "e7e5", "b1c3"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "d7d5",
+            "san": "d5",
+            "cp": 58,
+            "pv": [
+              "d7d5",
+              "d2d3",
+              "b8c6",
+              "f1g2",
+              "c8e6",
+              "c2c3",
+              "g8f6",
+              "g1f3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "g8f6",
+            "san": "Nf6",
+            "cp": 49,
+            "pv": [
+              "g8f6",
+              "c2c4",
+              "b8c6",
+              "b1c3",
+              "d7d5",
+              "c4d5",
+              "f6d5",
+              "f1g2"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "b8c6",
+            "san": "Nc6",
+            "cp": 25,
+            "pv": [
+              "b8c6",
+              "c2c4",
+              "g8f6",
+              "b1c3",
+              "d7d5",
+              "c4d5",
+              "f6d5",
+              "f1g2"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g3h4",
+            "san": "gxh4",
+            "cp": 868,
+            "pv": [
+              "g3h4",
+              "d7d5",
+              "e2e3",
+              "b8c6",
+              "c2c3",
+              "e5e4",
+              "d2d4",
+              "e4d3"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "b1c3",
+            "san": "Nc3",
+            "cp": 51,
+            "pv": ["b1c3", "h4d8", "f1g2", "b8c6", "e2e4", "b7b6"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-friend-review-ply-5",
+    "fen": "rnbqkbnr/pppp1p1p/6p1/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 0 3",
+    "move": "h5g6",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["hanging-piece", "missed-fork"],
+      "mirroredKinds": ["hanging-piece", "missed-fork"]
+    },
+    "note": "Recorded chooser review position.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "h5e5",
+            "san": "Qxe5+",
+            "cp": 642,
+            "pv": ["h5e5", "d8e7", "e5h8", "d7d5", "h8c3", "e7e4", "c3e3"],
+            "depth": 14
+          },
+          {
+            "uci": "h5f3",
+            "san": "Qf3",
+            "cp": -32,
+            "pv": [
+              "h5f3",
+              "b8c6",
+              "b1c3",
+              "g8f6",
+              "f1c4",
+              "c6d4",
+              "f3d1",
+              "f8g7"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "h5d1",
+            "san": "Qd1",
+            "cp": -43,
+            "pv": [
+              "h5d1",
+              "f8g7",
+              "g1f3",
+              "g8f6",
+              "d2d4",
+              "f6e4",
+              "d4e5",
+              "d7d5"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "h7g6",
+            "san": "hxg6",
+            "cp": 805,
+            "pv": ["h7g6", "d2d4", "e5d4", "c2c3", "h8h7", "c3d4"],
+            "depth": 12
+          },
+          {
+            "uci": "f7g6",
+            "san": "fxg6",
+            "cp": 755,
+            "pv": ["f7g6", "g1f3", "g8h6", "f3e5", "c7c6", "d2d4"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "h4e4",
+            "san": "Qxe4+",
+            "cp": 635,
+            "pv": [
+              "h4e4",
+              "d1e2",
+              "e4h1",
+              "g1f3",
+              "d7d6",
+              "d2d4",
+              "c8g4",
+              "b1d2"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "h4f6",
+            "san": "Qf6",
+            "cp": -34,
+            "pv": [
+              "h4f6",
+              "f1g2",
+              "f8c5",
+              "g1f3",
+              "d7d6",
+              "d2d3",
+              "c8g4",
+              "e1g1"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "h4d8",
+            "san": "Qd8",
+            "cp": -41,
+            "pv": [
+              "h4d8",
+              "f1g2",
+              "f8c5",
+              "g1f3",
+              "d7d6",
+              "d2d4",
+              "e5d4",
+              "f3d4"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "h2g3",
+            "san": "hxg3",
+            "cp": 792,
+            "pv": [
+              "h2g3",
+              "g8f6",
+              "b1c3",
+              "d7d5",
+              "e4d5",
+              "c7c6",
+              "h1h4",
+              "f6d5"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "f2g3",
+            "san": "fxg3",
+            "cp": 696,
+            "pv": ["f2g3", "d7d5", "d2d4", "g8f6", "e4d5"],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-r3-rook-loss",
+    "fen": "2q5/4k3/6p1/3P3n/3N1K2/2R5/6R1/3r4 w - - 0 2",
+    "move": "f4f3",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["hanging-piece", "allowed-fork"],
+      "mirroredKinds": ["hanging-piece", "allowed-fork"]
+    },
+    "note": "Normal reveal: the better move still allows the same rook capture.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "f4g5",
+            "san": "Kg5",
+            "cp": -988,
+            "pv": [
+              "f4g5",
+              "c8c3",
+              "d5d6",
+              "e7d7",
+              "d4c2",
+              "d1d5",
+              "g5h4",
+              "c3f6"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f4e4",
+            "san": "Ke4",
+            "cp": -1361,
+            "pv": [
+              "f4e4",
+              "c8c3",
+              "d4c6",
+              "e7f8",
+              "g2f2",
+              "h5f6",
+              "f2f6",
+              "c3f6"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f4e5",
+            "san": "Ke5",
+            "cp": -1397,
+            "pv": [
+              "f4e5",
+              "c8h8",
+              "e5e4",
+              "h8d4",
+              "e4f3",
+              "d4c3",
+              "f3g4",
+              "d1d4"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "c8c3",
+            "san": "Qxc3+",
+            "cp": 1224,
+            "pv": [
+              "c8c3",
+              "f3g4",
+              "d1d4",
+              "g4g5",
+              "d4d5",
+              "g5h4",
+              "d5d4",
+              "h4g5"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "c8f8",
+            "san": "Qf8+",
+            "cp": 1117,
+            "pv": [
+              "c8f8",
+              "d4f5",
+              "f8f5",
+              "f3e2",
+              "f5f1",
+              "e2e3",
+              "f1e1",
+              "e3f3"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "f5g4",
+            "san": "Kg4",
+            "cp": -831,
+            "pv": [
+              "f5g4",
+              "c1c6",
+              "g7g5",
+              "d8d5",
+              "g5d5",
+              "c6d5",
+              "g4g3",
+              "d5g5"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f5f6",
+            "san": "Kf6",
+            "cp": -1439,
+            "pv": [
+              "f5f6",
+              "c1c6",
+              "f6g5",
+              "d8d5",
+              "g5g4",
+              "c6e6",
+              "g4g3",
+              "h4f5"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f5e5",
+            "san": "Ke5",
+            "mate": -6,
+            "pv": [
+              "f5e5",
+              "c1c6",
+              "d5f4",
+              "g3f4",
+              "e5f4",
+              "c6f6",
+              "f4g4",
+              "f6g7"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "c1c6",
+            "san": "Qxc6+",
+            "cp": 1219,
+            "pv": [
+              "c1c6",
+              "f6g5",
+              "d8d5",
+              "g5g4",
+              "c6e6",
+              "g4g3",
+              "e6e5",
+              "g3h4"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "c1f1",
+            "san": "Qf1+",
+            "cp": 932,
+            "pv": [
+              "c1f1",
+              "d5f4",
+              "f1f4",
+              "f6e6",
+              "f4f5",
+              "e6e7",
+              "f5d7",
+              "e7f6"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  },
+  {
+    "id": "chooser-r3-threat",
+    "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+    "move": "e1e2",
+    "kidColor": "w",
+    "expect": {
+      "kinds": ["threat"],
+      "mirroredKinds": ["threat"]
+    },
+    "note": "Normal threat reveal: the better move allows the same attack.",
+    "smoke": true,
+    "recorded": {
+      "white": {
+        "linesBefore": [
+          {
+            "uci": "g1f3",
+            "san": "Nf3",
+            "cp": 31,
+            "pv": [
+              "g1f3",
+              "g8f6",
+              "d2d4",
+              "e5d4",
+              "e4e5",
+              "f6e4",
+              "d1d4",
+              "d7d5"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "d2d4",
+            "san": "d4",
+            "cp": 16,
+            "pv": [
+              "d2d4",
+              "e5d4",
+              "d1d4",
+              "b8c6",
+              "d4a4",
+              "g8f6",
+              "g1f3",
+              "d7d5"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "b1c3",
+            "san": "Nc3",
+            "cp": 10,
+            "pv": [
+              "b1c3",
+              "g8f6",
+              "g1f3",
+              "b8c6",
+              "f1b5",
+              "f8d6",
+              "b5c4",
+              "d6c5"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g8f6",
+            "san": "Nf6",
+            "cp": 118,
+            "pv": [
+              "g8f6",
+              "b1c3",
+              "d7d5",
+              "e4d5",
+              "f8c5",
+              "e2e1",
+              "e8g8",
+              "d2d3"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "b8c6",
+            "san": "Nc6",
+            "cp": 111,
+            "pv": [
+              "b8c6",
+              "e2e1",
+              "g8f6",
+              "b1c3",
+              "d7d5",
+              "e4d5",
+              "f6d5",
+              "g1f3"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      },
+      "mirrored": {
+        "linesBefore": [
+          {
+            "uci": "g8f6",
+            "san": "Nf6",
+            "cp": 31,
+            "pv": [
+              "g8f6",
+              "g1f3",
+              "d7d5",
+              "f3e5",
+              "f8d6",
+              "d2d4",
+              "f6e4",
+              "f1d3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "b8c6",
+            "san": "Nc6",
+            "cp": 26,
+            "pv": [
+              "b8c6",
+              "b1c3",
+              "g8f6",
+              "g1f3",
+              "f8b4",
+              "f1d3",
+              "b4c3",
+              "d2c3"
+            ],
+            "depth": 14
+          },
+          {
+            "uci": "f8c5",
+            "san": "Bc5",
+            "cp": 2,
+            "pv": [
+              "f8c5",
+              "g1f3",
+              "b8c6",
+              "f1c4",
+              "g8f6",
+              "d2d3",
+              "h7h6",
+              "e1g1"
+            ],
+            "depth": 14
+          }
+        ],
+        "linesAfter": [
+          {
+            "uci": "g1f3",
+            "san": "Nf3",
+            "cp": 118,
+            "pv": [
+              "g1f3",
+              "b8c6",
+              "d2d4",
+              "e5d4",
+              "f1c4",
+              "e7e8",
+              "e1g1",
+              "d7d6"
+            ],
+            "depth": 12
+          },
+          {
+            "uci": "f1c4",
+            "san": "Bc4",
+            "cp": 116,
+            "pv": [
+              "f1c4",
+              "e7e8",
+              "g1f3",
+              "b8c6",
+              "d2d4",
+              "e5d4",
+              "c2c3",
+              "c6a5"
+            ],
+            "depth": 12
+          }
+        ],
+        "depths": {
+          "before": [14, 14, 14],
+          "after": [12, 12]
+        }
+      }
+    }
+  }
+]

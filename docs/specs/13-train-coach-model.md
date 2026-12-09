@@ -2,7 +2,7 @@
 
 **Depends on:** 03, 04, 08 (client, prompt builder, validator). Needs the headless coach code, not the UI.
 
-**Status:** Criterion 3 requires byte equality for identical supplied request inputs. When spec 19 unit V lands, stage 02 uses its fixed `.1` formatter for the single template render. Whether stage 02 should reproduce gameplay's composite references, and whether the fine-tune continues, are open questions for specs 20 and 21 (spec 19, Follow-ups).
+**Status:** Criterion 3 requires byte equality for identical supplied request inputs. Stage 02 uses the shared `formatMessage` fixed `.1` formatter for its single template render (spec 19). Whether stage 02 should reproduce gameplay's composite references, and whether the fine-tune continues, are open questions for specs 20 and 21 (spec 19, Follow-ups).
 
 ## Goal
 
@@ -15,7 +15,7 @@ Fine-tune a small "Pip voice" model (`pawnpal-pip`, 1.7B–4B). It rewrites engi
 - For each data-producing stage, write JSONL and a `manifest.json` to gitignored `training/runs/<run-id>/<stage>/`. Record input content hashes, parameters, counts and tool versions. Skip a stage on rerun when its manifest input hash matches.
 - Add scripts under `training/stages/`:
   1. `01-positions.ts`: stream one monthly Lichess open-database dump (CC0). Keep games where a player is rated about 600–1400. Stop after N games. Optionally add self-play at the pawnpal levels from spec 02. For each kid move, run spec 03 grading and spec 04 detectors with fixed-depth native Stockfish. Use a new UCI-subprocess adapter of spec 01's `EngineTransport` and `EngineClient` interface. The browser uses the WASM worker adapter. Node tests use the in-process adapter. Add `schemaVersion` to output facts.
-  2. `02-prompts.ts`: use the shared prompt builder in `src/shared/coach/`. Build the exact spec 08 request for each fact, applicable mode and kid age (6, 8 or 11). Training input must match inference input byte for byte.
+  2. `02-prompts.ts`: use the shared prompt builder in `src/shared/coach/`. Build the exact spec 08 request for each fact, applicable mode and kid age (6, 8 or 11). For identical supplied inputs, the built request matches inference byte for byte. The seed option and manifest parameter remain accepted but no longer affect template selection.
   3. `03-teacher.ts`: use the spec 08 client with any OpenAI-compatible endpoint. The suggested default is a large local model, such as Qwen3 30B-A3B MoE on a 48 GB Mac. Re-check model suggestions before the pilot. Use a local teacher or a cloud provider whose terms allow training on its outputs. A cloud teacher is optional; check its terms first. Add the Pip voice guide from `docs/pip-voice.md` (spec 10) and about 20 hand-written gold examples from `training/gold/examples.jsonl` to the teacher prompt. Generate 2–3 candidates per input. Cache them by input hash.
   4. `04-filter.ts`: apply the spec 08 validator's hard rules and the spec 04 wording rules, then remove near-duplicates. Keep 1–2 valid candidates per input.
   5. `05-split.ts`: split by game, not example. Use 90% train, 5% validation and 5% test. Add a human-reviewed 300-item gold eval set at `training/gold/eval.jsonl` and commit it.
@@ -38,7 +38,7 @@ Lichess PGN → positions + facts → prompts → teacher candidates → filtere
 
 **Schema coupling.** Each `CoachFact` has a `schemaVersion`. A model tag names the schema version it was trained on, such as `pawnpal-pip:1.7b-facts1`. A schema change requires retraining. The app recommends only a model trained on the matching schema version.
 
-**Reuse.** Use spec 03's `grade.ts`, spec 04's detectors, and the spec 08 client, prompt builder and validator. The spec 08 implementation must put the prompt builder in `src/shared/coach/`, next to `validateRephrase.ts`.
+**Reuse.** Use spec 03's `grade.ts`, spec 04's detectors, and the spec 08 client, prompt builder and validator. Stage 02 and the benchmark both use `formatMessage` in `src/web/coach/templates.ts` for the fixed legacy-route `.1` reference. The spec 08 implementation must put the prompt builder in `src/shared/coach/`, next to `validateRephrase.ts`.
 
 **Licenses.** Qwen3 is Apache-2.0 and the Lichess database is CC0. Use teacher outputs only from a local model or a provider whose terms allow training on those outputs. Qwen3 model choices are suggestions. Re-check them before the pilot.
 

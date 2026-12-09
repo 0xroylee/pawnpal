@@ -17,8 +17,23 @@ import {
   runDetectors,
 } from "../../src/web/coach/detectors/index.js";
 import { gameReducer, initialGame } from "../../src/web/game/reducer.js";
-import { freshProfile, seedGame, startServer, stopServer } from "./helpers.js";
+import {
+  freshProfile,
+  seedGame,
+  startServer,
+  stopServer,
+  openDevFen,
+  playMove,
+} from "./helpers.js";
 import { loadDetectorFixture, recordingFor } from "./replay.js";
+import {
+  chosenLine,
+  matchesEscape,
+  recordedAnalysis,
+  reviewLines,
+  slotsFor,
+} from "./coach-review-support.js";
+import { selectFact } from "../../src/web/coach/detectors/priority.js";
 
 const exec = promisify(execFile);
 
@@ -374,6 +389,267 @@ test("pauses after three counted failures until restart", async ({
     expect(await status()).toMatchObject({ paused: true });
   } finally {
     releaseHeld?.();
+    await context?.close();
+    if (server) await stopServer(server.child, "SIGTERM");
+    await mock.close();
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("sends fixed references while displaying chooser text on fallbacks", async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const home = await mkdtemp(join(tmpdir(), "pawnpal-reference-"));
+  const mock = await openMock();
+  let server: Awaited<ReturnType<typeof startServer>> | undefined;
+  let context: BrowserContext | undefined;
+  let release: (() => void) | undefined;
+  try {
+    server = await startServer(home);
+    mock.cli.push({ reply: { text: "Move your knight somewhere safe." } });
+    await coach(home, mock.url, "local-model");
+    context = await browser.newContext({
+      locale: "en-US",
+      baseURL: server.url,
+    });
+    const page = await context.newPage();
+    const bodies: Array<Record<string, unknown>> = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        new URL(request.url()).pathname === "/api/coach/rephrase"
+      ) {
+        bodies.push(request.postDataJSON() as Record<string, unknown>);
+      }
+    });
+    const fixture = loadDetectorFixture("hanging-piece-7");
+    const recorded = fixture.recorded!.white;
+    const analysis = recordedAnalysis(
+      fixture.fen,
+      fixture.move,
+      fixture.kidColor,
+      1,
+      recorded.linesBefore,
+      recorded.linesAfter,
+    );
+    const fact = selectFact(analysis.facts)!;
+    expect(fact.kind).toBe("hanging-piece");
+    expect(matchesEscape(fact, fixture.move, fixture.kidColor)).toBe(true);
+    const nudgeSlots = slotsFor(fact, fixture.kidColor);
+    const nudgeReference = chosenLine(
+      "coach.hanging-piece.nudge",
+      nudgeSlots,
+      0,
+    );
+    const nudgeDisplay = chosenLine("coach.hanging-piece.nudge", nudgeSlots, 1);
+    const lateReference = chosenLine("coach.hanging-piece.late", nudgeSlots, 0);
+    const lateDisplay = chosenLine("coach.hanging-piece.late", nudgeSlots, 1);
+    const revealSlots = slotsFor(fact, fixture.kidColor, fixture.move);
+    const revealReference = chosenLine("coach.reveal.escape", revealSlots, 0);
+    const revealDisplay = chosenLine("coach.reveal.escape", revealSlots, 1);
+    const review = reviewLines(analysis, fixture.kidColor);
+    const explainReference = chosenLine(
+      "coach.hanging-piece.explain",
+      nudgeSlots,
+      0,
+    );
+    const references = [
+      nudgeReference.text,
+      `${lateReference.text} ${revealReference.text}`,
+      `${explainReference.text} ${revealReference.text}`,
+    ];
+    expect(nudgeDisplay.key).toBe("coach.hanging-piece.nudge.2");
+    expect(nudgeDisplay.text).not.toBe(references[0]);
+    expect(`${lateDisplay.text} ${revealDisplay.text}`).not.toBe(references[1]);
+    expect(review.text).not.toBe(references[2]);
+    const seed = async (animal: "fox" | "owl", finish: boolean) => {
+      const profile = await freshProfile(server!.url, animal);
+      const game = await seedGame(page, profile.id, {
+        fen: fixture.fen,
+        kidColor: fixture.kidColor,
+      });
+      const moved = gameReducer(game.state, {
+        type: "KID_MOVE",
+        from: fixture.move.slice(0, 2),
+        to: fixture.move.slice(2, 4),
+      });
+      const waiting = gameReducer(moved, {
+        type: "GRADE_READY",
+        ply: 1,
+        turnToken: moved.turnToken,
+        analysis,
+      });
+      expect(waiting.phase).toBe("nudge");
+      const response = finish
+        ? await page.request.post(`/api/games/${game.id}/finish`, {
+            data: {
+              revision: game.revision,
+              state: gameReducer(waiting, { type: "RESIGN" }),
+            },
+          })
+        : await page.request.put(`/api/games/${game.id}`, {
+            data: { revision: game.revision, state: waiting },
+          });
+      expect(response.ok()).toBe(true);
+    };
+    await seed("fox", false);
+    mock.game.push(
+      { reply: { text: "Take another look." } },
+      { reply: { text: "Look at h7." } },
+    );
+    await page.goto("/");
+    await page.getByRole("button", { name: "Fox", exact: true }).click();
+    await page.getByRole("button", { name: "Continue game" }).click();
+    const bubble = page.getByTestId("coach-text");
+    await expect(bubble).toHaveAttribute("data-source", "llm");
+    await expect(bubble).toHaveText("Take another look.");
+    await page.getByRole("button", { name: "Show me", exact: true }).click();
+    await expect(bubble).toHaveAttribute("data-source", "template");
+    await expect(bubble).toHaveAttribute("data-reason", "unknown-square");
+    await expect(bubble).toHaveText(
+      `${lateDisplay.text} ${revealDisplay.text}`,
+    );
+    await seed("owl", true);
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let responseReady = false;
+    let released = false;
+    let routeFinished = false;
+    let responseBody: unknown;
+    let responseStatus = 0;
+    let routeError: unknown;
+    await page.route("**/api/coach/rephrase", async (route) => {
+      try {
+        const response = await route.fetch();
+        responseStatus = response.status();
+        responseBody = await response.json();
+        responseReady = true;
+        await hold;
+        try {
+          await route.fulfill({ response });
+        } catch (error) {
+          if (
+            !/ABORTED|CANCELED/i.test(
+              route.request().failure()?.errorText ?? "",
+            )
+          )
+            throw error;
+        }
+      } catch (error) {
+        routeError = error;
+      } finally {
+        routeFinished = true;
+      }
+    });
+    mock.game.push({ reply: { text: "Take another look." } });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Owl", exact: true }).click();
+    await page.getByRole("button", { name: "Game history" }).click();
+    await page.getByRole("button", { name: "Review game" }).click();
+    await expect.poll(() => responseReady).toBe(true);
+    expect(responseStatus).toBe(200);
+    expect(responseBody).toMatchObject({
+      text: "Take another look.",
+      source: "llm",
+    });
+    expect(released).toBe(false);
+    await expect(bubble).toHaveAttribute("data-source", "template", {
+      timeout: 8_000,
+    });
+    await expect(bubble).toHaveAttribute("data-reason", "timeout");
+    await expect(bubble).toHaveText(review.text);
+    expect(released).toBe(false);
+    released = true;
+    release?.();
+    release = undefined;
+    await expect.poll(() => routeFinished).toBe(true);
+    expect(routeError).toBeUndefined();
+    await expect.poll(() => bodies.length).toBe(3);
+    const outbound = mock.requests.filter(({ kind }) => kind === "game");
+    expect(outbound).toHaveLength(3);
+    for (const [index, body] of bodies.entries()) {
+      expect(Object.keys(body).sort()).toEqual(
+        ["fact", "kidColor", "language", "mode", "templateText"].sort(),
+      );
+      expect(body.templateText).toBe(references[index]);
+      const prompt = JSON.parse(outbound[index]!.body) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      expect(
+        prompt.messages.find(({ role }) => role === "user")?.content,
+      ).toContain(`Reference note: ${references[index]}`);
+    }
+  } finally {
+    release?.();
+    await context?.close();
+    if (server) await stopServer(server.child, "SIGTERM");
+    await mock.close();
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("Chinese coaching stays silent and skips a connected model", async ({
+  browser,
+}) => {
+  const home = await mkdtemp(join(tmpdir(), "pawnpal-chinese-model-"));
+  const mock = await openMock();
+  let server: Awaited<ReturnType<typeof startServer>> | undefined;
+  let context: BrowserContext | undefined;
+  try {
+    server = await startServer(home);
+    mock.cli.push({ reply: { text: "Move your knight somewhere safe." } });
+    await coach(home, mock.url, "local-model");
+    context = await browser.newContext({
+      locale: "en-US",
+      baseURL: server.url,
+    });
+    const page = await context.newPage();
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(request.url()));
+    const fixture = loadDetectorFixture("hanging-piece-7");
+    await page.addInitScript((recording) => {
+      localStorage.setItem("pawnpal.locale", "zh-Hans");
+      localStorage.setItem("pawnpal.voiceOn", "true");
+      globalThis.__pawnpalReplay = recording;
+      Object.defineProperty(window, "speechSynthesis", {
+        configurable: true,
+        value: {
+          getVoices: () => [{ lang: "en-US", localService: true }],
+          addEventListener() {},
+          removeEventListener() {},
+          cancel() {},
+          speak: () => sessionStorage.setItem("spoken", "yes"),
+        },
+      });
+      Object.defineProperty(window, "SpeechSynthesisUtterance", {
+        configurable: true,
+        value: class {
+          constructor(public text: string) {}
+        },
+      });
+    }, recordingFor(fixture));
+    expect(
+      (await (await page.request.get("/api/coach/status")).json()).enabled,
+    ).toBe(true);
+    await openDevFen(page, fixture.fen, fixture.kidColor, { replay: true });
+    await playMove(page, fixture.move);
+    await expect(
+      page.locator('[data-testid="coach-text"][data-mode="nudge"]'),
+    ).toBeVisible({ timeout: 8_000 });
+    await page.getByRole("button", { name: "保留这步" }).click();
+    await expect(
+      page.locator('[data-testid="coach-text"][data-mode="explain"]'),
+    ).toBeVisible();
+    expect(
+      requests.filter((url) => new URL(url).pathname === "/api/coach/rephrase"),
+    ).toEqual([]);
+    expect(mock.requests.filter(({ kind }) => kind === "game")).toHaveLength(0);
+    expect(
+      await page.evaluate(() => sessionStorage.getItem("spoken")),
+    ).toBeNull();
+  } finally {
     await context?.close();
     if (server) await stopServer(server.child, "SIGTERM");
     await mock.close();

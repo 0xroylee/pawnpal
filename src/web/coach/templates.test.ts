@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { finalizeFact, type FactKind } from "../../shared/coach/types.js";
-import {
-  createVariantPicker,
-  factParams,
-  messageKeys,
-  renderMessage,
-} from "./templates.js";
+import messages from "../i18n/en.json";
+import { factParams, messageKeys, renderMessage } from "./templates.js";
 
 const kinds: FactKind[] = [
   "allowed-mate",
@@ -59,7 +55,7 @@ describe("coach templates", () => {
       kind: fact.kind,
       mode: "explain",
       fact,
-      picker: createVariantPicker(() => 0),
+      ply: 0,
       kidColor: "w",
     });
     expect(message.text).toContain("knight");
@@ -69,13 +65,60 @@ describe("coach templates", () => {
   });
 
   it("rotates variants without repeating the same group consecutively", () => {
-    const picker = createVariantPicker(() => 0);
-    const keys = messageKeys("threat", "nudge");
-    const otherKeys = messageKeys("missed-mate", "nudge");
-    const first = picker.pick(keys);
+    const result = renderMessage({
+      locale: "en",
+      kind: "allowed-mate",
+      mode: "reveal",
+      kidColor: "w",
+      params: { betterPiece: "knight" },
+      history: { "coach.allowed-mate.reveal": ["coach.allowed-mate.reveal.3"] },
+      ply: 2,
+    });
+    expect(result.key).toBe("coach.allowed-mate.reveal.1");
 
-    expect(picker.pick(keys)).not.toBe(first);
-    expect(picker.pick(keys)).toBe(first);
-    expect(picker.pick(otherKeys)).toBe(otherKeys[0]);
+    const input = {
+      locale: "en",
+      kind: "played-fork",
+      mode: "nudge",
+      kidColor: "w",
+      params: { piece: "knight" },
+      ply: 0,
+    } as const;
+    const keys = messageKeys("played-fork", "nudge");
+    expect(keys).toEqual([
+      "coach.played-fork.nudge.1",
+      "coach.played-fork.nudge.2",
+    ]);
+    for (const key of keys) {
+      const placeholders = [...messages[key].matchAll(/\{([^}]+)\}/g)].map(
+        (match) => match[1],
+      );
+      expect(
+        placeholders.every((slot) => slot === "piece"),
+        `${key} is eligible`,
+      ).toBe(true);
+    }
+    const first = renderMessage(input);
+    const second = renderMessage({ ...input, history: first.history });
+    const third = renderMessage({ ...input, history: second.history });
+    expect([first.key, second.key, third.key]).toEqual([
+      keys[0],
+      keys[1],
+      keys[0],
+    ]);
+    expect(third.history["coach.played-fork.nudge"]).toEqual([
+      keys[1],
+      keys[0],
+    ]);
+    const other = renderMessage({
+      ...input,
+      mode: "explain",
+      history: third.history,
+    });
+    expect(other.key).toBe("coach.played-fork.explain.1");
+    expect(other.history["coach.played-fork.nudge"]).toEqual(
+      third.history["coach.played-fork.nudge"],
+    );
+    expect(other.history["coach.played-fork.explain"]).toEqual([other.key]);
   });
 });

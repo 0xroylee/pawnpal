@@ -8,6 +8,7 @@ describe("CoachBubble", () => {
   it("renders a graded coach message with Pip, fact metadata, and dismiss action", () => {
     const onDismiss = vi.fn();
     const message: CoachMessage = {
+      reference: "reference",
       text: "The queen can capture your pawn. Move your pawn to safety.",
       mode: "reveal",
       kind: "hanging-piece",
@@ -37,6 +38,7 @@ describe("CoachBubble", () => {
 
   it("renders compact hint messages without a duplicate More help action", () => {
     const message: CoachMessage = {
+      reference: "reference",
       text: "Take a look at your pawn.",
       mode: "hint1",
       pip: "encouraging",
@@ -54,6 +56,7 @@ describe("CoachBubble", () => {
       <CoachBubble
         message={{
           text: "Pip is thinking",
+          reference: "Pip is thinking",
           mode: "hint1",
           pip: "thinking",
         }}

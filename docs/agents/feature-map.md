@@ -60,11 +60,11 @@ In computer games, after a mistake or blunder Pip says what went wrong in one or
 
 - Facts: `src/web/coach/detectors/` (one file per fact kind, registry in `index.ts`, ordering in `priority.ts`)
 - Board math: `src/web/coach/see.ts`, `material.ts`, `boardQueries.ts`
-- Wording: `src/web/coach/templates.ts`, coach keys in `en.json` and `zh-Hans.json` (spec 17), [Pip's voice](../pip-voice.md)
+- Wording: `src/web/coach/templates.ts` (`renderMessage`, `formatMessage`), `src/web/coach/chooser/` (`choose`), coach keys in `en.json` and `zh-Hans.json` (specs 17 and 19), [Pip's voice](../pip-voice.md)
 - Board marks: `src/web/coach/annotations.ts`, `src/web/board/BoardOverlay.tsx`, `overlayGeometry.ts`
 - Bubble: `src/web/screens/CoachBubble.tsx`, `src/web/coach/coachState.ts`, `src/web/game/useCoach.ts`
 - Types: `src/shared/coach/types.ts` (`CoachFact`, `COACH_FACT_SCHEMA_VERSION`)
-- Tests: `tests/fixtures/coach/detectors.json`, `src/web/coach/detectors/detectors.fixtures.test.ts`, `tests/integration/coach-fixtures.test.ts`, `tests/unit/coach-wording.test.ts`, `tests/unit/coach/`, `tests/e2e/coach-detectors.spec.ts`, `coach-hints.spec.ts`, `coach-praise.spec.ts`, `game-feedback.spec.ts`
+- Tests: `tests/fixtures/coach/detectors.json`, `tests/fixtures/coach/chooser-*.json`, `src/web/coach/detectors/detectors.fixtures.test.ts`, `tests/integration/coach-fixtures.test.ts`, `tests/unit/coach-wording.test.ts`, `tests/unit/coach/`, `tests/e2e/coach-detectors.spec.ts`, `coach-chooser.spec.ts`, `coach-reveal-chooser.spec.ts`, `coach-hints.spec.ts`, `coach-praise.spec.ts`, `coach-zh.spec.ts`, `game-feedback.spec.ts`, `site/demo-coach.spec.ts`
 
 ## Try again and Show me
 
@@ -90,7 +90,7 @@ After a game Pip walks through up to five key moments. Past games open the same 
 
 - Moments: `src/shared/game/moments.ts` (`reviewMoments`, `isGreatMove`, `fixedMistake`)
 - Screen: `src/web/screens/ReviewScreen.tsx`
-- Tests: `tests/e2e/saved-game.spec.ts`
+- Tests: `tests/e2e/saved-game.spec.ts` and `tests/e2e/friends/review.spec.ts` cover deterministic review choices, including private friend review.
 
 ## Coach rephrasing with a local model
 
@@ -98,9 +98,9 @@ A grown-up connects Ollama or another OpenAI-compatible server and Pip's lines g
 
 - Server: `src/server/llm/` (`client.ts`, `rephrase.ts`, `brain.ts` with the circuit breaker and pause log, `recommended-models.json`), `src/server/commands.ts` (`coachStatusLine`, `runCommand`), `src/server/llm/routes.ts` (`/api/coach/status`, `/api/coach/rephrase`), `src/server/db/jsonBody.ts`
 - Shared rules: `src/shared/coach/promptBuilder.ts`, `src/shared/coach/validateRephrase.ts`, `src/shared/coach/pieceWords.ts`
-- Client: `src/web/game/useRephrasedMessage.ts` (app requests omit `kidAge`) over `src/web/backend/http.ts`
+- Client: `src/web/game/useRephrasedMessage.ts` (app requests omit `kidAge` and send the fixed `.1` reference from `formatMessage`) over `src/web/backend/http.ts`
 - Measurements: [docs/llm-models.md](../llm-models.md)
-- Tests: `src/server/llm/routes.test.ts`, `src/server/llm/mockOpenAi.ts`, `tests/e2e/llm.spec.ts`, `tests/e2e/cli.spec.ts`
+- Tests: `src/server/llm/routes.test.ts`, `src/server/llm/mockOpenAi.ts`, `tests/e2e/llm.spec.ts` (references and fallback), `tests/e2e/cli.spec.ts`
 
 ## First run and grown-up commands
 

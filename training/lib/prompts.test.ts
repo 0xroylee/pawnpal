@@ -91,6 +91,10 @@ describe("buildPromptRecords", () => {
     const repeated = positions.flatMap((position) =>
       buildPromptRecords(position, options),
     );
+    const otherSeed = positions.flatMap((position) =>
+      buildPromptRecords(position, { ...options, variantSeed: 999 }),
+    );
+    expect(otherSeed).toEqual(records);
     const modes = new Set(records.map((record) => record.mode));
     const mock = mockOpenAi();
     const client = createLlmClient({

@@ -5,7 +5,7 @@ import { finalizeFact } from "../../src/shared/coach/types.ts";
 import {
   betterMoverIsThreatenedPiece,
   messageKeys,
-  renderMessage,
+  formatMessage,
 } from "../../src/web/coach/templates.ts";
 
 const messages = JSON.parse(
@@ -52,24 +52,24 @@ describe("coach wording", () => {
     });
 
     for (const key of messageKeys(fact.kind, "explain")) {
-      const rendered = renderMessage({
+      const rendered = formatMessage({
         locale: "en",
         kind: fact.kind,
         mode: "explain",
         fact,
-        picker: { pick: () => key },
+        key,
         kidColor: "w",
       }).text;
       expect(rendered).toContain("three moves");
       expect(rendered).toMatch(/first move/);
       expect(rendered).not.toMatch(/next\b/i);
       expect(rendered).toContain("rook");
-      const chinese = renderMessage({
+      const chinese = formatMessage({
         locale: "zh-Hans",
         kind: fact.kind,
         mode: "explain",
         fact,
-        picker: { pick: () => key },
+        key,
         kidColor: "w",
       }).text;
       expect(chinese).toContain("三步");
@@ -91,12 +91,12 @@ describe("coach wording", () => {
 
     for (const mode of ["explain", "reveal", "praise"] as const) {
       for (const key of messageKeys(fact.kind, mode)) {
-        const rendered = renderMessage({
+        const rendered = formatMessage({
           locale: "en",
           kind: fact.kind,
           mode,
           fact,
-          picker: { pick: () => key },
+          key,
           kidColor: "w",
         }).text;
         expect(rendered).not.toMatch(/\bking\b/i);
@@ -111,12 +111,12 @@ describe("coach wording", () => {
       "missed-fork",
     ] as const) {
       for (const key of messageKeys(kind, "explain")) {
-        const rendered = renderMessage({
+        const rendered = formatMessage({
           locale: "en",
           kind,
           mode: "explain",
           kidColor: "w",
-          picker: { pick: () => key },
+          key,
         }).text;
         expect(rendered, key).toMatch(/\b(?:had|could have|would have)\b/i);
       }
@@ -126,12 +126,12 @@ describe("coach wording", () => {
   it("keeps every late explanation retrospective", () => {
     for (const kind of [...factKinds, "noFact"] as const) {
       for (const key of messageKeys(kind, "late")) {
-        const rendered = renderMessage({
+        const rendered = formatMessage({
           locale: "en",
           kind,
           mode: "late",
           kidColor: "w",
-          picker: { pick: () => key },
+          key,
         }).text;
         expect(rendered, key).toMatch(
           /\b(?:had|could have|would have|was|were|left|gave|allowed|led|let|made|created|passed up)\b/i,
@@ -152,12 +152,12 @@ describe("coach wording", () => {
     const key = "coach.hanging-piece.reveal.2" as const;
 
     expect(
-      renderMessage({
+      formatMessage({
         locale: "en",
         kind: fact.kind,
         mode: "reveal",
         fact,
-        picker: { pick: () => key },
+        key,
         kidColor: "w",
       }).text,
     ).toContain("opponent's rook");
@@ -176,18 +176,33 @@ describe("coach wording", () => {
     expect(betterMoverIsThreatenedPiece(fact, playedMoveUci, "w")).toBe(true);
 
     const keys = messageKeys(fact.kind, "reveal", { escape: true });
-    expect(keys).toHaveLength(2);
+    expect(keys).toHaveLength(3);
     for (const key of keys) {
-      const rendered = renderMessage({
+      const rendered = formatMessage({
         locale: "en",
         kind: fact.kind,
         mode: "reveal",
         fact,
         playedMoveUci,
-        picker: { pick: () => key },
+        key,
         kidColor: "w",
       }).text;
-      expect(rendered).toMatch(/safe square|out of danger/i);
+      if (key === "coach.reveal.escape.3") {
+        expect(rendered).toBe("If your rook is in danger, try this move.");
+        expect(
+          formatMessage({
+            locale: "zh-Hans",
+            kind: fact.kind,
+            mode: "reveal",
+            fact,
+            playedMoveUci,
+            key,
+            kidColor: "w",
+          }).text,
+        ).toBe("要是你的车有危险，试试这一步。");
+      } else {
+        expect(rendered).toMatch(/safe square|out of danger/i);
+      }
       expect(rendered).not.toMatch(/protect your rook/);
     }
   });
@@ -205,23 +220,23 @@ describe("coach wording", () => {
     expect(betterMoverIsThreatenedPiece(fact, playedMoveUci, "w")).toBe(false);
 
     for (const key of messageKeys(fact.kind, "reveal")) {
-      const rendered = renderMessage({
+      const rendered = formatMessage({
         locale: "en",
         kind: fact.kind,
         mode: "reveal",
         fact,
         playedMoveUci,
-        picker: { pick: () => key },
+        key,
         kidColor: "w",
       }).text;
       expect(rendered).toContain("other rook");
-      const chinese = renderMessage({
+      const chinese = formatMessage({
         locale: "zh-Hans",
         kind: fact.kind,
         mode: "reveal",
         fact,
         playedMoveUci,
-        picker: { pick: () => key },
+        key,
         kidColor: "w",
       }).text;
       expect(chinese).toContain("另一个车");
@@ -271,40 +286,85 @@ describe("coach wording", () => {
     }
   });
 
-  it("provides two variants for every fact mode and each hint tier", () => {
-    for (const locale of locales) {
-      for (const kind of factKinds) {
-        for (const mode of modes) {
+  it("provides variants with distinct openings and guaranteed slots", () => {
+    const seven = factKinds.filter((kind) => kind !== "played-fork");
+    const guaranteed: Record<string, string[]> = {
+      "allowed-fork": ["piece", "attacker", "target"],
+      "allowed-mate": ["piece", "betterPiece", "attacker", "mateIn"],
+      "hanging-piece": ["piece", "betterPiece", "attacker"],
+      "missed-capture": ["piece", "betterPiece", "target"],
+      "missed-fork": ["piece", "betterPiece", "target"],
+      "missed-mate": ["piece", "betterPiece", "mateIn"],
+      "played-fork": ["piece", "betterPiece", "target"],
+      threat: ["piece", "attacker", "target"],
+      noFact: [],
+      generic: [],
+      escape: ["piece", "betterPiece"],
+    };
+    const groups: [string, number, string[]][] = [];
+    for (const kind of factKinds) {
+      for (const mode of modes) {
+        const minimum =
+          kind === "played-fork"
+            ? mode === "praise"
+              ? 4
+              : 2
+            : mode === "praise"
+              ? 2
+              : mode === "late"
+                ? 3
+                : 4;
+        groups.push([`coach.${kind}.${mode}.`, minimum, guaranteed[kind]!]);
+      }
+      groups.push([
+        `hint.tier2.${kind}.`,
+        seven.includes(kind) && kind.startsWith("missed-") ? 4 : 2,
+        guaranteed[kind]!,
+      ]);
+    }
+    for (const mode of ["explain", "nudge", "late", "praise"])
+      groups.push([`coach.noFact.${mode}.`, 3, []]);
+    groups.push(
+      ["coach.reveal.generic.", 3, []],
+      ["coach.reveal.escape.", 3, guaranteed.escape!],
+      ["hint.tier1.", 4, ["piece"]],
+      ["hint.tier2.generic.", 4, []],
+      ["hint.tier3.", 4, []],
+    );
+    for (const locale of locales)
+      for (const [prefix, minimum, slots] of groups) {
+        const keys = keysFor(prefix, locale);
+        expect(keys.length, `${locale} ${prefix}`).toBeGreaterThanOrEqual(
+          minimum,
+        );
+        const texts = keys.map((key) => messagesByLocale[locale][key]!);
+        const openings = texts.map((line) =>
+          locale === "en"
+            ? line.toLowerCase().split(/\s+/).slice(0, 3).join(" ")
+            : [...line].slice(0, 4).join(""),
+        );
+        for (let i = 2; i < keys.length; i++) {
           expect(
-            keysFor(`coach.${kind}.${mode}.`, locale).length,
-          ).toBeGreaterThanOrEqual(2);
+            openings.slice(0, i),
+            `${locale} ${keys[i]} opening`,
+          ).not.toContain(openings[i]);
+          const used = [...texts[i]!.matchAll(/\{(\w+)\}/g)].map(
+            (match) => match[1],
+          );
+          expect(
+            used.every((slot) => slots.includes(slot!)),
+            `${locale} ${keys[i]} slots`,
+          ).toBe(true);
         }
         expect(
-          keysFor(`hint.tier2.${kind}.`, locale).length,
-        ).toBeGreaterThanOrEqual(2);
+          texts.some((line) =>
+            [...line.matchAll(/\{(\w+)\}/g)].every((match) =>
+              slots.includes(match[1]!),
+            ),
+          ),
+          `${locale} ${prefix} has guaranteed slots`,
+        ).toBe(true);
       }
-
-      expect(
-        keysFor("coach.noFact.explain.", locale).length,
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        keysFor("coach.noFact.nudge.", locale).length,
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        keysFor("coach.noFact.late.", locale).length,
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        keysFor("coach.noFact.praise.", locale).length,
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        keysFor("coach.reveal.generic.", locale).length,
-      ).toBeGreaterThanOrEqual(2);
-      expect(keysFor("hint.tier1.", locale).length).toBeGreaterThanOrEqual(2);
-      expect(
-        keysFor("hint.tier2.generic.", locale).length,
-      ).toBeGreaterThanOrEqual(2);
-      expect(keysFor("hint.tier3.", locale).length).toBeGreaterThanOrEqual(2);
-    }
   });
 
   it("keeps move notation out of every nudge variant", () => {
@@ -323,12 +383,12 @@ describe("coach wording", () => {
             });
       for (const key of messageKeys(kind, "nudge")) {
         for (const locale of locales) {
-          const { text } = renderMessage({
+          const { text } = formatMessage({
             locale,
             kind,
             mode: "nudge",
             fact,
-            picker: { pick: () => key },
+            key,
             kidColor: "w",
           });
           expect(text, key).not.toMatch(/[a-h][1-8]|\b[O0]-[O0]/);

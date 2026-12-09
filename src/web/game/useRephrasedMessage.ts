@@ -45,7 +45,7 @@ export function useRephrasedMessage(
         {
           fact: message.fact,
           mode: modes[message.mode],
-          templateText: message.text,
+          templateText: message.reference,
           kidColor,
           language: "en",
         },
@@ -64,6 +64,14 @@ export function useRephrasedMessage(
     };
   }, [enabled, kidColor, message, timeoutMs]);
   if (!message || !enabled || !message.fact) return message;
-  if (resolved?.message === message) return { ...message, ...resolved.answer };
+  if (resolved?.message === message)
+    return {
+      ...message,
+      ...resolved.answer,
+      text:
+        resolved.answer.source === "template"
+          ? message.text
+          : resolved.answer.text,
+    };
   return { ...message, text: t("coach.thinking"), pip: "thinking" as const };
 }

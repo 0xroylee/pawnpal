@@ -4,7 +4,6 @@ import {
   useLayoutEffect,
   useReducer,
   useRef,
-  useState,
 } from "react";
 import {
   coachReducer,
@@ -22,23 +21,18 @@ type GameTracker = {
   analyses: Record<number, GameState["analyses"][number]>;
 };
 
-export function useCoach(
-  game: GameState,
-  rng: () => number = Math.random,
-): {
+export function useCoach(game: GameState): {
   coach: CoachState;
   dismiss: () => void;
 } {
   const locale = useLocale();
-  const [variantSeed] = useState(() => rng());
   const reducer = useCallback(
     (state: CoachState, event: CoachEvent) =>
       coachReducer(state, event, {
-        variantSeed,
         kidColor: game.kidColor,
         locale,
       }),
-    [game.kidColor, variantSeed, locale],
+    [game.kidColor, locale],
   );
   const [coach, dispatchCoach] = useReducer(reducer, initialCoachState);
   const tracker = useRef<GameTracker | null>(null);

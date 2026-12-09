@@ -47,6 +47,15 @@ const fixtureSets = [
       ),
     ) as Fixture[],
   },
+  {
+    url: new URL("../fixtures/coach/chooser-detectors.json", import.meta.url),
+    fixtures: JSON.parse(
+      await readFile(
+        new URL("../fixtures/coach/chooser-detectors.json", import.meta.url),
+        "utf8",
+      ),
+    ) as Fixture[],
+  },
 ];
 const shouldRecord = process.env.PAWNPAL_RECORD_FIXTURES === "1";
 const verifyAll = process.env.PAWNPAL_ENGINE_FIXTURES === "1";

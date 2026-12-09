@@ -17,7 +17,14 @@ import {
   startServer,
   stopServer,
 } from "./helpers.js";
-import { loadDetectorFixture } from "./replay.js";
+import { loadDetectorFixture, recordingFor } from "./replay.js";
+import {
+  matchesEscape,
+  recordedAnalysis,
+  reviewLines,
+  slotsFor,
+} from "./coach-review-support.js";
+import { selectFact } from "../../src/web/coach/detectors/priority.js";
 
 const isolatedTest = test.extend<{ ownServer: string }>({
   ownServer: async ({ browserName }, use) => {
@@ -489,3 +496,658 @@ isolatedTest(
     );
   },
 );
+
+isolatedTest(
+  "review choices stay fixed when navigating between recorded moments",
+  async ({ page, ownServer }) => {
+    const fixture = JSON.parse(
+      await readFile(
+        new URL("../fixtures/coach/chooser-review.json", import.meta.url),
+        "utf8",
+      ),
+    ) as { startFen: string; moves: string[]; fixtureIds: string[] };
+    const [beforeOne, afterOne, beforeThree, afterThree] =
+      fixture.fixtureIds.flatMap(
+        (id) => recordingFor(loadDetectorFixture(id)).positions,
+      );
+    const first = recordedAnalysis(
+      beforeOne!.fen,
+      fixture.moves[0]!,
+      "w",
+      1,
+      beforeOne!.lines,
+      afterOne!.lines,
+    );
+    const third = recordedAnalysis(
+      beforeThree!.fen,
+      fixture.moves[2]!,
+      "w",
+      3,
+      beforeThree!.lines,
+      afterThree!.lines,
+    );
+    expect([first.grade, third.grade]).toEqual(["blunder", "blunder"]);
+    const expectedFirst = reviewLines(first, "w");
+    const expectedThird = reviewLines(third, "w");
+    expect(expectedFirst.explain.key).toBe("coach.hanging-piece.explain.2");
+    expect(expectedThird.explain.key).toBe("coach.hanging-piece.explain.4");
+    let state = gameReducer(initialGame(), {
+      type: "NEW_GAME",
+      kidColor: "w",
+      fen: fixture.startFen,
+      offerTryAgain: false,
+    });
+    const started = state;
+    for (const analysis of [first, third]) {
+      if (analysis.ply === 3)
+        state = gameReducer(state, {
+          type: "OPPONENT_MOVE",
+          uci: fixture.moves[1]!,
+          turnToken: state.turnToken,
+        });
+      state = gameReducer(state, {
+        type: "KID_MOVE",
+        from: analysis.moveUci.slice(0, 2),
+        to: analysis.moveUci.slice(2, 4),
+      });
+      state = gameReducer(state, {
+        type: "GRADE_READY",
+        ply: analysis.ply,
+        turnToken: state.turnToken,
+        analysis,
+      });
+    }
+    expect(state.history.map((move) => move.uci)).toEqual(fixture.moves);
+    const finished = gameReducer(state, { type: "RESIGN" });
+    const profile = await freshProfile(ownServer, "owl");
+    const createdResponse = await page.request.post("/api/games", {
+      data: { profileId: profile.id, state: started },
+    });
+    expect(createdResponse.ok()).toBe(true);
+    const created = await createdResponse.json();
+    const finishResponse = await page.request.post(
+      `/api/games/${created.id}/finish`,
+      { data: { revision: created.revision, state: finished } },
+    );
+    expect(finishResponse.ok(), await finishResponse.text()).toBe(true);
+    await pickProfile(page, "Owl");
+    await page.getByRole("button", { name: "Game history" }).click();
+    await page.getByRole("button", { name: "Review game" }).click();
+    const bubble = page.getByTestId("coach-text");
+    await expect(bubble).toHaveText(expectedFirst.text);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(bubble).toHaveText(expectedThird.text);
+    await page.getByRole("button", { name: "Previous", exact: true }).click();
+    await expect(bubble).toHaveText(expectedFirst.text);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(bubble).toHaveText(expectedThird.text);
+  },
+);
+
+for (const locale of ["en", "zh-Hans"] as const) {
+  for (const [id, prelude, traded] of [
+    ["missed-capture-7", ["a1b2", "g8f8", "b2a1", "f8g8"], true],
+    ["hanging-piece-7", ["a1b1", "h8h7", "b1a1", "h7h8"], false],
+  ] as const) {
+    isolatedTest(
+      `${locale} review escape wording for ${traded ? "a trade" : "a quiet move"}`,
+      async ({ page, ownServer }) => {
+        const fixture = loadDetectorFixture(id);
+        const lines = fixture.recorded!.white;
+        let state = gameReducer(initialGame(), {
+          type: "NEW_GAME",
+          kidColor: "w",
+          fen: fixture.fen,
+          offerTryAgain: false,
+        });
+        const initial = state;
+        for (const [index, uci] of prelude.entries()) {
+          state =
+            index % 2 === 0
+              ? gameReducer(state, {
+                  type: "KID_MOVE",
+                  from: uci.slice(0, 2),
+                  to: uci.slice(2, 4),
+                })
+              : gameReducer(state, {
+                  type: "OPPONENT_MOVE",
+                  uci,
+                  turnToken: state.turnToken,
+                });
+          if (index % 2 === 0)
+            state = gameReducer(state, {
+              type: "GRADE_TIMEOUT",
+              ply: state.history.length,
+              turnToken: state.turnToken,
+            });
+        }
+        expect(state.history.map((move) => move.uci)).toEqual([...prelude]);
+        const analysis = recordedAnalysis(
+          state.fen,
+          fixture.move,
+          "w",
+          5,
+          lines.linesBefore,
+          lines.linesAfter,
+        );
+        const fact = selectFact(analysis.facts)!;
+        expect(analysis.grade).toBe("blunder");
+        expect(fact.kind).toBe("hanging-piece");
+        expect(matchesEscape(fact, fixture.move, "w")).toBe(true);
+        expect(fact.betterMoveUci).toBe(lines.linesBefore[0]!.uci);
+        const bestLine = lines.linesBefore[0]!;
+        const board = new Chess(state.fen);
+        const best = board.move(bestLine.pv[0]!);
+        const reply = board.move(bestLine.pv[1]!);
+        expect(best.piece).toBe("r");
+        expect(reply.captured === "r" && reply.to === best.to).toBe(traded);
+        if (!traded) expect(board.get(best.to)?.type).toBe("r");
+        state = gameReducer(state, {
+          type: "KID_MOVE",
+          from: fixture.move.slice(0, 2),
+          to: fixture.move.slice(2, 4),
+        });
+        state = gameReducer(state, {
+          type: "GRADE_READY",
+          ply: 5,
+          turnToken: state.turnToken,
+          analysis,
+        });
+        const finished = gameReducer(state, { type: "RESIGN" });
+        const profile = await freshProfile(ownServer, "owl");
+        const createdResponse = await page.request.post("/api/games", {
+          data: { profileId: profile.id, state: initial },
+        });
+        expect(createdResponse.ok()).toBe(true);
+        const created = await createdResponse.json();
+        const saved = await page.request.post(
+          `/api/games/${created.id}/finish`,
+          { data: { revision: created.revision, state: finished } },
+        );
+        expect(saved.ok(), await saved.text()).toBe(true);
+        if (locale === "zh-Hans")
+          await page.addInitScript(() =>
+            localStorage.setItem("pawnpal.locale", "zh-Hans"),
+          );
+        await pickProfile(page, locale === "en" ? "Owl" : "猫头鹰");
+        await page
+          .getByRole("button", {
+            name: locale === "en" ? "Game history" : "游戏记录",
+          })
+          .click();
+        await page
+          .getByRole("button", {
+            name: locale === "en" ? "Review game" : "回顾这局",
+          })
+          .click();
+        const text = page.getByTestId("coach-text");
+        await expect(text).toHaveAttribute("data-fact-kind", "hanging-piece");
+        await expect(text).toContainText(
+          locale === "en"
+            ? "If your rook is in danger, try this move."
+            : "要是你的车有危险，试试这一步。",
+        );
+        await expect(
+          page.locator(
+            `[data-arrow-kind="better"][data-arrow-from="${best.from}"][data-arrow-to="${best.to}"]`,
+          ),
+        ).toBeVisible();
+      },
+    );
+  }
+
+  isolatedTest(
+    `${locale} review describes a missed mate ending in stalemate`,
+    async ({ page, ownServer }) => {
+      const fixture = loadDetectorFixture("chooser-stalemate-review");
+      const initialFen = "1k6/2Q5/2K5/8/8/8/8/8 b - - 0 1";
+      const board = new Chess(initialFen);
+      expect(board.moves({ verbose: true }).map((move) => move.lan)).toEqual([
+        "b8a8",
+      ]);
+      board.move("b8a8");
+      expect(board.fen()).toBe(fixture.fen);
+      expect(new Chess(board.fen()).move("c7b7").san).toBe("Qb7#");
+      board.move(fixture.move);
+      expect(board.isStalemate()).toBe(true);
+      expect(board.moves()).toHaveLength(0);
+      let state = gameReducer(initialGame(), {
+        type: "NEW_GAME",
+        kidColor: "w",
+        fen: initialFen,
+      });
+      const initial = state;
+      state = gameReducer(state, {
+        type: "OPPONENT_MOVE",
+        uci: "b8a8",
+        turnToken: state.turnToken,
+      });
+      state = gameReducer(state, { type: "KID_MOVE", from: "c7", to: "b6" });
+      expect(state.result).toEqual({ winner: "draw", reason: "stalemate" });
+      expect(state.history).toHaveLength(2);
+      const raw = gradeMove({
+        ply: 2,
+        fenBefore: fixture.fen,
+        move: { uci: fixture.move, san: state.history[1]!.san },
+        kidColor: "w",
+        linesBefore: fixture.recorded!.white.linesBefore,
+        linesAfter: [],
+        ending: "stalemate",
+      });
+      const analysis = { ...raw, facts: [] };
+      expect(analysis.grade).toBe("blunder");
+      expect(analysis.facts).toEqual([]);
+      state = gameReducer(state, {
+        type: "GRADE_READY",
+        ply: 2,
+        turnToken: state.turnToken,
+        analysis,
+      });
+      expect(state.analyses[2]).toMatchObject({ grade: "blunder", facts: [] });
+      const profile = await freshProfile(ownServer, "owl");
+      const createdResponse = await page.request.post("/api/games", {
+        data: { profileId: profile.id, state: initial },
+      });
+      expect(createdResponse.ok()).toBe(true);
+      const created = await createdResponse.json();
+      const saved = await page.request.post(`/api/games/${created.id}/finish`, {
+        data: { revision: created.revision, state },
+      });
+      expect(saved.ok(), await saved.text()).toBe(true);
+      if (locale === "zh-Hans")
+        await page.addInitScript(() =>
+          localStorage.setItem("pawnpal.locale", "zh-Hans"),
+        );
+      await pickProfile(page, locale === "en" ? "Owl" : "猫头鹰");
+      await page
+        .getByRole("button", {
+          name: locale === "en" ? "Game history" : "游戏记录",
+        })
+        .click();
+      await page
+        .getByRole("button", {
+          name: locale === "en" ? "Review game" : "回顾这局",
+        })
+        .click();
+      await expect(
+        page.getByRole("heading", {
+          name:
+            locale === "en"
+              ? "It's a stalemate. Good game!"
+              : "逼和了。下得好！",
+          level: 2,
+        }),
+      ).toBeVisible();
+      const text = page.getByTestId("coach-text");
+      await expect(text).toHaveAttribute("data-mode", "explain");
+      await expect(text).not.toHaveAttribute("data-fact-kind", /.+/);
+      await expect(text).toContainText(
+        locale === "en"
+          ? "With that move, you missed a chance to do better."
+          : "走了这一步，你就错过了更好的机会。",
+      );
+    },
+  );
+
+  isolatedTest(
+    `${locale} Show me describes a nonterminal no-fact mistake`,
+    async ({ page, ownServer }) => {
+      const fixture = loadDetectorFixture("quiet-pawns-1");
+      const prelude = ["a1b1", "h8g8", "b1a1", "g8h8"];
+      let state = gameReducer(initialGame(), {
+        type: "NEW_GAME",
+        kidColor: "w",
+        fen: fixture.fen,
+      });
+      const initial = state;
+      for (const [index, uci] of prelude.entries()) {
+        state =
+          index % 2 === 0
+            ? gameReducer(state, {
+                type: "KID_MOVE",
+                from: uci.slice(0, 2),
+                to: uci.slice(2, 4),
+              })
+            : gameReducer(state, {
+                type: "OPPONENT_MOVE",
+                uci,
+                turnToken: state.turnToken,
+              });
+        if (index % 2 === 0)
+          state = gameReducer(state, {
+            type: "GRADE_TIMEOUT",
+            ply: state.history.length,
+            turnToken: state.turnToken,
+          });
+      }
+      expect(state.history.map((move) => move.uci)).toEqual(prelude);
+      const analysis = recordedAnalysis(
+        state.fen,
+        fixture.move,
+        "w",
+        5,
+        fixture.recorded!.white.linesBefore,
+        fixture.recorded!.white.linesAfter,
+      );
+      expect(analysis.grade).toBe("blunder");
+      expect(analysis.facts).toEqual([]);
+      state = gameReducer(state, { type: "KID_MOVE", from: "a2", to: "a3" });
+      expect(state.result).toBeUndefined();
+      state = gameReducer(state, {
+        type: "GRADE_READY",
+        ply: 5,
+        turnToken: state.turnToken,
+        analysis,
+      });
+      expect(state.phase).toBe("nudge");
+      const profile = await freshProfile(ownServer, "owl");
+      const createdResponse = await page.request.post("/api/games", {
+        data: { profileId: profile.id, state: initial },
+      });
+      expect(createdResponse.ok()).toBe(true);
+      const created = await createdResponse.json();
+      const saved = await page.request.put(`/api/games/${created.id}`, {
+        data: { revision: created.revision, state },
+      });
+      expect(saved.ok(), await saved.text()).toBe(true);
+      if (locale === "zh-Hans")
+        await page.addInitScript(() =>
+          localStorage.setItem("pawnpal.locale", "zh-Hans"),
+        );
+      await pickProfile(page, locale === "en" ? "Owl" : "猫头鹰");
+      await page
+        .getByRole("button", {
+          name: locale === "en" ? "Continue game" : "继续游戏",
+        })
+        .click();
+      await page
+        .getByRole("button", {
+          name: locale === "en" ? "Show me" : "给我看看",
+          exact: true,
+        })
+        .click();
+      const text = page.getByTestId("coach-text");
+      await expect(text).toHaveAttribute("data-mode", "reveal");
+      await expect(text).not.toHaveAttribute("data-fact-kind", /.+/);
+      await expect(text).toContainText(
+        locale === "en"
+          ? "Earlier, you had a better move."
+          : "刚才还有更好的走法。",
+      );
+    },
+  );
+}
+
+for (const locale of ["en", "zh-Hans"] as const) {
+  for (const scenario of [
+    {
+      name: "rook loss at ply 2",
+      fen: "2q5/4k3/5np1/3P3P/3N1K2/2R5/6R1/3r4 b - - 0 1",
+      prelude: ["f6h5"],
+      fixture: "chooser-r3-rook-loss",
+      kind: "hanging-piece",
+      ply: 2,
+      better: "f4g5",
+      pointer:
+        locale === "en"
+          ? "Try this move with your king."
+          : "试试用你的王走这一步。",
+      proof: "rook",
+    },
+    {
+      name: "rook loss at ply 3",
+      fen: "2q5/4k3/5np1/3P2KP/3N4/2R5/6R1/3r4 w - - 0 1",
+      prelude: ["g5f4", "f6h5"],
+      fixture: "chooser-r3-rook-loss",
+      kind: "hanging-piece",
+      ply: 3,
+      better: "f4g5",
+      pointer:
+        locale === "en"
+          ? "Here's a move for your king."
+          : "这一步可以走你的王。",
+      proof: "rook",
+    },
+    {
+      name: "shared knight threat at ply 3",
+      fen: new Chess().fen(),
+      prelude: ["e2e4", "e7e5"],
+      fixture: "chooser-r3-threat",
+      kind: "threat",
+      ply: 3,
+      better: "g1f3",
+      pointer:
+        locale === "en"
+          ? "Here's another move to try."
+          : "这里还有一步可以试试。",
+      proof: "threat",
+    },
+    {
+      name: "quiet alternative at ply 2",
+      fen: "Q3K3/8/8/4k3/3q4/8/1N3r2/8 b - - 0 1",
+      prelude: ["d4c3"],
+      fixture: "missed-fork-nonchecking-1",
+      kind: "hanging-piece",
+      ply: 2,
+      better: "b2d1",
+      pointer:
+        locale === "en"
+          ? "Try this move with your knight."
+          : "试试用你的马走这一步。",
+      proof: "quiet",
+    },
+  ] as const) {
+    isolatedTest(
+      `${locale} round 3 reveal: ${scenario.name}`,
+      async ({ page, ownServer }) => {
+        const fixture = loadDetectorFixture(scenario.fixture);
+        const recorded = fixture.recorded!.white;
+        const board = new Chess(scenario.fen);
+        const sans: string[] = [];
+        let state = gameReducer(initialGame(), {
+          type: "NEW_GAME",
+          kidColor: "w",
+          fen: scenario.fen,
+        });
+        const initial = state;
+        for (const uci of scenario.prelude) {
+          const turn = board.turn();
+          const move = board.move(uci);
+          sans.push(move.san);
+          if (turn === "w") {
+            state = gameReducer(state, {
+              type: "KID_MOVE",
+              from: uci.slice(0, 2),
+              to: uci.slice(2, 4),
+            });
+            state = gameReducer(state, {
+              type: "GRADE_TIMEOUT",
+              ply: state.history.length,
+              turnToken: state.turnToken,
+            });
+          } else
+            state = gameReducer(state, {
+              type: "OPPONENT_MOVE",
+              uci,
+              turnToken: state.turnToken,
+            });
+        }
+        expect(board.fen().split(" ").slice(0, 4)).toEqual(
+          fixture.fen.split(" ").slice(0, 4),
+        );
+        expect(state.fen).toBe(board.fen());
+        expect(state.history.map((move) => move.uci)).toEqual([
+          ...scenario.prelude,
+        ]);
+        const analysis = recordedAnalysis(
+          board.fen(),
+          fixture.move,
+          "w",
+          scenario.ply,
+          recorded.linesBefore,
+          recorded.linesAfter,
+        );
+        const fact = selectFact(analysis.facts)!;
+        expect(
+          analysis.grade === "mistake" || analysis.grade === "blunder",
+        ).toBe(true);
+        expect(fact.kind).toBe(scenario.kind);
+        expect(fact.betterMoveUci).toBe(scenario.better);
+        expect(recorded.linesBefore[0]!.uci).toBe(scenario.better);
+        expect(matchesEscape(fact, fixture.move, "w")).toBe(false);
+        const catalog = JSON.parse(
+          await readFile(
+            new URL("../../src/web/i18n/en.json", import.meta.url),
+            "utf8",
+          ),
+        ) as Record<string, string>;
+        const prefix = `coach.${scenario.kind}.reveal.`;
+        const keys = Object.keys(catalog)
+          .filter((key) => key.startsWith(prefix))
+          .sort(
+            (a, b) =>
+              Number(a.slice(prefix.length)) - Number(b.slice(prefix.length)),
+          );
+        const slots = slotsFor(fact, "w", fixture.move);
+        const eligible = keys.filter((key) =>
+          [...catalog[key]!.matchAll(/\{(\w+)\}/g)].every(
+            (match) => slots[match[1]!] !== undefined,
+          ),
+        );
+        expect(eligible).toEqual(keys);
+        expect(eligible).toHaveLength(4);
+        expect(eligible[scenario.ply % eligible.length]).toBe(
+          `${prefix}${scenario.ply === 2 ? 3 : 4}`,
+        );
+
+        const played = new Chess(board.fen());
+        const playedMove = played.move(fixture.move);
+        const playedReply = played.move(recorded.linesAfter[0]!.uci);
+        const better = new Chess(board.fen());
+        const betterMove = better.move(scenario.better);
+        const betterReply = better.move(recorded.linesBefore[0]!.pv[1]!);
+        expect(playedMove.color).toBe("w");
+        expect(betterMove.color).toBe("w");
+        if (scenario.proof === "rook") {
+          expect(fact.subject).toMatchObject({
+            type: "r",
+            color: "w",
+            square: "c3",
+          });
+          expect(fact.betterMover).toMatchObject({
+            type: "k",
+            color: "w",
+            square: "f4",
+          });
+          expect([playedReply.lan, betterReply.lan]).toEqual(["c8c3", "c8c3"]);
+          expect([playedReply.captured, betterReply.captured]).toEqual([
+            "r",
+            "r",
+          ]);
+          expect(played.get("c3")).toMatchObject({ type: "q", color: "b" });
+          expect(better.get("c3")).toMatchObject({ type: "q", color: "b" });
+        } else if (scenario.proof === "threat") {
+          expect(fact.betterMover).toMatchObject({
+            type: "n",
+            color: "w",
+            square: "g1",
+          });
+          expect(fact.attacker).toMatchObject({
+            type: "n",
+            color: "b",
+            square: "g8",
+          });
+          expect(fact.targets).toContainEqual({
+            type: "p",
+            color: "w",
+            square: "e4",
+          });
+          expect([playedReply.lan, betterReply.lan]).toEqual(["g8f6", "g8f6"]);
+          for (const position of [played, better]) {
+            expect(position.get("e4")).toMatchObject({ type: "p", color: "w" });
+            expect(position.get("f6")).toMatchObject({ type: "n", color: "b" });
+            expect(position.attackers("e4", "b")).toContain("f6");
+          }
+        } else {
+          expect(fact.subject).toMatchObject({
+            type: "q",
+            color: "w",
+            square: "c8",
+          });
+          expect(fact.betterMover).toMatchObject({
+            type: "n",
+            color: "w",
+            square: "b2",
+          });
+          expect(playedReply.lan).toBe("c3c8");
+          expect(playedReply.captured).toBe("q");
+          expect(betterReply.lan).toBe("c3b4");
+          expect(betterReply.captured).toBeUndefined();
+          expect(better.get("a8")).toMatchObject({ type: "q", color: "w" });
+        }
+        sans.push(playedMove.san);
+        state = gameReducer(state, {
+          type: "KID_MOVE",
+          from: fixture.move.slice(0, 2),
+          to: fixture.move.slice(2, 4),
+        });
+        state = gameReducer(state, {
+          type: "GRADE_READY",
+          ply: scenario.ply,
+          turnToken: state.turnToken,
+          analysis,
+        });
+        expect(state.phase).toBe("nudge");
+        expect(state.history.map((move) => move.uci)).toEqual([
+          ...scenario.prelude,
+          fixture.move,
+        ]);
+        const profile = await freshProfile(ownServer, "owl");
+        const createdResponse = await page.request.post("/api/games", {
+          data: { profileId: profile.id, state: initial },
+        });
+        expect(createdResponse.ok()).toBe(true);
+        const created = await createdResponse.json();
+        const saved = await page.request.put(`/api/games/${created.id}`, {
+          data: { revision: created.revision, state },
+        });
+        expect(saved.ok(), await saved.text()).toBe(true);
+        if (locale === "zh-Hans")
+          await page.addInitScript(() =>
+            localStorage.setItem("pawnpal.locale", "zh-Hans"),
+          );
+        await pickProfile(page, locale === "en" ? "Owl" : "猫头鹰");
+        await page
+          .getByRole("button", {
+            name: locale === "en" ? "Continue game" : "继续游戏",
+          })
+          .click();
+        const moveList = page.getByTestId("move");
+        await expect(moveList).toHaveCount(scenario.ply);
+        const visibleMoves = await moveList.evaluateAll((moves) =>
+          moves.map((move) =>
+            (move.textContent ?? "").replace(/^\s*\d+\s*/, "").trim(),
+          ),
+        );
+        expect(visibleMoves).toEqual(sans);
+        const text = page.getByTestId("coach-text");
+        await expect(text).toHaveAttribute("data-mode", "nudge");
+        await expect(text).toHaveAttribute("data-fact-kind", scenario.kind);
+        await page
+          .getByRole("button", {
+            name: locale === "en" ? "Show me" : "给我看看",
+            exact: true,
+          })
+          .click();
+        await expect(text).toHaveAttribute("data-mode", "reveal");
+        await expect(text).toHaveAttribute("data-fact-kind", scenario.kind);
+        await expect(
+          page.locator(
+            `[data-arrow-kind="better"][data-arrow-from="${betterMove.from}"][data-arrow-to="${betterMove.to}"]`,
+          ),
+        ).toBeVisible();
+        await expect(text).toContainText(scenario.pointer);
+      },
+    );
+  }
+}

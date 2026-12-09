@@ -8,6 +8,7 @@ Any one of these sends the change back.
 
 - A coach message, grade, arrow or square that doesn't come from engine lines or a chess.js check. Trace one new message end to end, from the detector through the template to the bubble.
 - An LLM reply that can reach the kid without passing `validateRephrase`, or a new code path where the kid waits on the model before seeing the template text.
+- A failure path that loses the chooser text.
 - An outbound request other than to the LLM endpoint the grown-up configured in the installed app, the hosted site's same-origin friend relay, or the relay's server-side HTTPS call to its Upstash store, or new data in the LLM request or beyond what spec 16 permits in the relay. Browsers never call Upstash. In the installed app, games and the database reach only devices on the home network when Wi-Fi play is on (spec 11), never the internet. The friend relay's game record holds only the two animals, moves, hashed player secrets, ids and short-lived game metadata, deleted within an hour of the game's end or after 24 hours for an unused invite. The record holds no raw IP address. Spec 16 also permits the invite code index and rate-limit counters as separate keys, and spec 18 two five-minute connection-signal keys per game and round; see their storage rules. The relay never receives a name, account, game history, analysis, grade or telemetry.
 - A text field, free-form input, or paste target on a kid screen.
 - A user-facing web string outside `src/web/i18n/en.json` and `src/web/i18n/zh-Hans.json`, including `aria-label`, `title` and `alt`, or a key present in one file and not the other (spec 17).
@@ -29,7 +30,7 @@ Any one of these sends the change back.
 
 - Detectors return no fact when the engine lines don't prove the claim. Look for a quiet fixture next to every new positive one.
 - One fact per message. Every fact stays on the `MoveAnalysis` for the review screen.
-- New templates have 2 or 3 variants, use piece names instead of coordinates, and follow [Pip's voice](docs/pip-voice.md). Nudges and hints never name the better move.
+- Coach groups meet the variant counts and guaranteed-slot rules in spec 19, use piece names instead of coordinates, and follow [Pip's voice](docs/pip-voice.md). Nudges and hints never name the better move. Check the chooser history and ply, and preserve the fixed English `.1` reference and legacy routing for each message part.
 - Pip stays quiet on inaccuracies and good moves. Praise appears on only moves, at most once every 5 kid moves.
 - Changes to grade thresholds, level tables or `chooseLimitedMove` come with updated fixtures or a new calibration report in `tools/calibrate/results/`.
 - A change to the `CoachFact` shape bumps `COACH_FACT_SCHEMA_VERSION` and updates the prompt builder, validator and training cases together.
