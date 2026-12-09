@@ -2,6 +2,8 @@
 
 **Depends on:** 04
 
+**Status:** When spec 19 unit V lands, the request's `templateText` will use the fixed English `.1` reference of each message part, with today's keys, routing, parameters and composition. Each part is a line today's picker can produce. An all-`.1` Show me composite is a possible legacy payload: seed `0` with neither group picked before gives `.1 + .1`; seed `0.75` gives `.2 + .2` (`src/web/coach/coachState.ts:154`, `src/web/coach/coachState.ts:162`, `src/web/game/useCoach.ts:33`, `src/web/coach/templates.ts:216`, `src/web/coach/templates.ts:220`). Review already uses seed `0` with empty history (`src/web/screens/ReviewScreen.tsx:60`, `src/web/screens/ReviewScreen.tsx:70`, `src/web/coach/templates.ts:156`, `src/web/coach/templates.ts:160`). Retiring this path is a planned follow-up (spec 21); nothing changes now.
+
 ## Goal
 
 When a parent connects an LLM, Pip's messages sound warmer and more varied, but Pip never says anything the engine didn't confirm. Without an LLM, nothing changes.

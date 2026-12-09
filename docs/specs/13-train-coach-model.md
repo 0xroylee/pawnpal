@@ -2,6 +2,8 @@
 
 **Depends on:** 03, 04, 08 (client, prompt builder, validator). Needs the headless coach code, not the UI.
 
+**Status:** Criterion 3 requires byte equality for identical supplied request inputs. When spec 19 unit V lands, stage 02 uses its fixed `.1` formatter for the single template render. Whether stage 02 should reproduce gameplay's composite references, and whether the fine-tune continues, are open questions for specs 20 and 21 (spec 19, Follow-ups).
+
 ## Goal
 
 Fine-tune a small "Pip voice" model (`pawnpal-pip`, 1.7B–4B). It rewrites engine-confirmed CoachFacts from spec 04 as kid-friendly text for the spec 08 modes: nudge, explain, reveal, praise and hint. It never analyses chess. It should pass the spec 08 validator often enough to be recommended on 8 GB machines. Training is optional. The release does not wait for it.
