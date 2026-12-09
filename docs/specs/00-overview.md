@@ -169,7 +169,7 @@ interface CoachFact {
      ├── 06 ────────┼── 07   │
      │              └── 10   │
      └── 11 ─────────────────┘
-all ── 12 ── 14 ── 16 ──┬── 17
+all ── 12 ── 14 ── 16 ──┬── 17 ── 19
                         └── 18
 ```
 
@@ -180,6 +180,8 @@ Spec 15 replaces spec 09 and lands after 14. It changes 06, 08 and 11 in place.
 Spec 17 lands after 16. It adds Simplified Chinese to the web app and the hosted site, keeps the terminal English, and changes 01, 04, 08, 10, 14, 15 and 16 in place.
 
 Spec 18 lands after 16. It adds the friend connection signal and changes 14 and 16 in place.
+
+Spec 19 lands after 17. It adds more template variants and a typed phrasing chooser, and changes 04 in place when its unit lands.
 
 ## Quality bar
 

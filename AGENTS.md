@@ -15,6 +15,7 @@ Read this before you change anything in the repository. It says who Pawnpal is f
 | [docs/specs/16-play-a-friend-online.md](docs/specs/16-play-a-friend-online.md)         | You touch friend play, the relay, `api/` or the invite flow         |
 | [docs/specs/17-simplified-chinese.md](docs/specs/17-simplified-chinese.md)             | You touch locale files, the language picker or Pip's Chinese lines  |
 | [docs/specs/18-friend-connection-signal.md](docs/specs/18-friend-connection-signal.md) | You touch the friend connection signal, its relay route or its keys |
+| [docs/specs/19-pip-phrasing-chooser.md](docs/specs/19-pip-phrasing-chooser.md)         | You touch Pip's template variants or the phrasing chooser           |
 
 ## Scope and audience
 
