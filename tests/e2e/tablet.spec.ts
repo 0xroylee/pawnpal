@@ -361,40 +361,105 @@ test("phone nudge and reduced-motion scroll in WebKit", async ({ page }) => {
   await expect(page.locator(".pp-board")).toBeInViewport();
 });
 
-isolatedTest(
-  "phone review and landscape in WebKit",
-  async ({ page, ownServer }) => {
-    await page.setViewportSize({ width: 360, height: 640 });
-    await seedPhoneGame(page, true, ownServer);
-    await expect(page.getByText("Moment 1 of 2")).toBeVisible();
-    await expect(page.locator(".pp-review__legend")).toBeVisible();
-    await page.getByRole("button", { name: "Next" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
-      ratio: 1,
-    });
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByText("Moment 2 of 2")).toBeVisible();
-    await page.setViewportSize({ width: 844, height: 390 });
-    const board = (await page.locator(".pp-board").boundingBox())!;
-    expect(board.height).toBeCloseTo(376, 0);
-    await page
-      .getByRole("button", { name: "Previous" })
-      .scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", { name: "Previous" })).toBeInViewport(
-      {
-        ratio: 1,
+async function holdVoices(page: Page, atLoad: boolean) {
+  await page.addInitScript((atLoad) => {
+    const voiceWindow = window as unknown as {
+      __voiceListeners: Set<() => void>;
+      __releaseVoices: () => void;
+    };
+    let voices: { lang: string; localService: boolean }[] = [];
+    voiceWindow.__voiceListeners = new Set();
+    voiceWindow.__releaseVoices = () => {
+      voices = [{ lang: "en-US", localService: true }];
+      for (const listener of voiceWindow.__voiceListeners) listener();
+    };
+    Object.defineProperty(window, "SpeechSynthesisUtterance", {
+      value: class {
+        constructor(readonly text: string) {}
       },
+    });
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        getVoices: () => voices,
+        cancel() {},
+        speak() {},
+        addEventListener(type: string, listener: () => void) {
+          if (type === "voiceschanged")
+            voiceWindow.__voiceListeners.add(listener);
+        },
+        removeEventListener(type: string, listener: () => void) {
+          if (type === "voiceschanged")
+            voiceWindow.__voiceListeners.delete(listener);
+        },
+      },
+    });
+    if (atLoad) voiceWindow.__releaseVoices();
+  }, atLoad);
+
+  return async () => {
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as unknown as { __voiceListeners: Set<() => void> })
+              .__voiceListeners.size,
+        ),
+      )
+      .toBeGreaterThan(0);
+    await page.evaluate(() =>
+      (window as unknown as { __releaseVoices: () => void }).__releaseVoices(),
     );
-    await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
-      ratio: 1,
-    });
-    await page.setViewportSize({ width: 667, height: 375 });
-    await page.getByRole("button", { name: "Next" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
-      ratio: 1,
-    });
-  },
-);
+    await expect(page.locator(".pp-bubble__voice")).toBeVisible();
+  };
+}
+
+for (const arrival of ["at load", "in portrait", "in landscape"]) {
+  isolatedTest(
+    `phone review and landscape in WebKit (voices arrive ${arrival})`,
+    async ({ page, ownServer }) => {
+      const release = await holdVoices(page, arrival === "at load");
+      await page.setViewportSize({ width: 360, height: 640 });
+      await seedPhoneGame(page, true, ownServer);
+      await expect(page.getByText("Moment 1 of 2")).toBeVisible();
+      if (arrival === "in portrait") {
+        await expect(page.locator(".pp-bubble__voice")).toHaveCount(0);
+        await release();
+      } else if (arrival === "at load") {
+        await expect(page.locator(".pp-bubble__voice")).toBeVisible();
+      }
+      await expect(page.locator(".pp-review__legend")).toBeVisible();
+      await page.getByRole("button", { name: "Next" }).scrollIntoViewIfNeeded();
+      await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
+        ratio: 1,
+      });
+      await page.getByRole("button", { name: "Next" }).click();
+      await expect(page.getByText("Moment 2 of 2")).toBeVisible();
+      await page.setViewportSize({ width: 844, height: 390 });
+      const board = (await page.locator(".pp-board").boundingBox())!;
+      expect(board.height).toBeCloseTo(376, 0);
+      if (arrival === "in landscape") {
+        await expect(page.locator(".pp-bubble__voice")).toHaveCount(0);
+        await release();
+      }
+      await page
+        .getByRole("button", { name: "Previous" })
+        .scrollIntoViewIfNeeded();
+      await expect(
+        page.getByRole("button", { name: "Previous" }),
+      ).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
+        ratio: 1,
+      });
+      await page.setViewportSize({ width: 667, height: 375 });
+      await page.getByRole("button", { name: "Next" }).scrollIntoViewIfNeeded();
+      await expect(page.getByRole("button", { name: "Next" })).toBeInViewport({
+        ratio: 1,
+      });
+    },
+  );
+}
 
 test("WebKit keeps the kid's touch scroll after the nudge", async ({
   page,
