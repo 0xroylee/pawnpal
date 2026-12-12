@@ -179,7 +179,9 @@ Maintainers measure base models and fine-tune `pawnpal-pip`. None of it ships in
 - Tests: `tests/integration/model-baseline.test.ts`
 
 
-## Proposed chooser follow-ups
+## Chooser training and proposed retirement
 
-- [Spec 20: learned chooser weights](../specs/20-learned-chooser-weights.md) defines training and evaluation gates. Implementation is not authorized.
+- [Spec 20: learned chooser weights](../specs/20-learned-chooser-weights.md) defines the implemented maintainer training and evaluation gates. Runtime weights remain pending human evidence and owner approval.
 - [Spec 21: LLM retirement](../specs/21-llm-retirement.md) defines retirement evidence and compatibility. The current optional LLM remains available.
+
+Chooser training and human-label collection: [spec 20](../specs/20-learned-chooser-weights.md), [maintainer workflow](../chooser.md), `training/chooser/`, `training/stages/09-chooser.ts`, `training/fixtures/chooser-pilot.mjs`; acceptance in `tests/e2e/chooser-training.spec.ts`. Runtime learned weights are not activated.

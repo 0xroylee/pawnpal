@@ -4,12 +4,14 @@ import type { MessageKey } from "../templates.js";
 export type Nonempty<T> = readonly [T, ...T[]];
 export type Slot = "piece" | "attacker" | "betterPiece" | "target" | "mateIn";
 
-export function choose(input: {
+export type ChoiceInput = {
   candidates: Nonempty<MessageKey>;
   filledSlots: ReadonlySet<Slot>;
   recent: readonly MessageKey[];
   ply: number;
-}): MessageKey {
+};
+
+export function remainingCandidates(input: ChoiceInput): MessageKey[] {
   if (!Number.isInteger(input.ply) || input.ply < 0) {
     throw new Error("Ply must be a nonnegative integer");
   }
@@ -27,5 +29,10 @@ export function choose(input: {
       remaining = remaining.filter((candidate) => candidate !== key);
     }
   }
+  return remaining;
+}
+
+export function choose(input: ChoiceInput): MessageKey {
+  const remaining = remainingCandidates(input);
   return remaining[input.ply % remaining.length]!;
 }

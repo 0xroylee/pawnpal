@@ -63,6 +63,7 @@ export default defineConfig({
         "04-filter": stage("04-filter.ts"),
         "05-split": stage("05-split.ts"),
         "08-evaluate": stage("08-evaluate.ts"),
+        "09-chooser": stage("09-chooser.ts"),
       },
       output: {
         format: "es",

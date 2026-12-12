@@ -1,6 +1,6 @@
 # 20: Learned chooser weights
 
-**Depends on:** 19, 17. **Status:** Proposed design. Implementation is not authorized. Pawnpal 0.1.0 does not wait for training.
+**Depends on:** 19, 17. **Status:** Maintainer collection, training and fixture-pilot tooling implemented following owner authorization. Runtime integration and released weights remain pending human evidence and owner approval. Pawnpal 0.1.0 does not wait for training. [Maintainer workflow](../chooser.md)
 
 ## Goal
 
@@ -48,4 +48,4 @@ Measure missing, stale, invalid, and omitted entries against V rotation and repo
 2. Recorded production-app Playwright runs verify history, eligibility, fallback, English and Chinese text, review navigation independence, and no chooser inference requests.
 3. For each released locale, find a reachable replay context where changing only level changes the pick. Exercise both levels in the real app. A locale without a discriminator does not qualify as level-aware and ships rotation.
 4. Prove game-disjoint partitions, sealed-gold access discipline, judge-order filtering, all G1–G5 calculations, combined size selection, and invalid-artifact fallback through the maintainer runner and e2e acceptance specs. Add no Vitest cases.
-5. Publish measurements and the release decision for review. Releasing weights requires owner approval; this document authorizes no runtime, training, dependency, or packaging change.
+5. Publish measurements and the release decision for review. Releasing weights requires owner approval; the training implementation does not authorize runtime activation, dependency or packaging changes.

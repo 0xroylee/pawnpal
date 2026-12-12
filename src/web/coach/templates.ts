@@ -109,7 +109,7 @@ export function factParams(
   };
 }
 
-type RenderInput = {
+export type RenderInput = {
   kind: TemplateKind;
   mode: TemplateMode;
   fact?: CoachFact;
@@ -125,6 +125,29 @@ export function renderMessage(
     history?: VariantHistory;
   },
 ): { key: MessageKey; text: string; history: VariantHistory } {
+  const { keys, params } = resolvedMessage(input);
+  const filledSlots = new Set(
+    Object.entries(params)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key as Slot),
+  );
+  const group = keys[0]!.replace(/\.\d+$/, "");
+  const history = input.history ?? {};
+  const recent = history[group] ?? [];
+  const key = choose({
+    candidates: keys as unknown as Nonempty<MessageKey>,
+    filledSlots,
+    recent,
+    ply: input.ply,
+  });
+  return {
+    key,
+    text: formatKey(input, key, params),
+    history: { ...history, [group]: [...recent, key].slice(-2) },
+  };
+}
+
+function resolvedMessage(input: RenderInput) {
   const escape =
     input.mode === "reveal" &&
     (input.kind === "hanging-piece" ||
@@ -150,24 +173,17 @@ export function renderMessage(
     throw new Error(
       `No coach message variants for ${input.kind}.${input.mode}`,
     );
-  const filledSlots = new Set(
-    Object.entries(params)
+  return { keys, params };
+}
+
+export function messageChoices(input: RenderInput) {
+  const { keys, params } = resolvedMessage(input);
+  return {
+    candidates: keys as unknown as Nonempty<MessageKey>,
+    filledSlots: Object.entries(params)
       .filter(([, value]) => value !== undefined)
       .map(([key]) => key as Slot),
-  );
-  const group = keys[0]!.replace(/\.\d+$/, "");
-  const history = input.history ?? {};
-  const recent = history[group] ?? [];
-  const key = choose({
-    candidates: keys as unknown as Nonempty<MessageKey>,
-    filledSlots,
-    recent,
-    ply: input.ply,
-  });
-  return {
-    key,
-    text: formatKey(input, key, params),
-    history: { ...history, [group]: [...recent, key].slice(-2) },
+    choices: keys.map((key) => ({ key, text: formatKey(input, key, params) })),
   };
 }
 
