@@ -91,6 +91,7 @@ export async function* analyzeGame(
   game: PgnGame,
   engine: Pick<EngineClient, "analyze" | "newGame">,
   options: PositionAnalysisOptions = DEFAULT_POSITION_ANALYSIS,
+  includedColors?: ReadonlySet<Color>,
 ): AsyncGenerator<PositionRecord> {
   const parsed = new Chess();
   let moves: Move[];
@@ -108,7 +109,7 @@ export async function* analyzeGame(
     throw new InvalidPgnError(game.id, error);
   }
 
-  const kidColors = ratedKidColors(game);
+  const kidColors = includedColors ?? ratedKidColors(game);
   for (const [index, move] of moves.entries()) {
     const fenBefore = board.fen();
     const moveUci = `${move.from}${move.to}${move.promotion ?? ""}`;

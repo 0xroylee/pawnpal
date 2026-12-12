@@ -11,6 +11,14 @@ export const STAGE_NAMES = [
   "04-filter",
   "05-split",
   "08-evaluate",
+  "09-chooser-selfplay",
+  "10-chooser-prepare",
+  "11-chooser-train",
+  "12-chooser-judge",
+  "13-chooser-sample",
+  "14-chooser-evaluate",
+  "15-chooser-inspect",
+  "16-chooser-seal",
 ] as const;
 
 export type StageName = (typeof STAGE_NAMES)[number];
@@ -53,6 +61,7 @@ type RunStageOptions = {
   tools: Record<string, string>;
   codeDirectory?: string;
   lockfile?: string | null;
+  pathRoots?: Record<string, string>;
   produce: (out: StageOutput) => Promise<{ counts: Record<string, number> }>;
 };
 
@@ -104,15 +113,25 @@ export async function runStage({
   tools,
   codeDirectory,
   lockfile,
+  pathRoots,
   produce,
 }: RunStageOptions): Promise<{ skipped: boolean; manifest: Manifest }> {
   const fileHashes = createRecord<string>();
   for (const path of inputs.files ?? []) {
-    fileHashes[path] = sha256(await readFile(path));
+    const content = await readFile(path);
+    const normalized =
+      pathRoots && /(?:^|[\\/])manifest\.json$/.test(path)
+        ? canonicalJson({
+            ...JSON.parse(content.toString("utf8")),
+            startedAt: undefined,
+            finishedAt: undefined,
+          })
+        : content;
+    fileHashes[logicalPath(path, pathRoots)] = sha256(normalized);
   }
   const directoryHashes = createRecord<string>();
   for (const path of inputs.directories ?? []) {
-    directoryHashes[path] = await hashDirectory(path);
+    directoryHashes[logicalPath(path, pathRoots)] = await hashDirectory(path);
   }
 
   const manifestInputs = {
@@ -177,7 +196,7 @@ export async function runStage({
     inputHash,
     codeFingerprint,
     lockfile: lockfileHash,
-    lockfilePath,
+    lockfilePath: lockfilePath ? logicalPath(lockfilePath, pathRoots) : null,
     params,
     inputs: manifestInputs,
     counts: {},
@@ -350,4 +369,28 @@ async function hashOutputFiles(
     sortedOutputHashes[path] = hash;
   }
   return sortedOutputHashes;
+}
+
+function logicalPath(path: string, roots?: Record<string, string>): string {
+  if (!roots) return path;
+  const matches = Object.entries(roots)
+    .map(([name, root]) => ({
+      name,
+      root: resolve(root),
+      path: relative(resolve(root), resolve(path)),
+    }))
+    .filter(
+      (entry) =>
+        entry.path !== ".." &&
+        !entry.path.startsWith(
+          `..${process.platform === "win32" ? "\\" : "/"}`,
+        ) &&
+        !/^[A-Za-z]:/.test(entry.path),
+    )
+    .sort(
+      (a, b) => b.root.length - a.root.length || a.name.localeCompare(b.name),
+    );
+  const match = matches[0];
+  if (!match) throw new Error(`Input is outside declared roots: ${path}`);
+  return `${match.name}/${match.path.split("\\").join("/")}`;
 }

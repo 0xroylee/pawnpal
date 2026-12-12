@@ -1,5 +1,7 @@
 # Local coach training tools
 
+For the approved-wording chooser, use [Train the wording chooser](../docs/chooser.md). Its TypeScript runner collects human labels and fits small integer weights. The fixture pilot requires no endpoint and cannot release weights. The stages below are the separate LLM fine-tuning workflow.
+
 The Node stages grade games with Stockfish, generate prompts, filter candidate replies, and split examples by game. Run them with synthetic fixtures or a teacher endpoint you configure. The Python stages fine-tune a local Qwen3 model and export it to Ollama. [Fine-tuning and export commands](py/README.md)
 
 ## Build and run
