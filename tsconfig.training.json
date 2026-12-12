@@ -8,6 +8,11 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["training/**/*.ts", "src/**/*.ts", "api/**/*.ts"],
+  "include": [
+    "training/**/*.ts",
+    "tools/play-bot/**/*.ts",
+    "src/**/*.ts",
+    "api/**/*.ts"
+  ],
   "exclude": ["**/*.test.ts", "src/web/**/*.tsx"]
 }

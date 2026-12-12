@@ -10,3 +10,5 @@ design/
 docs/
 training/runs/
 training/dist/
+
+tools/play-bot/results/*/screenshots/
