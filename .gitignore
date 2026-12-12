@@ -18,3 +18,5 @@ tools/sting/.venv/
 training/dist/
 training/py/.venv/
 training/py/**/__pycache__/
+
+tools/play-bot/results/*/screenshots/
